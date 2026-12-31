@@ -145,9 +145,11 @@ test("Studio Macros tab, contextual links and OBS conversion are wired", () => {
     assert.ok(tab.includes("browseFileForStepParam"));
     const canvas = fs.readFileSync(path.join(ROOT, "studio/StudioMacroNodeCanvas.qml"), "utf8");
     assert.ok(canvas.includes("macroNodeCanvas"));
-    assert.ok(canvas.includes("drawBezierLink"));
-    assert.ok(canvas.includes("rechainRequested"));
-    assert.ok(canvas.includes("moveNodePositionRequested"));
+    assert.ok(canvas.includes("import QtQuick.Shapes"));
+    assert.ok(canvas.includes("PathCubic"));
+    assert.ok(canvas.includes("disconnectEdgeRequested"));
+    assert.ok(canvas.includes("moveNodesRequested"));
+    assert.ok(canvas.includes("boxSelecting"));
 });
 
 test("normalizeStep preserves node canvas ui coordinates", () => {
@@ -159,6 +161,47 @@ test("normalizeStep preserves node canvas ui coordinates", () => {
     assert.ok(step.ui);
     assert.strictEqual(step.ui.x, 320);
     assert.strictEqual(step.ui.y, 145);
+});
+
+test("graph model compiles connected path, preserves unlinked nodes and prevents cycles", () => {
+    const g0 = MacroReg.graphFromSteps([
+        { actionType: "obs_scene", params: { sceneName: "A" } },
+        { actionType: "macro_delay", params: { ms: 1000 } },
+        { actionType: "audio_mute", params: { nodeKey: "mic" } }
+    ]);
+    assert.strictEqual(g0.nodes.length, 3);
+    assert.strictEqual(g0.edges.length, 3);
+    assert.strictEqual(MacroReg.compileGraphToSteps(g0).length, 3);
+
+    // Cut link n1 -> n2: n2 and n3 remain on canvas, only n1 executes
+    const cutEdge = g0.edges.find(e => e.from === "n1" && e.to === "n2");
+    assert.ok(cutEdge);
+    const g1 = MacroReg.disconnectEdge(g0, cutEdge.id);
+    assert.strictEqual(g1.nodes.length, 3);
+    assert.strictEqual(MacroReg.compileGraphToSteps(g1).length, 1);
+
+    // Reconnect n1 -> n3 directly (skipping n2)
+    const g2 = MacroReg.connectEdge(g1, "n1", "n3");
+    const compiled2 = MacroReg.compileGraphToSteps(g2);
+    assert.strictEqual(compiled2.length, 2);
+    assert.strictEqual(compiled2[0].nid, "n1");
+    assert.strictEqual(compiled2[1].nid, "n3");
+
+    // Cycle check: n3 -> n1 must be refused
+    assert.strictEqual(MacroReg.wouldCreateCycle(g2.edges, "n3", "n1"), true);
+    const gCycle = MacroReg.connectEdge(g2, "n3", "n1");
+    assert.strictEqual(gCycle.edges.length, g2.edges.length);
+
+    // Duplicate selection preserves internal links
+    const dup = MacroReg.duplicateNodesInGraph(g2, ["n1", "n3"], 48, 48);
+    assert.strictEqual(dup.createdIds.length, 2);
+    assert.strictEqual(dup.graph.nodes.length, 5);
+    assert.ok(dup.graph.edges.some(e => e.from === dup.createdIds[0] && e.to === dup.createdIds[1]));
+
+    // Remove nodes removes attached edges
+    const gRemoved = MacroReg.removeNodesFromGraph(g2, ["n3"]);
+    assert.strictEqual(gRemoved.nodes.length, 2);
+    assert.strictEqual(gRemoved.edges.some(e => e.to === "n3" || e.from === "n3"), false);
 });
 
 console.log(`PASS test_macro_editor (${passed} tests)`);

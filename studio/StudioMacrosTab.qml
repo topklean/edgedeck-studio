@@ -29,15 +29,14 @@ Item {
 
     property string selectedMacroId: ""
     property bool editingStateB: false
-    property int selectedStepIndex: -1
+    property var selectedNodeIds: []
+    property string selectedEdgeId: ""
     property string rightPanelTab: "catalog"   // "inspector" | "catalog"
     property string librarySearch: ""
     property string libraryModeFilter: "all"   // "all" | "sequence" | "switch"
     property string catalogSearch: ""
     property string catalogCategory: "all"
     property string confirmDeleteId: ""
-    property int dragFromIndex: -1
-    property int dragHoverIndex: -1
     property double liveNowMs: Date.now()
 
     readonly property var allMacros: sdRuntime ? (sdRuntime.macrosRevision, sdRuntime.macrosList()) : []
@@ -89,9 +88,30 @@ Item {
             : (Array.isArray(activeMacro.steps) ? activeMacro.steps : [])
     }
 
+    readonly property var currentGraph: {
+        if (!activeMacro) return { nodes: [], edges: [] }
+        const rawG = (activeMacro.mode === "switch" && editingStateB) ? activeMacro.graphB : activeMacro.graph
+        return MacroReg.normalizeGraph(rawG, currentSteps)
+    }
+
+    readonly property string selectedNodeId: (Array.isArray(selectedNodeIds) && selectedNodeIds.length === 1) ? String(selectedNodeIds[0]) : ""
+
     readonly property var selectedStep: {
-        if (selectedStepIndex < 0 || selectedStepIndex >= currentSteps.length) return null
-        return currentSteps[selectedStepIndex]
+        if (!selectedNodeId || !currentGraph || !Array.isArray(currentGraph.nodes)) return null
+        for (let i = 0; i < currentGraph.nodes.length; ++i) {
+            if (currentGraph.nodes[i] && currentGraph.nodes[i].id === selectedNodeId)
+                return currentGraph.nodes[i]
+        }
+        return null
+    }
+
+    readonly property string runningNodeId: {
+        if (!activeMacroRunning || runningMacroOrigIndex < 0) return ""
+        const liveSteps = (activeMacro && activeMacro.mode === "switch" && runningMacroStateB)
+            ? (Array.isArray(activeMacro.stepsB) ? activeMacro.stepsB : [])
+            : (activeMacro && Array.isArray(activeMacro.steps) ? activeMacro.steps : [])
+        const st = liveSteps[runningMacroOrigIndex]
+        return (st && st.nid) ? String(st.nid) : ""
     }
 
     readonly property var filteredCatalog: {
@@ -110,12 +130,15 @@ Item {
         if (macroId) {
             selectedMacroId = String(macroId)
             editingStateB = false
-            selectedStepIndex = currentSteps.length > 0 ? 0 : -1
-            rightPanelTab = selectedStepIndex >= 0 ? "inspector" : "catalog"
+            const firstId = (currentGraph.nodes && currentGraph.nodes.length > 0) ? currentGraph.nodes[0].id : ""
+            selectedNodeIds = firstId ? [firstId] : []
+            selectedEdgeId = ""
+            rightPanelTab = firstId ? "inspector" : "catalog"
         } else if (!activeMacro && allMacros.length > 0) {
             selectedMacroId = allMacros[0].id
             editingStateB = false
-            selectedStepIndex = -1
+            selectedNodeIds = []
+            selectedEdgeId = ""
         }
     }
 
@@ -123,7 +146,8 @@ Item {
         if (visible && !activeMacro && allMacros.length > 0) {
             selectedMacroId = allMacros[0].id
             editingStateB = false
-            selectedStepIndex = -1
+            selectedNodeIds = []
+            selectedEdgeId = ""
         }
     }
 
@@ -133,9 +157,13 @@ Item {
         sdRuntime.updateMacro(next)
     }
 
-    function commitSteps(nextSteps) {
+    function commitGraph(nextGraph) {
         if (!activeMacro) return
-        const patch = (activeMacro.mode === "switch" && editingStateB) ? { stepsB: nextSteps } : { steps: nextSteps }
+        const cleanGraph = MacroReg.normalizeGraph(nextGraph, [])
+        const compiled = MacroReg.compileGraphToSteps(cleanGraph)
+        const patch = (activeMacro.mode === "switch" && editingStateB)
+            ? { graphB: cleanGraph, stepsB: compiled }
+            : { graph: cleanGraph, steps: compiled }
         commitMacroPatch(patch)
     }
 
@@ -145,7 +173,8 @@ Item {
         if (created && created.id) {
             selectedMacroId = created.id
             editingStateB = false
-            selectedStepIndex = -1
+            selectedNodeIds = []
+            selectedEdgeId = ""
             rightPanelTab = "catalog"
         }
     }
@@ -156,7 +185,8 @@ Item {
         if (copy && copy.id) {
             selectedMacroId = copy.id
             editingStateB = false
-            selectedStepIndex = -1
+            selectedNodeIds = []
+            selectedEdgeId = ""
         }
     }
 
@@ -166,108 +196,129 @@ Item {
         sdRuntime.deleteMacro(macroId)
         if (selectedMacroId === macroId) {
             selectedMacroId = allMacros.length > 0 ? allMacros[0].id : ""
-            selectedStepIndex = -1
+            selectedNodeIds = []
+            selectedEdgeId = ""
         }
     }
 
     function insertStep(actionType, defaultParams) {
-        if (!activeMacro || currentSteps.length >= MacroReg.MAX_STEPS) return
-        const next = currentSteps.slice()
-        const insertAt = (selectedStepIndex >= 0 && selectedStepIndex < next.length)
-            ? (selectedStepIndex + 1) : next.length
-        let uiPos
-        if (insertAt > 0 && next[insertAt - 1] && next[insertAt - 1].ui) {
-            uiPos = { x: next[insertAt - 1].ui.x + 288, y: next[insertAt - 1].ui.y }
+        if (!activeMacro || currentGraph.nodes.length >= MacroReg.MAX_STEPS) return
+        const base = MacroReg.normalizeGraph(currentGraph, [])
+        const newId = MacroReg.nextNodeId(base)
+        // Determine tail node to chain after (selected node if it has no outgoing edge, else last connected node)
+        let attachFrom = "start"
+        if (selectedNodeId && base.nodes.some(n => n.id === selectedNodeId)) {
+            attachFrom = selectedNodeId
         } else {
-            const col = insertAt % 3
-            const row = Math.floor(insertAt / 3)
-            uiPos = { x: 212 + col * 288, y: 72 + row * 164 }
+            const nextMap = Object.create(null)
+            for (let i = 0; i < base.edges.length; ++i) nextMap[base.edges[i].from] = base.edges[i].to
+            let cur = "start"
+            const seen = Object.create(null)
+            while (nextMap[cur] && !seen[cur]) {
+                seen[cur] = true
+                cur = nextMap[cur]
+            }
+            attachFrom = cur
         }
-        const newStep = {
+        const anchorNode = attachFrom !== "start" ? base.nodes.find(n => n.id === attachFrom) : null
+        const uiPos = anchorNode && anchorNode.ui
+            ? { x: anchorNode.ui.x + 288, y: anchorNode.ui.y }
+            : MacroReg.defaultNodePos(base.nodes.length)
+        const newNode = {
+            id: newId,
             actionType: String(actionType || "macro_delay"),
             params: defaultParams ? Object.assign({}, defaultParams) : ({}),
             delayMs: 0,
             enabled: true,
             ui: uiPos
         }
-        next.splice(insertAt, 0, newStep)
-        commitSteps(next)
-        selectedStepIndex = insertAt
+        const nextNodes = base.nodes.concat([newNode])
+        // If attachFrom already had an outgoing edge, splice the new node between attachFrom and oldTarget!
+        const existingOut = base.edges.find(e => e.from === attachFrom)
+        let nextEdges = base.edges.filter(e => e.from !== attachFrom)
+        nextEdges.push({ id: "e-" + attachFrom + "-" + newId, from: attachFrom, to: newId })
+        if (existingOut && existingOut.to) {
+            nextEdges.push({ id: "e-" + newId + "-" + existingOut.to, from: newId, to: existingOut.to })
+        }
+        commitGraph({ nodes: nextNodes, edges: nextEdges })
+        selectedNodeIds = [newId]
+        selectedEdgeId = ""
         rightPanelTab = "inspector"
     }
 
-    function duplicateStep(index) {
-        if (!activeMacro || index < 0 || index >= currentSteps.length || currentSteps.length >= MacroReg.MAX_STEPS) return
-        const next = currentSteps.slice()
-        const clone = JSON.parse(JSON.stringify(next[index]))
-        if (clone.ui && typeof clone.ui.x === "number" && typeof clone.ui.y === "number") {
-            clone.ui = { x: clone.ui.x + 48, y: clone.ui.y + 48 }
-        }
-        next.splice(index + 1, 0, clone)
-        commitSteps(next)
-        selectedStepIndex = index + 1
+    function updateNodeById(nid, patch) {
+        if (!activeMacro || !nid) return
+        const nextNodes = currentGraph.nodes.map(n => n.id === nid ? Object.assign({}, n, patch) : n)
+        commitGraph({ nodes: nextNodes, edges: currentGraph.edges })
     }
 
-    function rechainStep(sourceIndex, targetIndex) {
-        if (!activeMacro || targetIndex < 0 || targetIndex >= currentSteps.length) return
-        if (sourceIndex === targetIndex) return
-        const next = currentSteps.slice()
-        const moved = next.splice(targetIndex, 1)[0]
-        let dest = 0
-        if (sourceIndex === -1) {
-            dest = 0
-        } else {
-            const adjustedSource = targetIndex < sourceIndex ? (sourceIndex - 1) : sourceIndex
-            dest = Math.min(next.length, adjustedSource + 1)
-        }
-        next.splice(dest, 0, moved)
-        commitSteps(next)
-        selectedStepIndex = dest
-    }
-
-    function applyAutoLayout(positionsList) {
-        if (!activeMacro || !Array.isArray(positionsList)) return
-        const next = currentSteps.map((s, idx) => {
-            const pos = positionsList[idx]
-            return pos ? Object.assign({}, s, { ui: { x: Math.round(pos.x), y: Math.round(pos.y) } }) : s
+    function moveNodesByMap(positionsMap) {
+        if (!activeMacro || !positionsMap) return
+        const nextNodes = currentGraph.nodes.map(n => {
+            const pos = positionsMap[n.id]
+            return pos ? Object.assign({}, n, { ui: { x: Math.round(pos.x), y: Math.round(pos.y) } }) : n
         })
-        commitSteps(next)
+        commitGraph({ nodes: nextNodes, edges: currentGraph.edges })
     }
 
-    function moveStep(fromIndex, toIndex) {
-        if (!activeMacro || fromIndex === toIndex) return
-        if (fromIndex < 0 || toIndex < 0 || fromIndex >= currentSteps.length || toIndex >= currentSteps.length) return
-        const next = currentSteps.slice()
-        const moved = next.splice(fromIndex, 1)[0]
-        next.splice(toIndex, 0, moved)
-        commitSteps(next)
-        selectedStepIndex = toIndex
+    function connectGraphEdge(fromId, toId) {
+        if (!activeMacro) return
+        commitGraph(MacroReg.connectEdge(currentGraph, fromId, toId))
     }
 
-    function removeStep(index) {
-        if (!activeMacro || index < 0 || index >= currentSteps.length) return
-        const next = currentSteps.slice()
-        next.splice(index, 1)
-        commitSteps(next)
-        if (selectedStepIndex === index)
-            selectedStepIndex = Math.min(index, next.length - 1)
-        else if (selectedStepIndex > index)
-            selectedStepIndex -= 1
+    function disconnectGraphEdge(edgeId) {
+        if (!activeMacro || !edgeId) return
+        commitGraph(MacroReg.disconnectEdge(currentGraph, edgeId))
+        if (selectedEdgeId === edgeId) selectedEdgeId = ""
     }
 
-    function updateStepAt(index, patch) {
-        if (!activeMacro || index < 0 || index >= currentSteps.length) return
-        const next = currentSteps.slice()
-        next[index] = Object.assign({}, next[index], patch)
-        commitSteps(next)
+    function removeGraphNodes(nodeIds) {
+        if (!activeMacro || !Array.isArray(nodeIds) || nodeIds.length === 0) return
+        commitGraph(MacroReg.removeNodesFromGraph(currentGraph, nodeIds))
+        selectedNodeIds = []
+        selectedEdgeId = ""
+    }
+
+    function duplicateGraphNodes(nodeIds) {
+        if (!activeMacro || !Array.isArray(nodeIds) || nodeIds.length === 0) return
+        const res = MacroReg.duplicateNodesInGraph(currentGraph, nodeIds, 48, 48)
+        commitGraph(res.graph)
+        selectedNodeIds = res.createdIds
+        selectedEdgeId = ""
+    }
+
+    function toggleGraphNodesEnabled(nodeIds, enabled) {
+        if (!activeMacro || !Array.isArray(nodeIds) || nodeIds.length === 0) return
+        const set = Object.create(null)
+        for (let i = 0; i < nodeIds.length; ++i) set[nodeIds[i]] = true
+        const nextNodes = currentGraph.nodes.map(n => set[n.id] ? Object.assign({}, n, { enabled: !!enabled }) : n)
+        commitGraph({ nodes: nextNodes, edges: currentGraph.edges })
+    }
+
+    function autoLayoutGraph() {
+        if (!activeMacro || currentGraph.nodes.length === 0) return
+        const order = MacroReg.connectedNodeOrder(currentGraph)
+        const connected = currentGraph.nodes.filter(n => order[n.id] !== undefined)
+            .sort((a, b) => order[a.id] - order[b.id])
+        const unlinked = currentGraph.nodes.filter(n => order[n.id] === undefined)
+        const posById = Object.create(null)
+        for (let i = 0; i < connected.length; ++i) {
+            posById[connected[i].id] = MacroReg.defaultNodePos(i)
+        }
+        const baseRow = Math.max(1, Math.ceil(connected.length / 3))
+        for (let j = 0; j < unlinked.length; ++j) {
+            posById[unlinked[j].id] = { x: 224 + (j % 3) * 288, y: 72 + (baseRow + Math.floor(j / 3)) * 168 }
+        }
+        moveNodesByMap(posById)
+        if (nodeCanvas && typeof nodeCanvas.frameAll === "function") nodeCanvas.frameAll()
     }
 
     function updateSelectedStepParam(key, val, labelKey, labelVal) {
-        if (!selectedStep || selectedStepIndex < 0) return
+        if (!selectedStep || !selectedNodeId) return
         const p = Object.assign({}, selectedStep.params && typeof selectedStep.params === "object" ? selectedStep.params : ({}))
         p[key] = val
         if (labelKey) p[labelKey] = labelVal !== undefined ? labelVal : ""
-        updateStepAt(selectedStepIndex, { params: p })
+        updateNodeById(selectedNodeId, { params: p })
     }
 
     function paramsForStepAction(actionType) {
@@ -322,7 +373,7 @@ Item {
 
     function browseFileForStepParam(paramKey, currentVal) {
         if (!fileBrowser || typeof fileBrowser.open !== "function") return
-        const idx = selectedStepIndex
+        const nid = selectedNodeId
         const cur = String(currentVal || "")
         const startDir = cur.indexOf("/") === 0 ? cur.slice(0, cur.lastIndexOf("/")) : ""
         fileBrowser.open({
@@ -334,7 +385,7 @@ Item {
             thumbnails: false,
             layout: "list"
         }, function(pickedPath) {
-            if (pickedPath && root.selectedStepIndex === idx) {
+            if (pickedPath && root.selectedNodeId === nid) {
                 root.updateSelectedStepParam(paramKey, String(pickedPath))
             }
         })
@@ -493,7 +544,8 @@ Item {
                             onClicked: {
                                 root.selectedMacroId = macroCard.modelData.id
                                 root.editingStateB = false
-                                root.selectedStepIndex = -1
+                                root.selectedNodeIds = []
+                                root.selectedEdgeId = ""
                                 root.confirmDeleteId = ""
                             }
                         }
@@ -811,13 +863,13 @@ Item {
                         implicitHeight: 28; font.pixelSize: 12
                         highlighted: !root.editingStateB
                         text: root.tr("streamdeck.param.stateA", null, "État A (OFF)")
-                        onClicked: { root.editingStateB = false; root.selectedStepIndex = -1 }
+                        onClicked: { root.editingStateB = false; root.selectedNodeIds = []; root.selectedEdgeId = "" }
                     }
                     StudioButton {
                         implicitHeight: 28; font.pixelSize: 12
                         highlighted: root.editingStateB
                         text: root.tr("streamdeck.param.stateB", null, "État B (ON)")
-                        onClicked: { root.editingStateB = true; root.selectedStepIndex = -1 }
+                        onClicked: { root.editingStateB = true; root.selectedNodeIds = []; root.selectedEdgeId = "" }
                     }
                     TextField {
                         Layout.fillWidth: true
@@ -897,14 +949,14 @@ Item {
                         textFormat: Text.PlainText
                     }
                     Text {
-                        text: root.currentSteps.length + " / " + MacroReg.MAX_STEPS
+                        text: root.currentGraph.nodes.length + " / " + MacroReg.MAX_STEPS
                         color: root.colors.muted
                         font.pixelSize: 11
                         textFormat: Text.PlainText
                     }
                 }
 
-                // Interactive Node-Graph Canvas
+                // Interactive GPU Node-Graph Canvas
                 StudioMacroNodeCanvas {
                     id: nodeCanvas
                     Layout.fillWidth: true
@@ -912,36 +964,31 @@ Item {
                     colors: root.colors
                     i18n: root.i18n
                     activeLocale: root.activeLocale
-                    steps: root.currentSteps
+                    graph: root.currentGraph
                     allCandidates: root.allCandidates
-                    selectedStepIndex: root.selectedStepIndex
+                    selectedNodeIds: root.selectedNodeIds
+                    selectedEdgeId: root.selectedEdgeId
                     isSwitchMode: !!(root.activeMacro && root.activeMacro.mode === "switch")
                     editingStateB: root.editingStateB
                     activeMacroRunning: root.activeMacroRunning
-                    runningMacroOrigIndex: root.runningMacroOrigIndex
+                    runningNodeId: root.runningNodeId
                     runningMacroStateB: root.runningMacroStateB
                     categoryForActionFn: act => root.categoryForAction(act)
                     categoryColorFn: cat => root.categoryColor(cat)
                     categoryLabelFn: cat => root.categoryLabel(cat)
-                    onSelectStepRequested: idx => {
-                        root.selectedStepIndex = idx
-                        if (idx >= 0) root.rightPanelTab = "inspector"
+                    onSelectionChangedRequested: (nodeIds, edgeId) => {
+                        root.selectedNodeIds = Array.isArray(nodeIds) ? nodeIds : []
+                        root.selectedEdgeId = String(edgeId || "")
+                        if (root.selectedNodeIds.length === 1) root.rightPanelTab = "inspector"
                     }
-                    onMoveNodePositionRequested: (idx, nx, ny) => {
-                        root.updateStepAt(idx, { ui: { x: nx, y: ny } })
-                    }
-                    onRechainRequested: (srcIdx, dstIdx) => {
-                        root.rechainStep(srcIdx, dstIdx)
-                    }
-                    onAutoLayoutRequested: positions => {
-                        root.applyAutoLayout(positions)
-                    }
-                    onToggleStepEnabledRequested: (idx, en) => {
-                        root.updateStepAt(idx, { enabled: en })
-                    }
-                    onDuplicateStepRequested: idx => root.duplicateStep(idx)
-                    onRemoveStepRequested: idx => root.removeStep(idx)
-                    onUpdateStepParamsRequested: (idx, p) => root.updateStepAt(idx, { params: p })
+                    onMoveNodesRequested: posMap => root.moveNodesByMap(posMap)
+                    onConnectEdgeRequested: (fromId, toId) => root.connectGraphEdge(fromId, toId)
+                    onDisconnectEdgeRequested: edgeId => root.disconnectGraphEdge(edgeId)
+                    onRemoveNodesRequested: ids => root.removeGraphNodes(ids)
+                    onDuplicateNodesRequested: ids => root.duplicateGraphNodes(ids)
+                    onToggleNodesEnabledRequested: (ids, en) => root.toggleGraphNodesEnabled(ids, en)
+                    onUpdateNodeParamsRequested: (nid, p) => root.updateNodeById(nid, { params: p })
+                    onAutoLayoutRequested: root.autoLayoutGraph()
                     onOpenCatalogRequested: root.rightPanelTab = "catalog"
                 }
 
@@ -954,20 +1001,20 @@ Item {
                         Layout.fillWidth: true
                         implicitHeight: 32; font.pixelSize: 12
                         highlighted: true
-                        enabled: root.currentSteps.length < MacroReg.MAX_STEPS
+                        enabled: root.currentGraph.nodes.length < MacroReg.MAX_STEPS
                         text: "+ " + root.tr("macroEditor.addActionCatalog", null, "Ajouter une action")
                         onClicked: root.rightPanelTab = "catalog"
                     }
                     StudioButton {
                         objectName: "macroTimelineAddDelayBtn"
                         implicitHeight: 32; font.pixelSize: 12
-                        enabled: root.currentSteps.length < MacroReg.MAX_STEPS
+                        enabled: root.currentGraph.nodes.length < MacroReg.MAX_STEPS
                         text: "+ " + root.tr("streamdeck.macro.addDelayBtn", null, "Pause") + " (1 s)"
                         onClicked: root.insertStep("macro_delay", { ms: 1000 })
                     }
                     StudioButton {
                         implicitHeight: 32; font.pixelSize: 12
-                        enabled: root.currentSteps.length < MacroReg.MAX_STEPS
+                        enabled: root.currentGraph.nodes.length < MacroReg.MAX_STEPS
                         text: "+ " + root.tr("macroEditor.addPulseBtn", null, "Aller-retour OBS")
                         onClicked: root.insertStep("obs_source_pulse", { ms: 2000 })
                     }
@@ -1075,7 +1122,7 @@ Item {
                                 id: catMouse
                                 anchors.fill: parent
                                 hoverEnabled: true
-                                enabled: root.activeMacro !== null && root.currentSteps.length < MacroReg.MAX_STEPS
+                                enabled: root.activeMacro !== null && root.currentGraph.nodes.length < MacroReg.MAX_STEPS
                                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 onClicked: {
                                     const defP = catItem.modelData.id === "macro_delay"
@@ -1162,8 +1209,8 @@ Item {
                                 currentIndex: root.selectedStep
                                     ? Math.max(0, root.allCandidates.findIndex(c => c.id === root.selectedStep.actionType)) : 0
                                 onActivated: idx => {
-                                    if (idx >= 0 && idx < root.allCandidates.length && root.selectedStepIndex >= 0)
-                                        root.updateStepAt(root.selectedStepIndex, { actionType: root.allCandidates[idx].id, params: {} })
+                                    if (idx >= 0 && idx < root.allCandidates.length && root.selectedNodeId)
+                                        root.updateNodeById(root.selectedNodeId, { actionType: root.allCandidates[idx].id, params: {} })
                                 }
                             }
 
@@ -1171,8 +1218,8 @@ Item {
                                 text: root.tr("macroEditor.stepEnabledCheckbox", null, "Étape activée")
                                 checked: root.selectedStep ? (root.selectedStep.enabled !== false) : true
                                 onToggled: {
-                                    if (root.selectedStepIndex >= 0)
-                                        root.updateStepAt(root.selectedStepIndex, { enabled: checked })
+                                    if (root.selectedNodeId)
+                                        root.updateNodeById(root.selectedNodeId, { enabled: checked })
                                 }
                             }
 
@@ -1291,8 +1338,8 @@ Item {
                                     background: StudioControlBackground { owner: parent; ink: root.colors; down: false; focused: parent.activeFocus; radius: 6 }
                                     onEditingFinished: {
                                         const v = parseInt(text, 10)
-                                        if (!isNaN(v) && root.selectedStepIndex >= 0)
-                                            root.updateStepAt(root.selectedStepIndex, { delayMs: Math.max(0, Math.min(60000, v)) })
+                                        if (!isNaN(v) && root.selectedNodeId)
+                                            root.updateNodeById(root.selectedNodeId, { delayMs: Math.max(0, Math.min(60000, v)) })
                                     }
                                 }
                                 RowLayout {
@@ -1312,7 +1359,7 @@ Item {
                                             leftPadding: 2; rightPadding: 2
                                             highlighted: root.selectedStep && (root.selectedStep.delayMs || 0) === modelData.ms
                                             text: modelData.label
-                                            onClicked: if (root.selectedStepIndex >= 0) root.updateStepAt(root.selectedStepIndex, { delayMs: modelData.ms })
+                                            onClicked: if (root.selectedNodeId) root.updateNodeById(root.selectedNodeId, { delayMs: modelData.ms })
                                         }
                                     }
                                 }
@@ -1333,8 +1380,8 @@ Item {
                                     text: root.selectedStep ? (root.selectedStep.note || "") : ""
                                     background: StudioControlBackground { owner: parent; ink: root.colors; down: false; focused: parent.activeFocus; radius: 6 }
                                     onEditingFinished: {
-                                        if (root.selectedStepIndex >= 0)
-                                            root.updateStepAt(root.selectedStepIndex, { note: text.trim() })
+                                        if (root.selectedNodeId)
+                                            root.updateNodeById(root.selectedNodeId, { note: text.trim() })
                                     }
                                 }
                             }

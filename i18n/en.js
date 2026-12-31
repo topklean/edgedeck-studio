@@ -3043,5 +3043,7 @@ var data = {
   "macroEditor.node.emptyHint": "Add an action from the catalog on the right or below, then connect cards together by dragging from their ports.",
   "macroEditor.node.autoLayout": "Auto-align",
   "macroEditor.node.resetView": "Center",
-  "macroEditor.node.dragTip": "Drag header to move · Drag from ● port to a card to re-chain"
+  "macroEditor.node.dragTip": "Title = move · Left-drag bg = multi-select · Right/Middle-drag = pan · Click cable = cut",
+  "macroEditor.node.unlinkedTag": "Unlinked",
+  "macroEditor.node.multiSelected": "{count} cards"
 }

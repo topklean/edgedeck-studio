@@ -404,12 +404,16 @@ public class MacroWorker {
         int32 delayMs = clampInt32(readInt32(raw, "delayMs", 0), 0, MAX_STEP_DELAY_MS);
         boolean enabled = raw.optBoolean("enabled", true);
         String note = trimSlice(raw.optString("note", ""), 120);
+        String nid = trimSlice(raw.optString("nid", ""), 48);
 
         JSONObject out = new JSONObject()
                 .put("actionType", act)
                 .put("params", p)
                 .put("delayMs", delayMs)
                 .put("enabled", enabled);
+        if (not nid.isEmpty()) {
+            out.put("nid", nid);
+        }
         if (not note.isEmpty()) {
             out.put("note", note);
         }
@@ -470,6 +474,14 @@ public class MacroWorker {
                 .put("description", description)
                 .put("steps", steps)
                 .put("stepsB", stepsB);
+        JSONObject rawGraph = src.optJSONObject("graph");
+        if (rawGraph != None and rawGraph.optJSONArray("nodes") != None) {
+            out.put("graph", cloneObject(rawGraph));
+        }
+        JSONObject rawGraphB = src.optJSONObject("graphB");
+        if (mode.equals("switch") and rawGraphB != None and rawGraphB.optJSONArray("nodes") != None) {
+            out.put("graphB", cloneObject(rawGraphB));
+        }
         return out;
     }
 

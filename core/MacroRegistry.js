@@ -85,6 +85,7 @@ function normalizeStep(raw) {
     const enabled = raw.enabled === false ? false : true
     const note = typeof raw.note === "string" ? raw.note.trim().slice(0, 120) : ""
     const out = { actionType: act, params: p, delayMs: delayMs, enabled: enabled }
+    if (typeof raw.nid === "string" && raw.nid.trim()) out.nid = raw.nid.trim().slice(0, 48)
     if (note) out.note = note
     if (raw.ui && typeof raw.ui === "object" && !Array.isArray(raw.ui)) {
         const ux = Number(raw.ui.x)
@@ -109,6 +110,229 @@ function normalizeSteps(list) {
     return out
 }
 
+function defaultNodePos(index) {
+    const col = index % 3
+    const row = Math.floor(index / 3)
+    return { x: 224 + col * 288, y: 72 + row * 168 }
+}
+
+function graphFromSteps(steps) {
+    const list = normalizeSteps(steps)
+    const nodes = []
+    const edges = []
+    let prevId = "start"
+    for (let i = 0; i < list.length; ++i) {
+        const s = list[i]
+        const nid = (s.nid && !nodes.some(n => n.id === s.nid)) ? s.nid : ("n" + (i + 1))
+        const pos = (s.ui && typeof s.ui.x === "number" && typeof s.ui.y === "number")
+            ? { x: s.ui.x, y: s.ui.y } : defaultNodePos(i)
+        const node = {
+            id: nid,
+            actionType: s.actionType,
+            params: Object.assign({}, s.params || {}),
+            delayMs: s.delayMs || 0,
+            enabled: s.enabled !== false,
+            ui: pos
+        }
+        if (s.note) node.note = s.note
+        nodes.push(node)
+        edges.push({ id: "e-" + prevId + "-" + nid, from: prevId, to: nid })
+        prevId = nid
+    }
+    return { nodes: nodes, edges: edges }
+}
+
+function normalizeGraph(rawGraph, fallbackSteps) {
+    if (!rawGraph || typeof rawGraph !== "object" || !Array.isArray(rawGraph.nodes)) {
+        return graphFromSteps(fallbackSteps || [])
+    }
+    const nodes = []
+    const nodeMap = Object.create(null)
+    for (let i = 0; i < rawGraph.nodes.length && nodes.length < MAX_STEPS; ++i) {
+        const rn = rawGraph.nodes[i]
+        const cleanStep = normalizeStep(rn)
+        if (!cleanStep) continue
+        let nid = (typeof rn.id === "string" && rn.id.trim()) ? rn.id.trim().slice(0, 48) : ("n" + (i + 1))
+        if (nid === "start" || nodeMap[nid]) nid = "n" + (nodes.length + 1)
+        while (nodeMap[nid]) nid = nid + "_"
+        const pos = cleanStep.ui || defaultNodePos(nodes.length)
+        const node = {
+            id: nid,
+            actionType: cleanStep.actionType,
+            params: cleanStep.params,
+            delayMs: cleanStep.delayMs,
+            enabled: cleanStep.enabled,
+            ui: pos
+        }
+        if (cleanStep.note) node.note = cleanStep.note
+        nodeMap[nid] = node
+        nodes.push(node)
+    }
+    const rawEdges = Array.isArray(rawGraph.edges) ? rawGraph.edges : []
+    const edges = []
+    const usedFrom = Object.create(null)
+    const usedTo = Object.create(null)
+    for (let j = 0; j < rawEdges.length; ++j) {
+        const re = rawEdges[j]
+        if (!re || typeof re !== "object") continue
+        const from = typeof re.from === "string" ? re.from.trim() : ""
+        const to = typeof re.to === "string" ? re.to.trim() : ""
+        if (!from || !to || from === to) continue
+        if (from !== "start" && !nodeMap[from]) continue
+        if (!nodeMap[to]) continue
+        if (usedFrom[from] || usedTo[to]) continue
+        if (wouldCreateCycle(edges, from, to)) continue
+        usedFrom[from] = true
+        usedTo[to] = true
+        const eid = (typeof re.id === "string" && re.id.trim()) ? re.id.trim().slice(0, 64) : ("e-" + from + "-" + to)
+        edges.push({ id: eid, from: from, to: to })
+    }
+    return { nodes: nodes, edges: edges }
+}
+
+function wouldCreateCycle(edges, fromId, toId) {
+    if (!fromId || !toId) return true
+    if (fromId === toId) return true
+    if (toId === "start") return true
+    const nextByFrom = Object.create(null)
+    if (Array.isArray(edges)) {
+        for (let i = 0; i < edges.length; ++i) {
+            const e = edges[i]
+            if (e && e.from && e.to && e.from !== fromId && e.to !== toId)
+                nextByFrom[e.from] = e.to
+        }
+    }
+    let cur = toId
+    const seen = Object.create(null)
+    while (cur && !seen[cur]) {
+        if (cur === fromId) return true
+        seen[cur] = true
+        cur = nextByFrom[cur] || ""
+    }
+    return false
+}
+
+function nextNodeId(graph) {
+    const nodes = graph && Array.isArray(graph.nodes) ? graph.nodes : []
+    const used = Object.create(null)
+    for (let i = 0; i < nodes.length; ++i) {
+        if (nodes[i] && nodes[i].id) used[nodes[i].id] = true
+    }
+    let n = nodes.length + 1
+    while (used["n" + n]) n += 1
+    return "n" + n
+}
+
+function connectEdge(graph, fromId, toId) {
+    const base = normalizeGraph(graph, [])
+    if (!fromId || !toId || fromId === toId || toId === "start") return base
+    if (fromId !== "start" && !base.nodes.some(n => n.id === fromId)) return base
+    if (!base.nodes.some(n => n.id === toId)) return base
+    const filtered = base.edges.filter(e => e.from !== fromId && e.to !== toId)
+    if (wouldCreateCycle(filtered, fromId, toId)) return base
+    filtered.push({ id: "e-" + fromId + "-" + toId, from: fromId, to: toId })
+    return { nodes: base.nodes, edges: filtered }
+}
+
+function disconnectEdge(graph, edgeId) {
+    const base = normalizeGraph(graph, [])
+    const id = String(edgeId || "")
+    return { nodes: base.nodes, edges: base.edges.filter(e => e.id !== id) }
+}
+
+function removeNodesFromGraph(graph, nodeIds) {
+    const base = normalizeGraph(graph, [])
+    const drop = Object.create(null)
+    if (Array.isArray(nodeIds)) {
+        for (let i = 0; i < nodeIds.length; ++i) drop[String(nodeIds[i])] = true
+    }
+    return {
+        nodes: base.nodes.filter(n => !drop[n.id]),
+        edges: base.edges.filter(e => !drop[e.from] && !drop[e.to])
+    }
+}
+
+function duplicateNodesInGraph(graph, nodeIds, offsetX, offsetY) {
+    const base = normalizeGraph(graph, [])
+    const dx = Number.isFinite(Number(offsetX)) ? Math.round(Number(offsetX)) : 48
+    const dy = Number.isFinite(Number(offsetY)) ? Math.round(Number(offsetY)) : 48
+    const pick = Object.create(null)
+    if (Array.isArray(nodeIds)) {
+        for (let i = 0; i < nodeIds.length; ++i) pick[String(nodeIds[i])] = true
+    }
+    const nextNodes = base.nodes.slice()
+    const idMap = Object.create(null)
+    const createdIds = []
+    for (let i = 0; i < base.nodes.length && nextNodes.length < MAX_STEPS; ++i) {
+        const orig = base.nodes[i]
+        if (!pick[orig.id]) continue
+        const newId = nextNodeId({ nodes: nextNodes })
+        idMap[orig.id] = newId
+        createdIds.push(newId)
+        const clone = JSON.parse(JSON.stringify(orig))
+        clone.id = newId
+        clone.ui = {
+            x: (orig.ui ? orig.ui.x : 224) + dx,
+            y: (orig.ui ? orig.ui.y : 72) + dy
+        }
+        nextNodes.push(clone)
+    }
+    const nextEdges = base.edges.slice()
+    for (let j = 0; j < base.edges.length; ++j) {
+        const e = base.edges[j]
+        if (idMap[e.from] && idMap[e.to]) {
+            nextEdges.push({
+                id: "e-" + idMap[e.from] + "-" + idMap[e.to],
+                from: idMap[e.from],
+                to: idMap[e.to]
+            })
+        }
+    }
+    return { graph: { nodes: nextNodes, edges: nextEdges }, createdIds: createdIds }
+}
+
+function connectedNodeOrder(graph) {
+    const order = Object.create(null)
+    if (!graph || !Array.isArray(graph.nodes) || !Array.isArray(graph.edges)) return order
+    const nodeMap = Object.create(null)
+    for (let i = 0; i < graph.nodes.length; ++i) nodeMap[graph.nodes[i].id] = graph.nodes[i]
+    const nextByFrom = Object.create(null)
+    for (let j = 0; j < graph.edges.length; ++j) {
+        const e = graph.edges[j]
+        if (e && e.from && e.to) nextByFrom[e.from] = e.to
+    }
+    let cur = nextByFrom["start"] || ""
+    let idx = 0
+    while (cur && nodeMap[cur] && order[cur] === undefined && idx < MAX_STEPS) {
+        order[cur] = idx
+        idx += 1
+        cur = nextByFrom[cur] || ""
+    }
+    return order
+}
+
+function compileGraphToSteps(graph) {
+    if (!graph || !Array.isArray(graph.nodes) || !Array.isArray(graph.edges)) return []
+    const nodeMap = Object.create(null)
+    for (let i = 0; i < graph.nodes.length; ++i) nodeMap[graph.nodes[i].id] = graph.nodes[i]
+    const nextByFrom = Object.create(null)
+    for (let j = 0; j < graph.edges.length; ++j) {
+        const e = graph.edges[j]
+        if (e && e.from && e.to) nextByFrom[e.from] = e.to
+    }
+    const out = []
+    const seen = Object.create(null)
+    let cur = nextByFrom["start"] || ""
+    while (cur && nodeMap[cur] && !seen[cur] && out.length < MAX_STEPS) {
+        seen[cur] = true
+        const n = nodeMap[cur]
+        const step = normalizeStep(Object.assign({}, n, { nid: n.id }))
+        if (step) out.push(step)
+        cur = nextByFrom[cur] || ""
+    }
+    return out
+}
+
 function normalizeMacro(raw, fallbackIdx) {
     const idx = Number.isFinite(fallbackIdx) ? fallbackIdx : 1
     const src = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}
@@ -119,7 +343,15 @@ function normalizeMacro(raw, fallbackIdx) {
         ? src.name.trim().slice(0, 64)
         : ("Macro " + idx)
     const mode = src.mode === "switch" ? "switch" : "sequence"
-    return {
+    const hasGraph = !!(src.graph && typeof src.graph === "object" && Array.isArray(src.graph.nodes))
+    const rawSteps = normalizeSteps(src.steps)
+    const graph = hasGraph ? normalizeGraph(src.graph, rawSteps) : null
+    const steps = graph ? compileGraphToSteps(graph) : rawSteps
+    const hasGraphB = mode === "switch" && !!(src.graphB && typeof src.graphB === "object" && Array.isArray(src.graphB.nodes))
+    const rawStepsB = mode === "switch" ? normalizeSteps(src.stepsB) : []
+    const graphB = hasGraphB ? normalizeGraph(src.graphB, rawStepsB) : null
+    const stepsB = mode === "switch" ? (graphB ? compileGraphToSteps(graphB) : rawStepsB) : []
+    const out = {
         id: id,
         name: name,
         mode: mode,
@@ -129,9 +361,12 @@ function normalizeMacro(raw, fallbackIdx) {
         color: typeof src.color === "string" ? src.color.trim().slice(0, 16) : "",
         category: typeof src.category === "string" ? src.category.trim().slice(0, 40) : "",
         description: typeof src.description === "string" ? src.description.trim().slice(0, 180) : "",
-        steps: normalizeSteps(src.steps),
-        stepsB: mode === "switch" ? normalizeSteps(src.stepsB) : []
+        steps: steps,
+        stepsB: stepsB
     }
+    if (graph) out.graph = graph
+    if (graphB) out.graphB = graphB
+    return out
 }
 
 function normalizeStore(raw) {
@@ -215,7 +450,9 @@ function duplicateMacro(store, macroId, copySuffix) {
         category: orig.category,
         description: orig.description,
         steps: JSON.parse(JSON.stringify(orig.steps || [])),
-        stepsB: JSON.parse(JSON.stringify(orig.stepsB || []))
+        stepsB: JSON.parse(JSON.stringify(orig.stepsB || [])),
+        graph: orig.graph ? JSON.parse(JSON.stringify(orig.graph)) : undefined,
+        graphB: orig.graphB ? JSON.parse(JSON.stringify(orig.graphB)) : undefined
     }, base.macros.length + 1)
     const next = { schemaVersion: SCHEMA_VERSION, macros: base.macros.concat([cloned]) }
     return { store: next, macro: cloned }

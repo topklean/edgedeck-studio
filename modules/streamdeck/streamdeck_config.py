@@ -295,6 +295,9 @@ def _normalize_macro_steps(raw_steps: object) -> list[dict]:
         enabled = item.get("enabled", True) is not False
         note = str(item.get("note") or "").strip()[:120]
         step_obj = {"actionType": act, "params": params, "delayMs": delay_ms, "enabled": enabled}
+        nid = str(item.get("nid") or "").strip()[:48]
+        if nid:
+            step_obj["nid"] = nid
         if note:
             step_obj["note"] = note
         raw_ui = item.get("ui")
@@ -322,7 +325,7 @@ def normalize_macros(data: object) -> dict:
             continue
         seen.add(mid)
         mode = "switch" if m.get("mode") == "switch" else "sequence"
-        out.append({
+        entry = {
             "id": mid,
             "name": (str(m.get("name") or f"Macro {idx}").strip()[:64]) or f"Macro {idx}",
             "mode": mode,
@@ -334,7 +337,12 @@ def normalize_macros(data: object) -> dict:
             "description": str(m.get("description") or "").strip()[:180],
             "steps": _normalize_macro_steps(m.get("steps")),
             "stepsB": _normalize_macro_steps(m.get("stepsB")) if mode == "switch" else [],
-        })
+        }
+        if isinstance(m.get("graph"), dict) and isinstance(m["graph"].get("nodes"), list):
+            entry["graph"] = m["graph"]
+        if mode == "switch" and isinstance(m.get("graphB"), dict) and isinstance(m["graphB"].get("nodes"), list):
+            entry["graphB"] = m["graphB"]
+        out.append(entry)
     return {"schemaVersion": SCHEMA_VERSION, "macros": out}
 
 

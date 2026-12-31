@@ -3043,5 +3043,7 @@ var data = {
   "macroEditor.node.emptyHint": "Ajoute une action depuis le catalogue à droite ou ci-dessous, puis relie les cartes entre elles en glissant depuis leurs ports.",
   "macroEditor.node.autoLayout": "Aligner",
   "macroEditor.node.resetView": "Centrer",
-  "macroEditor.node.dragTip": "Glisse l’en-tête pour déplacer · Tire d’un port ● vers une carte pour ré-enchaîner"
+  "macroEditor.node.dragTip": "Titre = déplacer · Fond gauche = sélection multiple · Clic droit/milieu = panoramique · Clic câble = couper",
+  "macroEditor.node.unlinkedTag": "Non reliée",
+  "macroEditor.node.multiSelected": "{count} cartes"
 }

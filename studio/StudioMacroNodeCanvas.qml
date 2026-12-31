@@ -1,41 +1,47 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Shapes
 import "../core/MacroRegistry.js" as MacroReg
 import "StudioPalette.js" as StudioPalette
 
-// Interactive Node-Graph Canvas for the Macro Editor center pane:
-// - Pan & zoom dot-grid canvas
-// - Start trigger node -> draggable step cards with Input/Output ports
-// - Cubic Bezier cables with live green execution highlight
-// - Drag from any Output port to another card to re-chain execution order
+// High-performance GPU Node-Graph Canvas for the Macro Editor (Lot A):
+// - GPU tiled dot grid (0ms CPU on pan/zoom)
+// - GPU vector Bezier cables via QtQuick.Shapes (0 ghost arrows, 60fps drag)
+// - Click anywhere on a card to select; drag ONLY via title bar (single or multi-selection)
+// - Left-drag on background = box multi-select; Middle/Right/Space+Left drag = Pan
+// - Cursor-centered wheel zoom + Frame All (F) + Delete/Duplicate/Select-All shortcuts
+// - Click cable (or port right-click) to select & delete links without deleting cards
 Rectangle {
     id: canvasRoot
     objectName: "macroNodeCanvas"
+    focus: true
 
     required property var colors
     property var i18n: null
-    property var steps: []
+    property var graph: ({ nodes: [], edges: [] })
     property var allCandidates: []
-    property int selectedStepIndex: -1
+    property var selectedNodeIds: []
+    property string selectedEdgeId: ""
     property bool isSwitchMode: false
     property bool editingStateB: false
     property bool activeMacroRunning: false
-    property int runningMacroOrigIndex: -1
+    property string runningNodeId: ""
     property bool runningMacroStateB: false
     property var categoryForActionFn: null
     property var categoryColorFn: null
     property var categoryLabelFn: null
     property string activeLocale: ""
 
-    signal selectStepRequested(int index)
-    signal moveNodePositionRequested(int index, int x, int y)
-    signal rechainRequested(int sourceIndex, int targetIndex)   // sourceIndex = -1 means Start node
-    signal autoLayoutRequested(var positionsList)
-    signal toggleStepEnabledRequested(int index, bool enabled)
-    signal duplicateStepRequested(int index)
-    signal removeStepRequested(int index)
-    signal updateStepParamsRequested(int index, var paramsObj)
+    signal selectionChangedRequested(var nodeIds, string edgeId)
+    signal moveNodesRequested(var positionsMap)
+    signal connectEdgeRequested(string fromId, string toId)
+    signal disconnectEdgeRequested(string edgeId)
+    signal removeNodesRequested(var nodeIds)
+    signal duplicateNodesRequested(var nodeIds)
+    signal toggleNodesEnabledRequested(var nodeIds, bool enabled)
+    signal updateNodeParamsRequested(string nodeId, var paramsObj)
+    signal autoLayoutRequested()
     signal openCatalogRequested()
 
     function tr(key, params, fallbackText) {
@@ -48,8 +54,20 @@ Rectangle {
         return text
     }
 
+    readonly property var nodesList: (graph && Array.isArray(graph.nodes)) ? graph.nodes : []
+    readonly property var edgesList: (graph && Array.isArray(graph.edges)) ? graph.edges : []
+    readonly property var nodeById: {
+        const map = Object.create(null)
+        for (let i = 0; i < nodesList.length; ++i) {
+            if (nodesList[i] && nodesList[i].id) map[nodesList[i].id] = nodesList[i]
+        }
+        return map
+    }
+    readonly property var connectedOrder: MacroReg.connectedNodeOrder(graph)
+    readonly property bool isLiveBranch: activeMacroRunning && (!isSwitchMode || runningMacroStateB === editingStateB)
+
     readonly property int nodeWidth: 232
-    readonly property int nodeBaseHeight: 96
+    readonly property int nodeBaseHeight: 92
     readonly property int startNodeX: 28
     readonly property int startNodeY: 96
     readonly property int startNodeWidth: 132
@@ -58,20 +76,30 @@ Rectangle {
     property real panX: 16
     property real panY: 20
     property real canvasZoom: 1.0
+    property bool spacePressed: false
 
-    // Live drag overrides for smooth 60fps card moving without spamming disk writes
-    property int draggingNodeIndex: -1
-    property real dragNodeX: 0
-    property real dragNodeY: 0
+    // Smooth GPU live drag delta for single or multi-selected nodes
+    property var liveDragMap: ({})     // { [nodeId]: true }
+    property real liveDragDeltaX: 0
+    property real liveDragDeltaY: 0
+    property bool isDraggingNodes: false
 
-    // Interactive cable linking state (from Output port -> target card / Input port)
+    // Interactive cable linking state
     property bool linkingActive: false
-    property int linkSourceIndex: -2     // -1 = Start node, >= 0 = step index
+    property string linkSourceId: ""
     property real linkCursorWorldX: 0
     property real linkCursorWorldY: 0
-    property int linkHoverTargetIndex: -1
+    property string linkHoverTargetId: ""
+    property bool linkWouldCycle: false
 
-    // Map of actual rendered heights per step index for accurate port alignment
+    // Marquee / box-selection state (in viewport coordinates)
+    property bool boxSelecting: false
+    property real boxStartX: 0
+    property real boxStartY: 0
+    property real boxCurX: 0
+    property real boxCurY: 0
+
+    // Actual rendered heights per nodeId for exact vertical port centering
     property var _nodeHeights: ({})
 
     radius: 9
@@ -80,273 +108,466 @@ Rectangle {
     border.color: colors.border
     clip: true
 
-    function defaultNodePos(index) {
-        const col = index % 3
-        const row = Math.floor(index / 3)
-        return {
-            x: 212 + col * 288,
-            y: 72 + row * 164
-        }
+    function isNodeSelected(nid) {
+        return Array.isArray(selectedNodeIds) && selectedNodeIds.indexOf(nid) >= 0
     }
 
-    function nodePos(index) {
-        if (index === draggingNodeIndex) return { x: dragNodeX, y: dragNodeY }
-        const s = (Array.isArray(steps) && index >= 0 && index < steps.length) ? steps[index] : null
-        if (s && s.ui && typeof s.ui.x === "number" && typeof s.ui.y === "number")
-            return { x: s.ui.x, y: s.ui.y }
-        return defaultNodePos(index)
+    function nodeVisualX(nid) {
+        if (nid === "start") return startNodeX
+        const n = nodeById[nid]
+        const base = (n && n.ui && typeof n.ui.x === "number") ? n.ui.x : 224
+        return (isDraggingNodes && liveDragMap[nid]) ? Math.max(0, base + liveDragDeltaX) : base
     }
 
-    function nodeHeight(index) {
-        const h = _nodeHeights[index]
+    function nodeVisualY(nid) {
+        if (nid === "start") return startNodeY
+        const n = nodeById[nid]
+        const base = (n && n.ui && typeof n.ui.y === "number") ? n.ui.y : 72
+        return (isDraggingNodes && liveDragMap[nid]) ? Math.max(0, base + liveDragDeltaY) : base
+    }
+
+    function nodeHeight(nid) {
+        if (nid === "start") return startNodeHeight
+        const h = _nodeHeights[nid]
         return (typeof h === "number" && h > 40) ? h : nodeBaseHeight
     }
 
-    function setNodeHeight(index, h) {
-        if (Math.abs((_nodeHeights[index] || 0) - h) < 2) return
+    function setNodeHeight(nid, h) {
+        if (!nid || Math.abs((_nodeHeights[nid] || 0) - h) < 2) return
         const next = Object.assign({}, _nodeHeights)
-        next[index] = h
+        next[nid] = h
         _nodeHeights = next
-        cablesCanvas.requestPaint()
     }
 
-    function outputPortPos(index) {
-        if (index === -1) {
-            return { x: startNodeX + startNodeWidth, y: startNodeY + startNodeHeight * 0.5 }
+    function outPortX(nid) {
+        return nid === "start" ? (startNodeX + startNodeWidth) : (nodeVisualX(nid) + nodeWidth)
+    }
+
+    function outPortY(nid) {
+        return nid === "start" ? (startNodeY + startNodeHeight * 0.5) : (nodeVisualY(nid) + nodeHeight(nid) * 0.5)
+    }
+
+    function inPortX(nid) {
+        return nodeVisualX(nid)
+    }
+
+    function inPortY(nid) {
+        return nodeVisualY(nid) + nodeHeight(nid) * 0.5
+    }
+
+    function findTargetNodeAt(wx, wy, excludeId) {
+        for (let i = nodesList.length - 1; i >= 0; --i) {
+            const n = nodesList[i]
+            if (!n || n.id === excludeId) continue
+            const nx = nodeVisualX(n.id)
+            const ny = nodeVisualY(n.id)
+            const nh = nodeHeight(n.id)
+            if (wx >= nx - 18 && wx <= nx + nodeWidth + 8 && wy >= ny - 10 && wy <= ny + nh + 10)
+                return n.id
         }
-        const p = nodePos(index)
-        return { x: p.x + nodeWidth, y: p.y + nodeHeight(index) * 0.5 }
+        return ""
     }
 
-    function inputPortPos(index) {
-        const p = nodePos(index)
-        return { x: p.x, y: p.y + nodeHeight(index) * 0.5 }
-    }
-
-    function findTargetNodeAt(wx, wy, excludeIndex) {
-        if (!Array.isArray(steps)) return -1
-        for (let i = 0; i < steps.length; ++i) {
-            if (i === excludeIndex) continue
-            const p = nodePos(i)
-            const h = nodeHeight(i)
-            if (wx >= p.x - 18 && wx <= p.x + nodeWidth + 8 && wy >= p.y - 10 && wy <= p.y + h + 10)
-                return i
-        }
-        return -1
-    }
-
-    function autoLayout() {
-        if (!Array.isArray(steps) || steps.length === 0) return
-        const positions = []
-        for (let i = 0; i < steps.length; ++i) {
-            positions.push(defaultNodePos(i))
-        }
-        autoLayoutRequested(positions)
-        resetView()
-    }
-
-    function resetView() {
-        panX = 16
-        panY = 20
-        canvasZoom = 1.0
-        gridCanvas.requestPaint()
-        cablesCanvas.requestPaint()
-    }
-
-    function setZoom(nextZoom) {
-        canvasZoom = Math.max(0.55, Math.min(1.5, Math.round(nextZoom * 20) / 20))
-        gridCanvas.requestPaint()
-        cablesCanvas.requestPaint()
-    }
-
-    onStepsChanged: {
-        _nodeHeights = ({})
-        cablesCanvas.requestPaint()
-    }
-    onSelectedStepIndexChanged: cablesCanvas.requestPaint()
-    onActiveMacroRunningChanged: cablesCanvas.requestPaint()
-    onRunningMacroOrigIndexChanged: cablesCanvas.requestPaint()
-    onPanXChanged: gridCanvas.requestPaint()
-    onPanYChanged: gridCanvas.requestPaint()
-    onCanvasZoomChanged: { gridCanvas.requestPaint(); cablesCanvas.requestPaint() }
-    onDraggingNodeIndexChanged: cablesCanvas.requestPaint()
-    onDragNodeXChanged: cablesCanvas.requestPaint()
-    onDragNodeYChanged: cablesCanvas.requestPaint()
-    onLinkingActiveChanged: cablesCanvas.requestPaint()
-    onLinkCursorWorldXChanged: if (linkingActive) cablesCanvas.requestPaint()
-    onLinkCursorWorldYChanged: if (linkingActive) cablesCanvas.requestPaint()
-    onLinkHoverTargetIndexChanged: if (linkingActive) cablesCanvas.requestPaint()
-
-    // Background dot grid
-    Canvas {
-        id: gridCanvas
-        anchors.fill: parent
-        onPaint: {
-            const ctx = getContext("2d")
-            ctx.clearRect(0, 0, width, height)
-            const step = Math.max(12, Math.round(24 * canvasRoot.canvasZoom))
-            const ox = ((canvasRoot.panX % step) + step) % step
-            const oy = ((canvasRoot.panY % step) + step) % step
-            ctx.fillStyle = Qt.rgba(canvasRoot.colors.muted.r, canvasRoot.colors.muted.g, canvasRoot.colors.muted.b, 0.22)
-            for (let x = ox; x < width; x += step) {
-                for (let y = oy; y < height; y += step) {
-                    ctx.fillRect(x, y, 2, 2)
-                }
+    function findEdgeAtWorldPoint(wx, wy) {
+        const thresholdSq = 12 * 12
+        for (let i = edgesList.length - 1; i >= 0; --i) {
+            const e = edgesList[i]
+            if (!e) continue
+            const x1 = outPortX(e.from)
+            const y1 = outPortY(e.from)
+            const x2 = inPortX(e.to)
+            const y2 = inPortY(e.to)
+            const dx = Math.abs(x2 - x1)
+            const ctrl = x2 >= x1 ? Math.max(48, dx * 0.45) : Math.max(96, dx * 0.35)
+            const cx1 = x1 + ctrl, cy1 = y1, cx2 = x2 - ctrl, cy2 = y2
+            for (let s = 0; s <= 16; ++s) {
+                const t = s / 16
+                const mt = 1 - t
+                const bx = mt * mt * mt * x1 + 3 * mt * mt * t * cx1 + 3 * mt * t * t * cx2 + t * t * t * x2
+                const by = mt * mt * mt * y1 + 3 * mt * mt * t * cy1 + 3 * mt * t * t * cy2 + t * t * t * y2
+                const ddx = wx - bx
+                const ddy = wy - by
+                if (ddx * ddx + ddy * ddy <= thresholdSq) return e.id
             }
         }
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
+        return ""
     }
 
-    // Background pan & wheel zoom interaction
+    function selectSingleNode(nid, additive) {
+        canvasRoot.forceActiveFocus()
+        if (additive) {
+            const cur = Array.isArray(selectedNodeIds) ? selectedNodeIds.slice() : []
+            const idx = cur.indexOf(nid)
+            if (idx >= 0) cur.splice(idx, 1)
+            else cur.push(nid)
+            selectionChangedRequested(cur, "")
+        } else {
+            selectionChangedRequested(nid ? [nid] : [], "")
+        }
+    }
+
+    function setZoomAt(nextZoom, pivotViewX, pivotViewY) {
+        const clamped = Math.max(0.45, Math.min(1.6, Math.round(nextZoom * 20) / 20))
+        if (Math.abs(clamped - canvasZoom) < 0.001) return
+        const px = pivotViewX !== undefined ? pivotViewX : (width * 0.5)
+        const py = pivotViewY !== undefined ? pivotViewY : (height * 0.5)
+        const worldX = (px - panX) / canvasZoom
+        const worldY = (py - panY) / canvasZoom
+        canvasZoom = clamped
+        panX = px - worldX * canvasZoom
+        panY = py - worldY * canvasZoom
+    }
+
+    function frameAll() {
+        let minX = startNodeX
+        let minY = startNodeY
+        let maxX = startNodeX + startNodeWidth
+        let maxY = startNodeY + startNodeHeight
+        for (let i = 0; i < nodesList.length; ++i) {
+            const n = nodesList[i]
+            const nx = nodeVisualX(n.id)
+            const ny = nodeVisualY(n.id)
+            const nh = nodeHeight(n.id)
+            if (nx < minX) minX = nx
+            if (ny < minY) minY = ny
+            if (nx + nodeWidth > maxX) maxX = nx + nodeWidth
+            if (ny + nh > maxY) maxY = ny + nh
+        }
+        const pad = 48
+        const spanW = Math.max(200, (maxX - minX) + pad * 2)
+        const spanH = Math.max(160, (maxY - minY) + pad * 2)
+        const fitZoom = Math.max(0.5, Math.min(1.15, Math.min(width / spanW, height / spanH)))
+        canvasZoom = Math.round(fitZoom * 20) / 20
+        panX = (width - (maxX - minX) * canvasZoom) * 0.5 - minX * canvasZoom
+        panY = (height - (maxY - minY) * canvasZoom) * 0.5 - minY * canvasZoom
+    }
+
+    Keys.onPressed: event => {
+        if (event.key === Qt.Key_Space && !event.isAutoRepeat) {
+            spacePressed = true
+            event.accepted = true
+        } else if (event.key === Qt.Key_Escape) {
+            if (linkingActive) {
+                linkingActive = false
+                linkSourceId = ""
+                linkHoverTargetId = ""
+                linkWouldCycle = false
+            } else {
+                selectionChangedRequested([], "")
+            }
+            event.accepted = true
+        } else if (event.key === Qt.Key_Delete || event.key === Qt.Key_Backspace) {
+            if (selectedEdgeId) {
+                disconnectEdgeRequested(selectedEdgeId)
+                event.accepted = true
+            } else if (Array.isArray(selectedNodeIds) && selectedNodeIds.length > 0) {
+                removeNodesRequested(selectedNodeIds.slice())
+                event.accepted = true
+            }
+        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_A) {
+            selectionChangedRequested(nodesList.map(n => n.id), "")
+            event.accepted = true
+        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_D) {
+            if (Array.isArray(selectedNodeIds) && selectedNodeIds.length > 0) {
+                duplicateNodesRequested(selectedNodeIds.slice())
+                event.accepted = true
+            }
+        } else if (event.key === Qt.Key_F && !(event.modifiers & Qt.ControlModifier)) {
+            frameAll()
+            event.accepted = true
+        }
+    }
+
+    Keys.onReleased: event => {
+        if (event.key === Qt.Key_Space && !event.isAutoRepeat) {
+            spacePressed = false
+            event.accepted = true
+        }
+    }
+
+    // GPU tiled dot grid (zero CPU repaint during pan/zoom)
+    Image {
+        id: tiledGrid
+        readonly property int tileStep: Math.max(12, Math.round(24 * canvasRoot.canvasZoom))
+        x: ((canvasRoot.panX % tileStep) + tileStep) % tileStep - tileStep
+        y: ((canvasRoot.panY % tileStep) + tileStep) % tileStep - tileStep
+        width: parent.width + tileStep * 2
+        height: parent.height + tileStep * 2
+        fillMode: Image.Tile
+        sourceSize: Qt.size(tileStep, tileStep)
+        opacity: 0.24
+        source: "data:image/svg+xml;utf8," + encodeURIComponent(
+            "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><circle cx='2' cy='2' r='1.35' fill='"
+            + String(canvasRoot.colors.muted) + "'/></svg>"
+        )
+    }
+
+    // Background interaction:
+    // - Left-drag = Box multi-select (or Pan when Space is held)
+    // - Middle-drag / Right-drag = Pan
+    // - Left-click = Hit-test cable or clear selection
     MouseArea {
-        id: panArea
+        id: bgMouseArea
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-        property real startMouseX: 0
-        property real startMouseY: 0
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
+        cursorShape: (panning || canvasRoot.spacePressed)
+            ? (pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor)
+            : Qt.ArrowCursor
+
+        property bool panning: false
+        property bool moved: false
+        property real startX: 0
+        property real startY: 0
         property real startPanX: 0
         property real startPanY: 0
+
         onPressed: mouse => {
-            startMouseX = mouse.x
-            startMouseY = mouse.y
+            canvasRoot.forceActiveFocus()
+            startX = mouse.x
+            startY = mouse.y
             startPanX = canvasRoot.panX
             startPanY = canvasRoot.panY
+            moved = false
+            if (mouse.button === Qt.MiddleButton || mouse.button === Qt.RightButton || canvasRoot.spacePressed) {
+                panning = true
+                canvasRoot.boxSelecting = false
+            } else {
+                panning = false
+                canvasRoot.boxStartX = mouse.x
+                canvasRoot.boxStartY = mouse.y
+                canvasRoot.boxCurX = mouse.x
+                canvasRoot.boxCurY = mouse.y
+            }
         }
+
         onPositionChanged: mouse => {
             if (!pressed) return
-            canvasRoot.panX = startPanX + (mouse.x - startMouseX)
-            canvasRoot.panY = startPanY + (mouse.y - startMouseY)
+            const dx = mouse.x - startX
+            const dy = mouse.y - startY
+            if (!moved && (Math.abs(dx) > 4 || Math.abs(dy) > 4)) moved = true
+            if (!moved) return
+            if (panning) {
+                canvasRoot.panX = startPanX + dx
+                canvasRoot.panY = startPanY + dy
+            } else {
+                canvasRoot.boxSelecting = true
+                canvasRoot.boxCurX = mouse.x
+                canvasRoot.boxCurY = mouse.y
+                const bx1 = (Math.min(canvasRoot.boxStartX, canvasRoot.boxCurX) - canvasRoot.panX) / canvasRoot.canvasZoom
+                const by1 = (Math.min(canvasRoot.boxStartY, canvasRoot.boxCurY) - canvasRoot.panY) / canvasRoot.canvasZoom
+                const bx2 = (Math.max(canvasRoot.boxStartX, canvasRoot.boxCurX) - canvasRoot.panX) / canvasRoot.canvasZoom
+                const by2 = (Math.max(canvasRoot.boxStartY, canvasRoot.boxCurY) - canvasRoot.panY) / canvasRoot.canvasZoom
+                const hits = []
+                for (let i = 0; i < canvasRoot.nodesList.length; ++i) {
+                    const n = canvasRoot.nodesList[i]
+                    const nx = canvasRoot.nodeVisualX(n.id)
+                    const ny = canvasRoot.nodeVisualY(n.id)
+                    const nh = canvasRoot.nodeHeight(n.id)
+                    if (nx + canvasRoot.nodeWidth >= bx1 && nx <= bx2 && ny + nh >= by1 && ny <= by2)
+                        hits.push(n.id)
+                }
+                canvasRoot.selectionChangedRequested(hits, "")
+            }
         }
-        onClicked: {
-            canvasRoot.selectStepRequested(-1)
+
+        onReleased: mouse => {
+            if (!moved && mouse.button === Qt.LeftButton) {
+                const wx = (mouse.x - canvasRoot.panX) / canvasRoot.canvasZoom
+                const wy = (mouse.y - canvasRoot.panY) / canvasRoot.canvasZoom
+                const hitEdge = canvasRoot.findEdgeAtWorldPoint(wx, wy)
+                if (hitEdge) canvasRoot.selectionChangedRequested([], hitEdge)
+                else canvasRoot.selectionChangedRequested([], "")
+            }
+            panning = false
+            canvasRoot.boxSelecting = false
+        }
+
+        onCanceled: {
+            panning = false
+            canvasRoot.boxSelecting = false
         }
     }
 
+    // Cursor-centered wheel zoom
     WheelHandler {
         target: null
         onWheel: event => {
             const delta = event.angleDelta.y > 0 ? 0.1 : -0.1
-            canvasRoot.setZoom(canvasRoot.canvasZoom + delta)
+            canvasRoot.setZoomAt(canvasRoot.canvasZoom + delta, event.x, event.y)
         }
     }
 
-    // Transformed world layer containing cables, Start node, and all step cards
+    // World layer: GPU vector cables, Start node, Step cards
     Item {
         id: worldLayer
         x: canvasRoot.panX
         y: canvasRoot.panY
-        width: 4800
-        height: 2800
+        width: 1
+        height: 1
         scale: canvasRoot.canvasZoom
         transformOrigin: Item.TopLeft
 
-        // Cubic Bezier cables layer
-        Canvas {
-            id: cablesCanvas
-            anchors.fill: parent
-            z: 1
+        // GPU Vector Cables (one Shape per real edge — zero ghost arrows)
+        Repeater {
+            model: canvasRoot.edgesList
+            delegate: Item {
+                id: edgeItem
+                required property var modelData
+                z: isSelectedEdge ? 6 : 2
 
-            function drawBezierLink(ctx, x1, y1, x2, y2, strokeColor, lineW, dashed, delayLabel) {
-                const dx = Math.abs(x2 - x1)
-                const ctrl = x2 >= x1 ? Math.max(48, dx * 0.45) : Math.max(90, dx * 0.35)
-                const cx1 = x1 + ctrl
-                const cy1 = y1
-                const cx2 = x2 - ctrl
-                const cy2 = y2
+                readonly property string edgeId: modelData.id
+                readonly property string fromId: modelData.from
+                readonly property string toId: modelData.to
+                readonly property var fromNode: fromId === "start" ? null : (canvasRoot.nodeById[fromId] || null)
+                readonly property var toNode: canvasRoot.nodeById[toId] || null
 
-                ctx.save()
-                ctx.beginPath()
-                if (dashed && typeof ctx.setLineDash === "function") ctx.setLineDash([6, 5])
-                ctx.strokeStyle = strokeColor
-                ctx.lineWidth = lineW
-                ctx.moveTo(x1, y1)
-                ctx.bezierCurveTo(cx1, cy1, cx2, cy2, x2, y2)
-                ctx.stroke()
+                readonly property real x1: canvasRoot.outPortX(fromId)
+                readonly property real y1: canvasRoot.outPortY(fromId)
+                readonly property real x2: canvasRoot.inPortX(toId)
+                readonly property real y2: canvasRoot.inPortY(toId)
+                readonly property real ctrl: x2 >= x1 ? Math.max(48, Math.abs(x2 - x1) * 0.45) : Math.max(96, Math.abs(x2 - x1) * 0.35)
+                readonly property real cx1: x1 + ctrl
+                readonly property real cy1: y1
+                readonly property real cx2: x2 - ctrl
+                readonly property real cy2: y2
+                readonly property real midX: 0.125 * x1 + 0.375 * cx1 + 0.375 * cx2 + 0.125 * x2
+                readonly property real midY: 0.125 * y1 + 0.375 * cy1 + 0.375 * cy2 + 0.125 * y2
 
-                // Arrowhead at target input port
-                if (typeof ctx.setLineDash === "function") ctx.setLineDash([])
-                ctx.fillStyle = strokeColor
-                ctx.beginPath()
-                ctx.moveTo(x2, y2)
-                ctx.lineTo(x2 - 9, y2 - 4.5)
-                ctx.lineTo(x2 - 9, y2 + 4.5)
-                ctx.closePath()
-                ctx.fill()
+                readonly property bool isSelectedEdge: canvasRoot.selectedEdgeId === edgeId
+                readonly property bool isLiveEdge: canvasRoot.isLiveBranch && canvasRoot.runningNodeId === toId
+                readonly property bool isDisabledEdge: (fromNode && fromNode.enabled === false) || (toNode && toNode.enabled === false)
+                readonly property bool touchesSelectedNode: canvasRoot.isNodeSelected(fromId) || canvasRoot.isNodeSelected(toId)
+                readonly property int delayMs: (fromNode && fromNode.delayMs > 0) ? fromNode.delayMs : 0
+                readonly property color strokeCol: isLiveEdge ? "#22c55e"
+                    : isSelectedEdge ? "#f59e0b"
+                    : touchesSelectedNode ? canvasRoot.colors.accent
+                    : isDisabledEdge ? Qt.rgba(canvasRoot.colors.muted.r, canvasRoot.colors.muted.g, canvasRoot.colors.muted.b, 0.38)
+                    : Qt.rgba(canvasRoot.colors.text.r, canvasRoot.colors.text.g, canvasRoot.colors.text.b, 0.5)
 
-                // Optional post-step delay badge at curve midpoint
-                if (delayLabel) {
-                    const mx = 0.125 * x1 + 0.375 * cx1 + 0.375 * cx2 + 0.125 * x2
-                    const my = 0.125 * y1 + 0.375 * cy1 + 0.375 * cy2 + 0.125 * y2
-                    ctx.font = "bold 10px sans-serif"
-                    const tw = ctx.measureText(delayLabel).width + 12
-                    const bh = 18
-                    ctx.fillStyle = canvasRoot.colors.panel
-                    ctx.strokeStyle = strokeColor
-                    ctx.lineWidth = 1
-                    ctx.beginPath()
-                    ctx.roundedRect(mx - tw / 2, my - bh / 2, tw, bh, 9, 9)
-                    ctx.fill()
-                    ctx.stroke()
-                    ctx.fillStyle = canvasRoot.colors.text
-                    ctx.textAlign = "center"
-                    ctx.textBaseline = "middle"
-                    ctx.fillText(delayLabel, mx, my + 0.5)
-                }
-                ctx.restore()
-            }
-
-            onPaint: {
-                const ctx = getContext("2d")
-                ctx.clearRect(0, 0, width, height)
-                const list = Array.isArray(canvasRoot.steps) ? canvasRoot.steps : []
-                const isLiveBranch = canvasRoot.activeMacroRunning
-                    && (!canvasRoot.isSwitchMode || canvasRoot.runningMacroStateB === canvasRoot.editingStateB)
-
-                // Link from Start node -> first step
-                if (list.length > 0) {
-                    const pStart = canvasRoot.outputPortPos(-1)
-                    const pFirst = canvasRoot.inputPortPos(0)
-                    const firstLive = isLiveBranch && canvasRoot.runningMacroOrigIndex === 0
-                    const col = firstLive ? "#22c55e" : canvasRoot.colors.accent
-                    drawBezierLink(ctx, pStart.x, pStart.y, pFirst.x, pFirst.y, col, firstLive ? 3 : 2, false, "")
-                }
-
-                // Links between consecutive steps
-                for (let i = 0; i < list.length - 1; ++i) {
-                    const pA = canvasRoot.outputPortPos(i)
-                    const pB = canvasRoot.inputPortPos(i + 1)
-                    const stepA = list[i]
-                    const stepB = list[i + 1]
-                    const disabledLink = (stepA && stepA.enabled === false) || (stepB && stepB.enabled === false)
-                    const liveLink = isLiveBranch && canvasRoot.runningMacroOrigIndex === (i + 1)
-                    const selectedLink = canvasRoot.selectedStepIndex === i || canvasRoot.selectedStepIndex === (i + 1)
-                    const col = liveLink ? "#22c55e"
-                        : selectedLink ? canvasRoot.colors.accent
-                        : disabledLink ? Qt.rgba(canvasRoot.colors.muted.r, canvasRoot.colors.muted.g, canvasRoot.colors.muted.b, 0.35)
-                        : Qt.rgba(canvasRoot.colors.text.r, canvasRoot.colors.text.g, canvasRoot.colors.text.b, 0.45)
-                    const delayBadge = (stepA && stepA.delayMs > 0) ? ("+" + MacroReg.formatDuration(stepA.delayMs)) : ""
-                    drawBezierLink(ctx, pA.x, pA.y, pB.x, pB.y, col, liveLink ? 3 : (selectedLink ? 2.5 : 2), disabledLink, delayBadge)
-                }
-
-                // Active interactive drag cable
-                if (canvasRoot.linkingActive && canvasRoot.linkSourceIndex >= -1) {
-                    const src = canvasRoot.outputPortPos(canvasRoot.linkSourceIndex)
-                    let tx = canvasRoot.linkCursorWorldX
-                    let ty = canvasRoot.linkCursorWorldY
-                    if (canvasRoot.linkHoverTargetIndex >= 0) {
-                        const dst = canvasRoot.inputPortPos(canvasRoot.linkHoverTargetIndex)
-                        tx = dst.x
-                        ty = dst.y
+                Shape {
+                    antialiasing: true
+                    ShapePath {
+                        fillColor: "transparent"
+                        strokeColor: edgeItem.strokeCol
+                        strokeWidth: (edgeItem.isLiveEdge || edgeItem.isSelectedEdge) ? 3 : (edgeItem.touchesSelectedNode ? 2.5 : 2)
+                        strokeStyle: edgeItem.isDisabledEdge ? ShapePath.DashLine : ShapePath.SolidLine
+                        capStyle: ShapePath.RoundCap
+                        startX: edgeItem.x1
+                        startY: edgeItem.y1
+                        PathCubic {
+                            x: edgeItem.x2
+                            y: edgeItem.y2
+                            control1X: edgeItem.cx1
+                            control1Y: edgeItem.cy1
+                            control2X: edgeItem.cx2
+                            control2Y: edgeItem.cy2
+                        }
                     }
-                    const linkCol = canvasRoot.linkHoverTargetIndex >= 0 ? "#22c55e" : canvasRoot.colors.accent
-                    drawBezierLink(ctx, src.x, src.y, tx, ty, linkCol, 2.5, true, "")
+                    // Arrowhead at input port
+                    ShapePath {
+                        fillColor: edgeItem.strokeCol
+                        strokeColor: "transparent"
+                        startX: edgeItem.x2
+                        startY: edgeItem.y2
+                        PathLine { x: edgeItem.x2 - 9; y: edgeItem.y2 - 4.5 }
+                        PathLine { x: edgeItem.x2 - 9; y: edgeItem.y2 + 4.5 }
+                        PathLine { x: edgeItem.x2; y: edgeItem.y2 }
+                    }
+                }
+
+                // Interactive midpoint pill (select cable / delay badge / delete × button)
+                Rectangle {
+                    id: edgeMidPill
+                    x: edgeItem.midX - width * 0.5
+                    y: edgeItem.midY - height * 0.5
+                    implicitWidth: edgeMidRow.implicitWidth + 10
+                    implicitHeight: 20
+                    radius: 10
+                    visible: edgeItem.isSelectedEdge || edgeItem.delayMs > 0 || midHover.containsMouse
+                    color: edgeItem.isSelectedEdge ? "#f59e0b" : canvasRoot.colors.panel
+                    border.width: 1
+                    border.color: edgeItem.isSelectedEdge ? "#f59e0b" : edgeItem.strokeCol
+
+                    MouseArea {
+                        id: midHover
+                        anchors.fill: parent
+                        anchors.margins: -6
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            canvasRoot.forceActiveFocus()
+                            canvasRoot.selectionChangedRequested([], edgeItem.edgeId)
+                        }
+                    }
+
+                    RowLayout {
+                        id: edgeMidRow
+                        anchors.centerIn: parent
+                        spacing: 4
+                        Text {
+                            visible: edgeItem.delayMs > 0
+                            text: "+" + MacroReg.formatDuration(edgeItem.delayMs)
+                            color: edgeItem.isSelectedEdge ? "#111827" : canvasRoot.colors.text
+                            font.pixelSize: 10
+                            font.bold: true
+                            textFormat: Text.PlainText
+                        }
+                        Rectangle {
+                            visible: edgeItem.isSelectedEdge || midHover.containsMouse
+                            width: 16; height: 16; radius: 8
+                            color: cutBtnMouse.containsMouse ? "#dc2626" : "#ef4444"
+                            Text {
+                                anchors.centerIn: parent
+                                text: "×"
+                                color: "#ffffff"
+                                font.pixelSize: 11
+                                font.bold: true
+                                textFormat: Text.PlainText
+                            }
+                            MouseArea {
+                                id: cutBtnMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: canvasRoot.disconnectEdgeRequested(edgeItem.edgeId)
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        // Fixed Start / Trigger node
+        // GPU Interactive Linking Preview Cable
+        Shape {
+            visible: canvasRoot.linkingActive && canvasRoot.linkSourceId !== ""
+            z: 25
+            antialiasing: true
+            readonly property real x1: canvasRoot.outPortX(canvasRoot.linkSourceId)
+            readonly property real y1: canvasRoot.outPortY(canvasRoot.linkSourceId)
+            readonly property real x2: canvasRoot.linkHoverTargetId ? canvasRoot.inPortX(canvasRoot.linkHoverTargetId) : canvasRoot.linkCursorWorldX
+            readonly property real y2: canvasRoot.linkHoverTargetId ? canvasRoot.inPortY(canvasRoot.linkHoverTargetId) : canvasRoot.linkCursorWorldY
+            readonly property real ctrl: x2 >= x1 ? Math.max(48, Math.abs(x2 - x1) * 0.45) : Math.max(96, Math.abs(x2 - x1) * 0.35)
+            ShapePath {
+                fillColor: "transparent"
+                strokeColor: canvasRoot.linkWouldCycle ? "#ef4444"
+                    : (canvasRoot.linkHoverTargetId ? "#22c55e" : canvasRoot.colors.accent)
+                strokeWidth: 2.5
+                strokeStyle: ShapePath.DashLine
+                capStyle: ShapePath.RoundCap
+                startX: parent.x1
+                startY: parent.y1
+                PathCubic {
+                    x: parent.x2
+                    y: parent.y2
+                    control1X: parent.x1 + parent.ctrl
+                    control1Y: parent.y1
+                    control2X: parent.x2 - parent.ctrl
+                    control2Y: parent.y2
+                }
+            }
+        }
+
+        // Fixed Start / Trigger Node
         Rectangle {
             id: startNode
             objectName: "macroStartNode"
@@ -354,7 +575,7 @@ Rectangle {
             y: canvasRoot.startNodeY
             width: canvasRoot.startNodeWidth
             height: canvasRoot.startNodeHeight
-            z: 2
+            z: 5
             radius: 10
             color: canvasRoot.colors.panel
             border.width: 2
@@ -389,14 +610,13 @@ Rectangle {
                 }
             }
 
-            // Start node Output Port (drag to any step to make it first)
+            // Start node Output Port (left-drag to link, right-click to disconnect)
             Rectangle {
-                id: startOutPort
                 width: 14; height: 14; radius: 7
                 anchors.right: parent.right
                 anchors.rightMargin: -7
                 anchors.verticalCenter: parent.verticalCenter
-                color: startOutMouse.containsMouse || (canvasRoot.linkingActive && canvasRoot.linkSourceIndex === -1)
+                color: startOutMouse.containsMouse || (canvasRoot.linkingActive && canvasRoot.linkSourceId === "start")
                     ? "#22c55e" : canvasRoot.colors.accent
                 border.width: 2
                 border.color: canvasRoot.colors.panel
@@ -406,56 +626,67 @@ Rectangle {
                     anchors.fill: parent
                     anchors.margins: -6
                     hoverEnabled: true
+                    acceptedButtons: Qt.LeftButton | Qt.RightButton
                     cursorShape: Qt.CrossCursor
                     onPressed: mouse => {
+                        canvasRoot.forceActiveFocus()
+                        if (mouse.button === Qt.RightButton) {
+                            const outEdge = canvasRoot.edgesList.find(e => e.from === "start")
+                            if (outEdge) canvasRoot.disconnectEdgeRequested(outEdge.id)
+                            return
+                        }
                         const pt = mapToItem(worldLayer, mouse.x, mouse.y)
                         canvasRoot.linkingActive = true
-                        canvasRoot.linkSourceIndex = -1
+                        canvasRoot.linkSourceId = "start"
                         canvasRoot.linkCursorWorldX = pt.x
                         canvasRoot.linkCursorWorldY = pt.y
-                        canvasRoot.linkHoverTargetIndex = -1
+                        canvasRoot.linkHoverTargetId = ""
+                        canvasRoot.linkWouldCycle = false
                     }
                     onPositionChanged: mouse => {
                         if (!canvasRoot.linkingActive) return
                         const pt = mapToItem(worldLayer, mouse.x, mouse.y)
                         canvasRoot.linkCursorWorldX = pt.x
                         canvasRoot.linkCursorWorldY = pt.y
-                        canvasRoot.linkHoverTargetIndex = canvasRoot.findTargetNodeAt(pt.x, pt.y, -1)
+                        const target = canvasRoot.findTargetNodeAt(pt.x, pt.y, "start")
+                        canvasRoot.linkHoverTargetId = target
+                        canvasRoot.linkWouldCycle = false
                     }
                     onReleased: {
-                        if (canvasRoot.linkingActive && canvasRoot.linkHoverTargetIndex >= 0) {
-                            canvasRoot.rechainRequested(-1, canvasRoot.linkHoverTargetIndex)
+                        if (canvasRoot.linkingActive && canvasRoot.linkHoverTargetId && !canvasRoot.linkWouldCycle) {
+                            canvasRoot.connectEdgeRequested("start", canvasRoot.linkHoverTargetId)
                         }
                         canvasRoot.linkingActive = false
-                        canvasRoot.linkSourceIndex = -2
-                        canvasRoot.linkHoverTargetIndex = -1
+                        canvasRoot.linkSourceId = ""
+                        canvasRoot.linkHoverTargetId = ""
+                        canvasRoot.linkWouldCycle = false
                     }
                     onCanceled: {
                         canvasRoot.linkingActive = false
-                        canvasRoot.linkSourceIndex = -2
-                        canvasRoot.linkHoverTargetIndex = -1
+                        canvasRoot.linkSourceId = ""
+                        canvasRoot.linkHoverTargetId = ""
+                        canvasRoot.linkWouldCycle = false
                     }
                 }
             }
         }
 
-        // Step Nodes
+        // Step Node Cards
         Repeater {
-            model: canvasRoot.steps
+            model: canvasRoot.nodesList
             delegate: Rectangle {
                 id: nodeCard
                 required property var modelData
                 required property int index
-                objectName: "macroNodeCard-" + index
+                objectName: "macroNodeCard-" + modelData.id
 
-                readonly property var computedPos: canvasRoot.nodePos(index)
-                readonly property bool isDraggingThis: canvasRoot.draggingNodeIndex === index
-                readonly property bool isSelected: canvasRoot.selectedStepIndex === index
+                readonly property string nid: modelData.id
+                readonly property bool isSelected: canvasRoot.isNodeSelected(nid)
                 readonly property bool isEnabled: modelData.enabled !== false
-                readonly property bool isLiveNode: canvasRoot.activeMacroRunning
-                    && canvasRoot.runningMacroOrigIndex === index
-                    && (!canvasRoot.isSwitchMode || canvasRoot.runningMacroStateB === canvasRoot.editingStateB)
-                readonly property bool isLinkTarget: canvasRoot.linkingActive && canvasRoot.linkHoverTargetIndex === index
+                readonly property int execOrder: canvasRoot.connectedOrder[nid] !== undefined ? canvasRoot.connectedOrder[nid] : -1
+                readonly property bool isConnected: execOrder >= 0
+                readonly property bool isLiveNode: canvasRoot.isLiveBranch && canvasRoot.runningNodeId === nid
+                readonly property bool isLinkTarget: canvasRoot.linkingActive && canvasRoot.linkHoverTargetId === nid
                 readonly property string catId: typeof canvasRoot.categoryForActionFn === "function"
                     ? canvasRoot.categoryForActionFn(modelData.actionType) : "system"
                 readonly property color catCol: typeof canvasRoot.categoryColorFn === "function"
@@ -463,36 +694,48 @@ Rectangle {
                 readonly property string catLbl: typeof canvasRoot.categoryLabelFn === "function"
                     ? canvasRoot.categoryLabelFn(catId) : catId
 
-                x: isDraggingThis ? canvasRoot.dragNodeX : computedPos.x
-                y: isDraggingThis ? canvasRoot.dragNodeY : computedPos.y
+                x: canvasRoot.nodeVisualX(nid)
+                y: canvasRoot.nodeVisualY(nid)
                 width: canvasRoot.nodeWidth
-                implicitHeight: Math.max(canvasRoot.nodeBaseHeight, nodeCol.implicitHeight + 10)
+                implicitHeight: Math.max(canvasRoot.nodeBaseHeight, nodeCol.implicitHeight + 8)
                 height: implicitHeight
-                z: isDraggingThis ? 20 : (isSelected ? 10 : 4)
+                z: (canvasRoot.isDraggingNodes && canvasRoot.liveDragMap[nid]) ? 22 : (isSelected ? 12 : 4)
                 radius: 10
-                opacity: isEnabled ? 1.0 : 0.5
-                color: isLiveNode ? Qt.rgba(0.13, 0.77, 0.37, 0.14)
+                opacity: !isEnabled ? 0.48 : (isConnected ? 1.0 : 0.78)
+                color: isLiveNode ? Qt.rgba(0.13, 0.77, 0.37, 0.16)
                     : isSelected ? canvasRoot.colors.selected : canvasRoot.colors.panel
                 border.width: (isSelected || isLiveNode || isLinkTarget) ? 2 : 1
-                border.color: (isLiveNode || isLinkTarget) ? "#22c55e"
+                border.color: (isLinkTarget && canvasRoot.linkWouldCycle) ? "#ef4444"
+                    : (isLiveNode || isLinkTarget) ? "#22c55e"
                     : isSelected ? canvasRoot.colors.accent : canvasRoot.colors.border
 
-                onHeightChanged: canvasRoot.setNodeHeight(index, height)
-                Component.onCompleted: canvasRoot.setNodeHeight(index, height)
+                onHeightChanged: canvasRoot.setNodeHeight(nid, height)
+                Component.onCompleted: canvasRoot.setNodeHeight(nid, height)
+
+                // Click ANYWHERE inside the card selects it (without moving it)
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onPressed: mouse => {
+                        const additive = !!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))
+                        canvasRoot.selectSingleNode(nodeCard.nid, additive)
+                    }
+                }
 
                 ColumnLayout {
                     id: nodeCol
                     anchors { left: parent.left; right: parent.right; top: parent.top }
                     spacing: 0
 
-                    // Colored header bar (also acts as node drag handle)
+                    // Title bar — ONLY handle for dragging the node (or the whole multi-selection)
                     Rectangle {
+                        id: titleBar
+                        objectName: "macroNodeTitleBar-" + nodeCard.nid
                         Layout.fillWidth: true
                         implicitHeight: 30
                         radius: 9
-                        color: Qt.rgba(nodeCard.catCol.r, nodeCard.catCol.g, nodeCard.catCol.b, 0.22)
+                        color: Qt.rgba(nodeCard.catCol.r, nodeCard.catCol.g, nodeCard.catCol.b, 0.24)
 
-                        // Square off bottom corners of header strip
                         Rectangle {
                             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                             height: 8
@@ -504,42 +747,75 @@ Rectangle {
                             cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                             property real startWorldX: 0
                             property real startWorldY: 0
-                            property real origNodeX: 0
-                            property real origNodeY: 0
-                            property bool moved: false
+                            property bool dragMoved: false
+                            property var dragGroupIds: []
+
                             onPressed: mouse => {
+                                canvasRoot.forceActiveFocus()
+                                const additive = !!(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))
+                                if (additive) {
+                                    canvasRoot.selectSingleNode(nodeCard.nid, true)
+                                    dragGroupIds = []
+                                    return
+                                }
+                                if (!nodeCard.isSelected) {
+                                    canvasRoot.selectSingleNode(nodeCard.nid, false)
+                                    dragGroupIds = [nodeCard.nid]
+                                } else {
+                                    dragGroupIds = canvasRoot.selectedNodeIds.slice()
+                                }
                                 const pt = mapToItem(worldLayer, mouse.x, mouse.y)
                                 startWorldX = pt.x
                                 startWorldY = pt.y
-                                origNodeX = nodeCard.computedPos.x
-                                origNodeY = nodeCard.computedPos.y
-                                moved = false
-                                canvasRoot.selectStepRequested(nodeCard.index)
+                                dragMoved = false
                             }
+
                             onPositionChanged: mouse => {
-                                if (!pressed) return
+                                if (!pressed || dragGroupIds.length === 0) return
                                 const pt = mapToItem(worldLayer, mouse.x, mouse.y)
                                 const dx = pt.x - startWorldX
                                 const dy = pt.y - startWorldY
-                                if (!moved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
-                                    moved = true
-                                    canvasRoot.draggingNodeIndex = nodeCard.index
+                                if (!dragMoved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+                                    dragMoved = true
+                                    const dmap = Object.create(null)
+                                    for (let i = 0; i < dragGroupIds.length; ++i) dmap[dragGroupIds[i]] = true
+                                    canvasRoot.liveDragMap = dmap
+                                    canvasRoot.isDraggingNodes = true
                                 }
-                                if (moved) {
-                                    canvasRoot.dragNodeX = Math.max(0, origNodeX + dx)
-                                    canvasRoot.dragNodeY = Math.max(0, origNodeY + dy)
+                                if (dragMoved) {
+                                    canvasRoot.liveDragDeltaX = dx
+                                    canvasRoot.liveDragDeltaY = dy
                                 }
                             }
+
                             onReleased: {
-                                if (moved) {
-                                    const snappedX = Math.round(canvasRoot.dragNodeX / 16) * 16
-                                    const snappedY = Math.round(canvasRoot.dragNodeY / 16) * 16
-                                    canvasRoot.draggingNodeIndex = -1
-                                    canvasRoot.moveNodePositionRequested(nodeCard.index, snappedX, snappedY)
+                                if (dragMoved) {
+                                    const posMap = Object.create(null)
+                                    for (let i = 0; i < dragGroupIds.length; ++i) {
+                                        const id = dragGroupIds[i]
+                                        const n = canvasRoot.nodeById[id]
+                                        const bx = (n && n.ui) ? n.ui.x : 224
+                                        const by = (n && n.ui) ? n.ui.y : 72
+                                        posMap[id] = {
+                                            x: Math.max(0, Math.round((bx + canvasRoot.liveDragDeltaX) / 16) * 16),
+                                            y: Math.max(0, Math.round((by + canvasRoot.liveDragDeltaY) / 16) * 16)
+                                        }
+                                    }
+                                    canvasRoot.isDraggingNodes = false
+                                    canvasRoot.liveDragMap = ({})
+                                    canvasRoot.liveDragDeltaX = 0
+                                    canvasRoot.liveDragDeltaY = 0
+                                    canvasRoot.moveNodesRequested(posMap)
                                 }
+                                dragGroupIds = []
                             }
+
                             onCanceled: {
-                                canvasRoot.draggingNodeIndex = -1
+                                canvasRoot.isDraggingNodes = false
+                                canvasRoot.liveDragMap = ({})
+                                canvasRoot.liveDragDeltaX = 0
+                                canvasRoot.liveDragDeltaY = 0
+                                dragGroupIds = []
                             }
                         }
 
@@ -549,10 +825,11 @@ Rectangle {
 
                             Rectangle {
                                 width: 18; height: 18; radius: 9
-                                color: nodeCard.isLiveNode ? "#22c55e" : nodeCard.catCol
+                                color: nodeCard.isLiveNode ? "#22c55e"
+                                    : (nodeCard.isConnected ? nodeCard.catCol : canvasRoot.colors.muted)
                                 Text {
                                     anchors.centerIn: parent
-                                    text: String(nodeCard.index + 1)
+                                    text: nodeCard.isConnected ? String(nodeCard.execOrder + 1) : "–"
                                     color: "#ffffff"
                                     font.pixelSize: 10
                                     font.bold: true
@@ -574,88 +851,78 @@ Rectangle {
                                 implicitWidth: 20; implicitHeight: 20; font.pixelSize: 10
                                 leftPadding: 0; rightPadding: 0
                                 text: nodeCard.isEnabled ? "●" : "○"
-                                onClicked: canvasRoot.toggleStepEnabledRequested(nodeCard.index, !nodeCard.isEnabled)
+                                onClicked: canvasRoot.toggleNodesEnabledRequested([nodeCard.nid], !nodeCard.isEnabled)
                             }
                             StudioButton {
                                 implicitWidth: 20; implicitHeight: 20; font.pixelSize: 10
                                 leftPadding: 0; rightPadding: 0
                                 text: "⧉"
-                                enabled: canvasRoot.steps.length < MacroReg.MAX_STEPS
-                                onClicked: canvasRoot.duplicateStepRequested(nodeCard.index)
+                                enabled: canvasRoot.nodesList.length < MacroReg.MAX_STEPS
+                                onClicked: canvasRoot.duplicateNodesRequested([nodeCard.nid])
                             }
                             StudioButton {
                                 implicitWidth: 20; implicitHeight: 20; font.pixelSize: 11
                                 leftPadding: 0; rightPadding: 0
                                 text: "×"
-                                onClicked: canvasRoot.removeStepRequested(nodeCard.index)
+                                onClicked: canvasRoot.removeNodesRequested([nodeCard.nid])
                             }
                         }
                     }
 
-                    // Card body
-                    Item {
+                    // Card body (clicking anywhere here falls through to card MouseArea to select!)
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        implicitHeight: bodyCol.implicitHeight + 16
+                        Layout.margins: 10
+                        spacing: 5
 
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: canvasRoot.selectStepRequested(nodeCard.index)
+                        Text {
+                            Layout.fillWidth: true
+                            text: {
+                                void canvasRoot.activeLocale
+                                return MacroReg.stepSummary(nodeCard.modelData, canvasRoot.allCandidates, canvasRoot.i18n)
+                            }
+                            color: canvasRoot.colors.text
+                            font.pixelSize: 12
+                            font.bold: true
+                            wrapMode: Text.WordWrap
+                            maximumLineCount: 2
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
                         }
 
-                        ColumnLayout {
-                            id: bodyCol
-                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
-                            spacing: 5
-
-                            Text {
-                                Layout.fillWidth: true
-                                text: {
-                                    void canvasRoot.activeLocale
-                                    return MacroReg.stepSummary(nodeCard.modelData, canvasRoot.allCandidates, canvasRoot.i18n)
-                                }
-                                color: canvasRoot.colors.text
-                                font.pixelSize: 12
-                                font.bold: true
-                                wrapMode: Text.WordWrap
-                                maximumLineCount: 2
-                                elide: Text.ElideRight
-                                textFormat: Text.PlainText
+                        Text {
+                            visible: !!(nodeCard.modelData.note || !nodeCard.isEnabled || !nodeCard.isConnected)
+                            Layout.fillWidth: true
+                            text: {
+                                const parts = []
+                                if (!nodeCard.isConnected) parts.push(canvasRoot.tr("macroEditor.node.unlinkedTag", null, "Non reliée"))
+                                if (!nodeCard.isEnabled) parts.push(canvasRoot.tr("macroEditor.stepDisabledTag", null, "Désactivée"))
+                                if (nodeCard.modelData.note) parts.push(String(nodeCard.modelData.note))
+                                return parts.join(" · ")
                             }
+                            color: !nodeCard.isConnected ? "#f59e0b" : canvasRoot.colors.muted
+                            font.pixelSize: 10
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
 
-                            Text {
-                                visible: !!(nodeCard.modelData.note || !nodeCard.isEnabled)
-                                Layout.fillWidth: true
-                                text: {
-                                    const parts = []
-                                    if (!nodeCard.isEnabled) parts.push(canvasRoot.tr("macroEditor.stepDisabledTag", null, "Désactivée"))
-                                    if (nodeCard.modelData.note) parts.push(String(nodeCard.modelData.note))
-                                    return parts.join(" · ")
-                                }
-                                color: canvasRoot.colors.muted
-                                font.pixelSize: 10
-                                elide: Text.ElideRight
-                                textFormat: Text.PlainText
-                            }
-
-                            // Quick delay presets directly on Pause nodes
-                            RowLayout {
-                                visible: nodeCard.modelData.actionType === "macro_delay"
-                                Layout.fillWidth: true
-                                spacing: 3
-                                Repeater {
-                                    model: MacroReg.DELAY_PRESETS
-                                    delegate: StudioButton {
-                                        required property var modelData
-                                        Layout.fillWidth: true
-                                        implicitHeight: 20; font.pixelSize: 10
-                                        leftPadding: 2; rightPadding: 2
-                                        highlighted: nodeCard.modelData.params && Number(nodeCard.modelData.params.ms) === modelData.ms
-                                        text: modelData.label
-                                        onClicked: {
-                                            const p = Object.assign({}, nodeCard.modelData.params || ({}), { ms: modelData.ms })
-                                            canvasRoot.updateStepParamsRequested(nodeCard.index, p)
-                                        }
+                        RowLayout {
+                            visible: nodeCard.modelData.actionType === "macro_delay"
+                            Layout.fillWidth: true
+                            spacing: 3
+                            Repeater {
+                                model: MacroReg.DELAY_PRESETS
+                                delegate: StudioButton {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    implicitHeight: 20; font.pixelSize: 10
+                                    leftPadding: 2; rightPadding: 2
+                                    highlighted: nodeCard.modelData.params && Number(nodeCard.modelData.params.ms) === modelData.ms
+                                    text: modelData.label
+                                    onClicked: {
+                                        canvasRoot.selectSingleNode(nodeCard.nid, false)
+                                        const p = Object.assign({}, nodeCard.modelData.params || ({}), { ms: modelData.ms })
+                                        canvasRoot.updateNodeParamsRequested(nodeCard.nid, p)
                                     }
                                 }
                             }
@@ -663,25 +930,37 @@ Rectangle {
                     }
                 }
 
-                // Input Port (left center)
+                // Input Port (left center) — right-click disconnects incoming link
                 Rectangle {
                     width: 14; height: 14; radius: 7
                     anchors.left: parent.left
                     anchors.leftMargin: -7
                     anchors.verticalCenter: parent.verticalCenter
-                    color: nodeCard.isLinkTarget ? "#22c55e" : canvasRoot.colors.surface
+                    color: (nodeCard.isLinkTarget && canvasRoot.linkWouldCycle) ? "#ef4444"
+                        : nodeCard.isLinkTarget ? "#22c55e" : canvasRoot.colors.surface
                     border.width: 2
-                    border.color: nodeCard.isLinkTarget ? "#22c55e" : nodeCard.catCol
+                    border.color: (nodeCard.isLinkTarget && canvasRoot.linkWouldCycle) ? "#ef4444"
+                        : nodeCard.isLinkTarget ? "#22c55e" : nodeCard.catCol
+
+                    MouseArea {
+                        anchors.fill: parent
+                        anchors.margins: -6
+                        acceptedButtons: Qt.RightButton
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const inEdge = canvasRoot.edgesList.find(e => e.to === nodeCard.nid)
+                            if (inEdge) canvasRoot.disconnectEdgeRequested(inEdge.id)
+                        }
+                    }
                 }
 
-                // Output Port (right center) — drag to another node to chain directly after this one
+                // Output Port (right center) — left-drag to link, right-click to disconnect
                 Rectangle {
-                    id: outPort
                     width: 14; height: 14; radius: 7
                     anchors.right: parent.right
                     anchors.rightMargin: -7
                     anchors.verticalCenter: parent.verticalCenter
-                    color: outPortMouse.containsMouse || (canvasRoot.linkingActive && canvasRoot.linkSourceIndex === nodeCard.index)
+                    color: outPortMouse.containsMouse || (canvasRoot.linkingActive && canvasRoot.linkSourceId === nodeCard.nid)
                         ? "#22c55e" : nodeCard.catCol
                     border.width: 2
                     border.color: canvasRoot.colors.panel
@@ -691,34 +970,46 @@ Rectangle {
                         anchors.fill: parent
                         anchors.margins: -6
                         hoverEnabled: true
+                        acceptedButtons: Qt.LeftButton | Qt.RightButton
                         cursorShape: Qt.CrossCursor
                         onPressed: mouse => {
+                            canvasRoot.forceActiveFocus()
+                            if (mouse.button === Qt.RightButton) {
+                                const outEdge = canvasRoot.edgesList.find(e => e.from === nodeCard.nid)
+                                if (outEdge) canvasRoot.disconnectEdgeRequested(outEdge.id)
+                                return
+                            }
                             const pt = mapToItem(worldLayer, mouse.x, mouse.y)
                             canvasRoot.linkingActive = true
-                            canvasRoot.linkSourceIndex = nodeCard.index
+                            canvasRoot.linkSourceId = nodeCard.nid
                             canvasRoot.linkCursorWorldX = pt.x
                             canvasRoot.linkCursorWorldY = pt.y
-                            canvasRoot.linkHoverTargetIndex = -1
+                            canvasRoot.linkHoverTargetId = ""
+                            canvasRoot.linkWouldCycle = false
                         }
                         onPositionChanged: mouse => {
                             if (!canvasRoot.linkingActive) return
                             const pt = mapToItem(worldLayer, mouse.x, mouse.y)
                             canvasRoot.linkCursorWorldX = pt.x
                             canvasRoot.linkCursorWorldY = pt.y
-                            canvasRoot.linkHoverTargetIndex = canvasRoot.findTargetNodeAt(pt.x, pt.y, nodeCard.index)
+                            const target = canvasRoot.findTargetNodeAt(pt.x, pt.y, nodeCard.nid)
+                            canvasRoot.linkHoverTargetId = target
+                            canvasRoot.linkWouldCycle = target ? MacroReg.wouldCreateCycle(canvasRoot.edgesList, nodeCard.nid, target) : false
                         }
                         onReleased: {
-                            if (canvasRoot.linkingActive && canvasRoot.linkHoverTargetIndex >= 0) {
-                                canvasRoot.rechainRequested(nodeCard.index, canvasRoot.linkHoverTargetIndex)
+                            if (canvasRoot.linkingActive && canvasRoot.linkHoverTargetId && !canvasRoot.linkWouldCycle) {
+                                canvasRoot.connectEdgeRequested(nodeCard.nid, canvasRoot.linkHoverTargetId)
                             }
                             canvasRoot.linkingActive = false
-                            canvasRoot.linkSourceIndex = -2
-                            canvasRoot.linkHoverTargetIndex = -1
+                            canvasRoot.linkSourceId = ""
+                            canvasRoot.linkHoverTargetId = ""
+                            canvasRoot.linkWouldCycle = false
                         }
                         onCanceled: {
                             canvasRoot.linkingActive = false
-                            canvasRoot.linkSourceIndex = -2
-                            canvasRoot.linkHoverTargetIndex = -1
+                            canvasRoot.linkSourceId = ""
+                            canvasRoot.linkHoverTargetId = ""
+                            canvasRoot.linkWouldCycle = false
                         }
                     }
                 }
@@ -726,16 +1017,31 @@ Rectangle {
         }
     }
 
-    // Empty hint overlay when no steps yet
+    // Marquee / Box-selection overlay rectangle
     Rectangle {
-        visible: !Array.isArray(canvasRoot.steps) || canvasRoot.steps.length === 0
+        visible: canvasRoot.boxSelecting
+        x: Math.min(canvasRoot.boxStartX, canvasRoot.boxCurX)
+        y: Math.min(canvasRoot.boxStartY, canvasRoot.boxCurY)
+        width: Math.abs(canvasRoot.boxCurX - canvasRoot.boxStartX)
+        height: Math.abs(canvasRoot.boxCurY - canvasRoot.boxStartY)
+        z: 35
+        radius: 3
+        color: Qt.rgba(canvasRoot.colors.accent.r, canvasRoot.colors.accent.g, canvasRoot.colors.accent.b, 0.16)
+        border.width: 1.5
+        border.color: canvasRoot.colors.accent
+    }
+
+    // Empty hint overlay
+    Rectangle {
+        visible: canvasRoot.nodesList.length === 0
         anchors.centerIn: parent
-        implicitWidth: Math.min(320, parent.width - 40)
+        implicitWidth: Math.min(340, parent.width - 40)
         implicitHeight: emptyHintCol.implicitHeight + 24
         radius: 10
         color: Qt.rgba(canvasRoot.colors.panel.r, canvasRoot.colors.panel.g, canvasRoot.colors.panel.b, 0.92)
         border.width: 1
         border.color: canvasRoot.colors.border
+        z: 20
         ColumnLayout {
             id: emptyHintCol
             anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 14 }
@@ -759,7 +1065,42 @@ Rectangle {
         }
     }
 
-    // Floating canvas toolbar (top-right): Zoom, Auto-Align, Reset view
+    // Multi-selection floating action bar (top-left)
+    Rectangle {
+        visible: Array.isArray(canvasRoot.selectedNodeIds) && canvasRoot.selectedNodeIds.length > 1
+        anchors { top: parent.top; left: parent.left; margins: 10 }
+        implicitHeight: 32
+        implicitWidth: multiRow.implicitWidth + 14
+        radius: 8
+        color: Qt.rgba(canvasRoot.colors.panel.r, canvasRoot.colors.panel.g, canvasRoot.colors.panel.b, 0.94)
+        border.width: 1.5
+        border.color: canvasRoot.colors.accent
+        z: 30
+        RowLayout {
+            id: multiRow
+            anchors.centerIn: parent
+            spacing: 6
+            Text {
+                text: canvasRoot.tr("macroEditor.node.multiSelected", { count: canvasRoot.selectedNodeIds.length }, canvasRoot.selectedNodeIds.length + " cartes")
+                color: canvasRoot.colors.accentText
+                font.pixelSize: 11
+                font.bold: true
+                textFormat: Text.PlainText
+            }
+            StudioButton {
+                implicitHeight: 24; font.pixelSize: 11
+                text: "⧉ " + canvasRoot.tr("macroEditor.duplicateMacro", null, "Dupliquer")
+                onClicked: canvasRoot.duplicateNodesRequested(canvasRoot.selectedNodeIds.slice())
+            }
+            StudioButton {
+                implicitHeight: 24; font.pixelSize: 11
+                text: "× " + canvasRoot.tr("macroEditor.deleteMacro", null, "Supprimer")
+                onClicked: canvasRoot.removeNodesRequested(canvasRoot.selectedNodeIds.slice())
+            }
+        }
+    }
+
+    // Floating canvas toolbar (top-right): Zoom, Auto-Align, Frame All
     Rectangle {
         anchors { top: parent.top; right: parent.right; margins: 10 }
         implicitHeight: 32
@@ -779,7 +1120,7 @@ Rectangle {
                 implicitWidth: 26; implicitHeight: 24; font.pixelSize: 12
                 leftPadding: 0; rightPadding: 0
                 text: "−"
-                onClicked: canvasRoot.setZoom(canvasRoot.canvasZoom - 0.1)
+                onClicked: canvasRoot.setZoomAt(canvasRoot.canvasZoom - 0.1)
             }
             Text {
                 text: Math.round(canvasRoot.canvasZoom * 100) + " %"
@@ -792,27 +1133,27 @@ Rectangle {
                 implicitWidth: 26; implicitHeight: 24; font.pixelSize: 12
                 leftPadding: 0; rightPadding: 0
                 text: "+"
-                onClicked: canvasRoot.setZoom(canvasRoot.canvasZoom + 0.1)
+                onClicked: canvasRoot.setZoomAt(canvasRoot.canvasZoom + 0.1)
             }
             Rectangle { width: 1; height: 16; color: canvasRoot.colors.border }
             StudioButton {
                 objectName: "macroNodeAutoLayoutBtn"
                 implicitHeight: 24; font.pixelSize: 11
                 text: canvasRoot.tr("macroEditor.node.autoLayout", null, "Aligner")
-                enabled: Array.isArray(canvasRoot.steps) && canvasRoot.steps.length > 0
-                onClicked: canvasRoot.autoLayout()
+                enabled: canvasRoot.nodesList.length > 0
+                onClicked: canvasRoot.autoLayoutRequested()
             }
             StudioButton {
                 implicitHeight: 24; font.pixelSize: 11
                 text: canvasRoot.tr("macroEditor.node.resetView", null, "Centrer")
-                onClicked: canvasRoot.resetView()
+                onClicked: canvasRoot.frameAll()
             }
         }
     }
 
     // Subtle bottom-left helper tip
     Rectangle {
-        visible: Array.isArray(canvasRoot.steps) && canvasRoot.steps.length > 0
+        visible: canvasRoot.nodesList.length > 0
         anchors { left: parent.left; bottom: parent.bottom; margins: 10 }
         implicitHeight: 24
         implicitWidth: tipText.implicitWidth + 14
@@ -824,7 +1165,7 @@ Rectangle {
         Text {
             id: tipText
             anchors.centerIn: parent
-            text: canvasRoot.tr("macroEditor.node.dragTip", null, "Glisse l'en-tête pour déplacer · Tire d'un port ● vers une carte pour ré-enchaîner")
+            text: canvasRoot.tr("macroEditor.node.dragTip", null, "Titre = déplacer · Fond gauche = sélection multiple · Clic droit/milieu = panoramique · Clic câble = couper")
             color: canvasRoot.colors.muted
             font.pixelSize: 10
             textFormat: Text.PlainText
