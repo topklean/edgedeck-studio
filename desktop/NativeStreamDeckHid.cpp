@@ -134,3 +134,104 @@ bool NativeStreamDeckHid::setBrightness(const QString &serial, int percent) cons
     return false;
 #endif
 }
+
+bool NativeStreamDeckHid::resetDevice(const QString &serial) const {
+#ifdef EDGEDECK_HAS_HIDAPI
+    if (!m_initialized) return false;
+    hid_device_info *devs = hid_enumerate(kElgatoVid, 0x0000);
+    bool ok = false;
+    for (hid_device_info *cur = devs; cur != nullptr; cur = cur->next) {
+        const ElgatoModelInfo *info = findModel(cur->product_id);
+        const QString curSerial = cur->serial_number ? QString::fromWCharArray(cur->serial_number) : QString();
+        if (!serial.isEmpty() && curSerial != serial) continue;
+        hid_device *handle = hid_open_path(cur->path);
+        if (!handle) continue;
+        if (!info || info->gen2) {
+            unsigned char report[32];
+            std::memset(report, 0, sizeof(report));
+            report[0] = 0x03;
+            report[1] = 0x02;
+            ok = (hid_send_feature_report(handle, report, sizeof(report)) >= 0);
+        } else {
+            unsigned char report[17];
+            std::memset(report, 0, sizeof(report));
+            report[0] = 0x0b;
+            report[1] = 0x63;
+            ok = (hid_send_feature_report(handle, report, sizeof(report)) >= 0);
+        }
+        hid_close(handle);
+        if (ok) break;
+    }
+    if (devs) hid_free_enumeration(devs);
+    return ok;
+#else
+    Q_UNUSED(serial);
+    return false;
+#endif
+}
+
+bool NativeStreamDeckHid::setKeyImageBase64(const QString &serial, int keyIndex, const QString &base64Bytes) const {
+#ifdef EDGEDECK_HAS_HIDAPI
+    if (!m_initialized || keyIndex < 0) return false;
+    const QByteArray img = QByteArray::fromBase64(base64Bytes.toLatin1());
+    if (img.isEmpty()) return false;
+
+    hid_device_info *devs = hid_enumerate(kElgatoVid, 0x0000);
+    bool ok = false;
+    for (hid_device_info *cur = devs; cur != nullptr; cur = cur->next) {
+        const ElgatoModelInfo *info = findModel(cur->product_id);
+        const QString curSerial = cur->serial_number ? QString::fromWCharArray(cur->serial_number) : QString();
+        if (!serial.isEmpty() && curSerial != serial) continue;
+        hid_device *handle = hid_open_path(cur->path);
+        if (!handle) continue;
+
+        // Gen2 chunked JPEG upload (1024-byte HID output reports: 8-byte header + up to 1016-byte payload)
+        if (!info || info->gen2) {
+            constexpr int kPacketSize = 1024;
+            constexpr int kHeaderSize = 8;
+            constexpr int kMaxPayload = kPacketSize - kHeaderSize;
+            int offset = 0;
+            int pageNum = 0;
+            ok = true;
+            while (offset < img.size()) {
+                const int chunkLen = std::min(kMaxPayload, static_cast<int>(img.size()) - offset);
+                const bool isLast = (offset + chunkLen >= img.size());
+                unsigned char buf[kPacketSize];
+                std::memset(buf, 0, sizeof(buf));
+                buf[0] = 0x02;
+                buf[1] = 0x07;
+                buf[2] = static_cast<unsigned char>(keyIndex & 0xFF);
+                buf[3] = isLast ? 0x01 : 0x00;
+                buf[4] = static_cast<unsigned char>(chunkLen & 0xFF);
+                buf[5] = static_cast<unsigned char>((chunkLen >> 8) & 0xFF);
+                buf[6] = static_cast<unsigned char>(pageNum & 0xFF);
+                buf[7] = static_cast<unsigned char>((pageNum >> 8) & 0xFF);
+                std::memcpy(buf + kHeaderSize, img.constData() + offset, static_cast<size_t>(chunkLen));
+                if (hid_write(handle, buf, kPacketSize) < 0) {
+                    ok = false;
+                    break;
+                }
+                offset += chunkLen;
+                pageNum += 1;
+            }
+        }
+        hid_close(handle);
+        if (ok) break;
+    }
+    if (devs) hid_free_enumeration(devs);
+    return ok;
+#else
+    Q_UNUSED(serial);
+    Q_UNUSED(keyIndex);
+    Q_UNUSED(base64Bytes);
+    return false;
+#endif
+}
+
+bool NativeStreamDeckHid::clearKey(const QString &serial, int keyIndex) const {
+    // Minimal 1x1 black JPEG base64 (universal blank key on Gen2 Stream Decks)
+    static const QString kBlankJpegB64 = QStringLiteral(
+        "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////"
+        "wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=");
+    return setKeyImageBase64(serial, keyIndex, kBlankJpegB64);
+}

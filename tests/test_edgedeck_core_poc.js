@@ -22,6 +22,8 @@ test("Jalon 0/1 edgedeck-core source layout and build/bench scripts exist", () =
         "src/PluginSandbox.tenor",
         "src/ProfileModule.tenor",
         "src/TwitchModule.tenor",
+        "src/TwitchChatModule.tenor",
+        "src/PluginRegistryModule.tenor",
         "src/FileBrowserModule.tenor",
         "src/MacroModule.tenor",
         "src/MusicDspModule.tenor",
@@ -78,7 +80,7 @@ test("Jalon 1 ProfileModule, TwitchModule, stdio-bridge & QML CoreDaemonClient a
     assert.ok(sdRt.includes('"macros.run"'));
 
     // Jalons 2-5 verification
-    for (const m of ['"music.dsp.bench"', '"music.dsp.analyze"', '"music.library.stats"', '"music.library.scan"', '"music.library.search"', '"core.webdeckInfo"', '"deck.command"', '"sd.renderKeySvg"', '"sd.renderTouchstripSvg"', '"sd.config.load"', '"sd.config.save"', '"sd.sys.exec"', '"hal.info"', '"hal.metrics"', '"hal.monitor.sample"', '"hal.camera.list"', '"hal.camera.config.load"', '"hal.camera.config.save"', '"hal.camera.setControl"', '"hal.display.list"', '"hal.audio.list"', '"hal.audio.setVolume"', '"hal.audio.setMute"', '"hal.media.list"', '"hal.media.action"']) {
+    for (const m of ['"music.dsp.bench"', '"music.dsp.analyze"', '"music.library.stats"', '"music.library.scan"', '"music.library.search"', '"core.webdeckInfo"', '"deck.command"', '"obs.config.load"', '"obs.config.save"', '"obs.setSceneItem"', '"obs.setSourceFilter"', '"obs.screenshot"', '"twitch.chat.status"', '"twitch.chat.connect"', '"twitch.chat.send"', '"plugins.discover"', '"sd.renderKeySvg"', '"sd.renderTouchstripSvg"', '"sd.config.load"', '"sd.config.save"', '"sd.sys.exec"', '"hal.info"', '"hal.metrics"', '"hal.monitor.sample"', '"hal.camera.list"', '"hal.camera.config.load"', '"hal.camera.config.save"', '"hal.camera.setControl"', '"hal.display.list"', '"hal.audio.list"', '"hal.audio.setVolume"', '"hal.audio.setMute"', '"hal.media.list"', '"hal.media.action"']) {
         assert.ok(rpcSrc.includes(m), "Missing Jalon 2-4 RPC method: " + m);
     }
     for (const ep of ['"/api/audio"', '"/api/audio/volume"', '"/api/audio/mute"', '"/api/media"', '"/api/media/action"']) {

@@ -1,0 +1,59 @@
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.json.JSON;
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+import tenor.util.List;
+
+// EdgeDeck Core - Native M01/M07 plugin manifest discovery (plugins/<id>/plugin.json).
+// Replaces core/plugin_registry.py with zero Python startup overhead.
+public final class PluginRegistryModule {
+    public JSONObject discover(String repoRoot, String configDir, boolean includeUser) {
+        JSONArray plugins = new JSONArray();
+        JSONArray errors = new JSONArray();
+
+        if (repoRoot != None and (not repoRoot.trim().isEmpty())) {
+            scanRoot(Path.of(repoRoot.trim()).resolve("plugins"), "builtin", plugins, errors);
+        }
+        if (includeUser and configDir != None and (not configDir.trim().isEmpty())) {
+            scanRoot(Path.of(configDir.trim()).resolve("plugins"), "user", plugins, errors);
+        }
+
+        return new JSONObject()
+                .put("ok", true)
+                .put("plugins", plugins)
+                .put("errors", errors)
+                .put("engine", "tenor-native");
+    }
+
+    private static void scanRoot(Path rootDir, String source, JSONArray plugins, JSONArray errors) {
+        if (rootDir == None or (not Files.exists(rootDir)) or (not Files.isDirectory(rootDir))) {
+            return;
+        }
+        try {
+            List<Path> entries = Files.list(rootDir);
+            for (uint64 i = 0; i < entries.size(); i = i + 1) {
+                Path dir = entries.get(i);
+                if (not Files.isDirectory(dir)) {
+                    continue;
+                }
+                Path manifest = dir.resolve("plugin.json");
+                if (not Files.exists(manifest)) {
+                    continue;
+                }
+                try {
+                    String raw = Files.readString(manifest, StandardCharsets.UTF_8);
+                    JSONObject obj = JSON.parse(raw).asObject();
+                    obj.put("source", source);
+                    obj.put("dir", dir.toString());
+                    plugins.add(obj);
+                } catch (Exception e) {
+                    String msg = e.getMessage() != None ? e.getMessage() : "invalid_manifest";
+                    errors.add(new JSONObject().put("path", manifest.toString()).put("error", msg));
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+}

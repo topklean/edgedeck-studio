@@ -1,3 +1,7 @@
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.io.file.StandardCopyOption;
 import tenor.json.JSON;
 import tenor.json.JSONArray;
 import tenor.json.JSONObject;
@@ -242,6 +246,7 @@ public final class ObsWsClient {
             sendRequest("GetSceneList", None);
             sendRequest("GetStreamStatus", None);
             sendRequest("GetRecordStatus", None);
+            sendRequest("GetStats", None);
             return;
         }
 
@@ -300,9 +305,75 @@ public final class ObsWsClient {
                         this.recording = respData.optBoolean("outputActive", false);
                     }
                     emitState();
+                } else if (rType.equals("GetSourceScreenshot")) {
+                    String img = respData.optString("imageData", "");
+                    if ((not img.isEmpty()) and this.sink != None) {
+                        this.sink.onObsEvent("obs.screenshot", new JSONObject()
+                                .put("ok", true)
+                                .put("imageData", img));
+                    }
+                } else if (rType.equals("GetStats")) {
+                    if (this.sink != None) {
+                        this.sink.onObsEvent("obs.stats", respData);
+                    }
                 }
             }
         }
+    }
+
+    public JSONObject loadConfig(String configDir) {
+        if (configDir == None or configDir.trim().isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "missing_config_dir");
+        }
+        Path p = Path.of(configDir.trim()).resolve("obs.json");
+        if (not Files.exists(p)) {
+            return new JSONObject().put("ok", true).put("exists", false).put("path", p.toString());
+        }
+        try {
+            JSONObject obj = JSON.parse(Files.readString(p, StandardCharsets.UTF_8)).asObject();
+            return new JSONObject().put("ok", true).put("exists", true).put("path", p.toString()).put("config", obj);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    public JSONObject saveConfig(String configDir, JSONObject cfg) {
+        if (configDir == None or configDir.trim().isEmpty() or cfg == None) {
+            return new JSONObject().put("ok", false).put("error", "invalid_obs_config");
+        }
+        try {
+            Path dir = Path.of(configDir.trim());
+            Files.createDirectories(dir);
+            Path p = dir.resolve("obs.json");
+            Path tmp = dir.resolve("obs.json.tmp");
+            Files.writeString(tmp, cfg.toString(), StandardCharsets.UTF_8);
+            Files.move(tmp, p, new StandardCopyOption[] [StandardCopyOption.REPLACE_EXISTING]);
+            return new JSONObject().put("ok", true).put("path", p.toString());
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    public JSONObject setSceneItemEnabled(String sceneName, int32 itemId, boolean enabled) {
+        return sendRequest("SetSceneItemEnabled", new JSONObject()
+                .put("sceneName", sceneName)
+                .put("sceneItemId", itemId)
+                .put("sceneItemEnabled", enabled));
+    }
+
+    public JSONObject setSourceFilterEnabled(String sourceName, String filterName, boolean enabled) {
+        return sendRequest("SetSourceFilterEnabled", new JSONObject()
+                .put("sourceName", sourceName)
+                .put("filterName", filterName)
+                .put("filterEnabled", enabled));
+    }
+
+    public JSONObject requestSourceScreenshot(String sourceName, int32 width) {
+        int32 w = width < 160 ? 160 : (width > 960 ? 960 : width);
+        return sendRequest("GetSourceScreenshot", new JSONObject()
+                .put("sourceName", sourceName)
+                .put("imageFormat", "jpg")
+                .put("imageWidth", w));
     }
 
     private void updateScenesFromPayload(JSONObject payload) {

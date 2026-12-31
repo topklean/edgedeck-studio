@@ -48,6 +48,10 @@ TMP_CFG="$(mktemp -d)"
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":24,"method":"music.library.stats"}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":25,"method":"core.webdeckInfo"}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":26,"method":"deck.command","params":{"action":"next"}}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":27,"method":"obs.config.save","params":{"config":{"host":"127.0.0.1","port":4455}}}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":28,"method":"obs.config.load"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":29,"method":"twitch.chat.status"}'
+"$BIN" --config-dir "$TMP_CFG" --once "{\"id\":30,\"method\":\"plugins.discover\",\"params\":{\"repoRoot\":\"$PWD\",\"includeUser\":false}}"
 rm -rf "$TMP_CFG"
 
 echo ""
