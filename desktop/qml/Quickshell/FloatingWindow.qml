@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 
 Window {
     id: win
@@ -11,6 +12,12 @@ Window {
     minimumWidth: minimumSize.width
     minimumHeight: minimumSize.height
     signal closed()
+
+    function _applyTargetScreen() {
+        if (win.screen) Quickshell.bindWindowToScreen(win, win.screen, false)
+    }
+    onScreenChanged: _applyTargetScreen()
+    Component.onCompleted: Qt.callLater(_applyTargetScreen)
 
     onClosing: close => {
         closed()

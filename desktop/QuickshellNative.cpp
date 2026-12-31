@@ -34,6 +34,21 @@ QString QuickshellSingleton::iconPath(const QString &name, bool) const {
     return QString();
 }
 
+void QuickshellSingleton::bindWindowToScreen(QWindow *win, QObject *screenWrapper, bool fullscreen) const {
+    if (!win) return;
+    if (auto *w = qobject_cast<NativeScreenWrapper*>(screenWrapper)) {
+        if (QScreen *qs = w->qtScreen()) {
+            win->setScreen(qs);
+            if (!fullscreen) {
+                win->setPosition(qs->geometry().topLeft() + QPoint(40, 40));
+            }
+        }
+    }
+    if (fullscreen) {
+        win->setVisibility(QWindow::FullScreen);
+    }
+}
+
 void NativeSplitParser::feed(const QByteArray &chunk) {
     if (m_splitMarker.isEmpty()) {
         if (!chunk.isEmpty()) emit read(QString::fromUtf8(chunk));

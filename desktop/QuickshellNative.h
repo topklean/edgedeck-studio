@@ -12,6 +12,7 @@
 #include <QVariant>
 #include <QVariantList>
 #include <QVariantMap>
+#include <QWindow>
 #include <QtQml/qqml.h>
 
 class NativeScreenWrapper : public QObject {
@@ -48,6 +49,7 @@ public:
 
     Q_INVOKABLE QString env(const QString &name) const;
     Q_INVOKABLE QString iconPath(const QString &name, bool fallback = true) const;
+    Q_INVOKABLE void bindWindowToScreen(QWindow *win, QObject *screenWrapper, bool fullscreen) const;
 
 signals:
     void screensChanged();
