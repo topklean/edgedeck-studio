@@ -2,6 +2,18 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.28` (2026-12-31)
+
+### Roadmap Tenor — Jalon 0 POC Go/No-Go (`core/edgedeck-core/`) — **GO validé**
+- **Daemon natif unifié `edgedeck-core` (`core/edgedeck-core/src/`)** :
+  - `EdgeDeckCore.tenor` & `RpcRouter.tenor` : serveur HTTP + WebSocket JSON-RPC (`tenor-web.folio`, `GET /health`, `WS /ws`, mode CLI `--once`) et broadcast d'événements temps réel.
+  - `WeatherModule.tenor` : module météo Open-Meteo intégré nativement (0 sous-processus).
+  - `ObsWsClient.tenor` : client OBS WebSocket v5 natif (handshake SHA-256 + Base64, requêtes RPC et diffusion live des événements scènes/stream/record).
+  - `PluginSandbox.tenor` + `plugins/hello_counter.tenor` : hôte plugins M07 sandboxé (`TenorScriptEngine`, cache bytecode disque `CompiledScript.loadSource`, budgets stricts `500 ms` / `8 Mo` / `500 000` ops).
+  - Outillage `build.sh` (`--fast` / `--release --opt-level 3 --compress`, copie `tenor-stdlib.folio`) et `bench.sh`.
+- **Mesures réelles Go/No-Go sur machine cible** : `RssAnon` **`2,36 Mo`** au repos (`3,70 Mo` après 102 appels WS), démarrage `< 1 ms`, latence WS médiane **`0,043 ms`** (min `0,028 ms`, p95 `0,111 ms`), exécution plugin sandboxé **`21–39 µs`** (`50` octets, `loadedFromCache: true`).
+- **Validation** : `tests/test_edgedeck_core_poc.js` (`6` tests), `tenorc --fast --emit-ll-only` (`143,9 Mo` IR, 0 erreur) et `./core/edgedeck-core/bench.sh` sur machine cible **PASS**.
+
 ## `0.8.27` (2026-12-31)
 
 ### Éditeur de macros nodal — Lot B (Menu contextuel, Copier/Coller, Minimap, Groupes visuels)

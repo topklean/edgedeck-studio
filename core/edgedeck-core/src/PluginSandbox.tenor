@@ -1,0 +1,222 @@
+import tenor.compiler.eval.CompiledScript;
+import tenor.compiler.eval.ScriptInstance;
+import tenor.compiler.eval.ScriptValue;
+import tenor.compiler.eval.TenorScriptEngine;
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+import tenor.util.Equalities;
+import tenor.util.HashMap;
+import tenor.util.List;
+
+/**
+ * EdgeDeck Core (Jalon 0) — Sandboxed M07 TenorScriptEngine plugin host.
+ *
+ * Compiles `.tenor` plugins once with disk bytecode caching (`CompiledScript.loadSource`)
+ * and enforces strict per-call budgets (timeout, memory, operation count).
+ */
+public final class PluginSandbox {
+    private static final int64 DEFAULT_TIMEOUT_MS = 500;
+    private static final int64 DEFAULT_MEMORY_LIMIT = 8388608; // 8 MiB
+    private static final int64 DEFAULT_OP_LIMIT = 500000;
+
+    private static final class LoadedPlugin {
+        final String id;
+        final String className;
+        final String sourcePath;
+        final boolean loadedFromCache;
+        final ScriptInstance instance;
+
+        LoadedPlugin(String id, String className, String sourcePath, boolean loadedFromCache, ScriptInstance instance) {
+            this.id = id;
+            this.className = className;
+            this.sourcePath = sourcePath;
+            this.loadedFromCache = loadedFromCache;
+            this.instance = instance;
+        }
+    }
+
+    private final Object lock = new Object();
+    private final Path pluginsDir;
+    private final Path cacheDir;
+    private final HashMap<String, LoadedPlugin> plugins = new HashMap<String, LoadedPlugin>(Equalities.forString());
+    private final JSONArray loadErrors = new JSONArray();
+
+    public PluginSandbox(Path pluginsDir, Path cacheDir) {
+        this.pluginsDir = pluginsDir;
+        this.cacheDir = cacheDir;
+    }
+
+    public int32 reloadAll() {
+        synchronized (this.lock) {
+            this.plugins.clear();
+            while (this.loadErrors.size() > 0) {
+                this.loadErrors.remove(0);
+            }
+            if (this.pluginsDir == None or (not Files.exists(this.pluginsDir))) {
+                return 0;
+            }
+            try {
+                if (this.cacheDir != None and (not Files.exists(this.cacheDir))) {
+                    Files.createDirectories(this.cacheDir);
+                }
+            } catch (Exception ignored) {
+            }
+            try {
+                List<Path> entries = Files.list(this.pluginsDir);
+                for (uint64 i = 0; i < entries.size(); i = i + 1) {
+                    Path p = entries.get(i);
+                    String fileName = p.getFileName().toString();
+                    if (not fileName.endsWith(".tenor")) {
+                        continue;
+                    }
+                    String id = fileName.substring(0, fileName.length() - 6);
+                    loadOneLocked(id, p);
+                }
+            } catch (Exception e) {
+                this.loadErrors.add(new JSONObject().put("error", safeMsg(e)));
+            }
+            return (int32) this.plugins.size();
+        }
+    }
+
+    private void loadOneLocked(String id, Path sourceFile) {
+        try {
+            uint8[] rawBytes = Files.readAllBytes(sourceFile);
+            String source = new String(rawBytes, StandardCharsets.UTF_8);
+            String className = detectClassName(source, id);
+
+            TenorScriptEngine engine = new TenorScriptEngine();
+            engine.setTimeoutMs(DEFAULT_TIMEOUT_MS);
+            engine.setMemoryLimit(DEFAULT_MEMORY_LIMIT);
+            engine.setOperationLimit(DEFAULT_OP_LIMIT);
+
+            CompiledScript compiled;
+            if (this.cacheDir != None) {
+                compiled = CompiledScript.loadSource(this.cacheDir, engine, className, source);
+            } else {
+                compiled = CompiledScript.compileSource(engine, className, source);
+            }
+            ScriptInstance inst = compiled.instantiate(engine);
+            inst.setTimeoutMs(DEFAULT_TIMEOUT_MS);
+            inst.setMemoryLimit(DEFAULT_MEMORY_LIMIT);
+            inst.setOperationLimit(DEFAULT_OP_LIMIT);
+
+            LoadedPlugin lp = new LoadedPlugin(id, className, sourceFile.toString(), compiled.loadedFromCache(), inst);
+            this.plugins.put(id, lp);
+        } catch (Exception e) {
+            this.loadErrors.add(new JSONObject()
+                    .put("plugin", id)
+                    .put("error", safeMsg(e)));
+        }
+    }
+
+    public int32 loadedCount() {
+        synchronized (this.lock) {
+            return (int32) this.plugins.size();
+        }
+    }
+
+    public JSONObject listPlugins() {
+        synchronized (this.lock) {
+            JSONArray arr = new JSONArray();
+            for (String key : this.plugins.keysView()) {
+                LoadedPlugin lp = this.plugins.get(key);
+                if (lp != None) {
+                    arr.add(new JSONObject()
+                            .put("id", lp.id)
+                            .put("className", lp.className)
+                            .put("loadedFromCache", lp.loadedFromCache)
+                            .put("sourcePath", lp.sourcePath));
+                }
+            }
+            return new JSONObject()
+                    .put("plugins", arr)
+                    .put("errors", this.loadErrors);
+        }
+    }
+
+    public JSONObject callPlugin(String pluginId, String methodName, String argText) {
+        String pid = pluginId != None ? pluginId.trim() : "";
+        String method = (methodName != None and (not methodName.trim().isEmpty())) ? methodName.trim() : "onTrigger";
+        LoadedPlugin lp = None;
+        synchronized (this.lock) {
+            if (this.plugins.containsKey(pid)) {
+                lp = this.plugins.get(pid);
+            }
+        }
+        if (lp == None) {
+            return new JSONObject().put("ok", false).put("error", "plugin_not_found: " + pid);
+        }
+        synchronized (lp.instance) {
+            int64 t0 = System.nanoTime();
+            try {
+                lp.instance.clearOutput();
+                lp.instance.resetCancel();
+                ScriptValue res;
+                if (argText != None and (not argText.isEmpty())) {
+                    res = lp.instance.call(lp.className, method, ScriptValue.ofString(argText));
+                } else {
+                    res = lp.instance.call(lp.className, method);
+                }
+                int64 elapsedUs = (System.nanoTime() - t0) / 1000;
+                return new JSONObject()
+                        .put("ok", true)
+                        .put("plugin", lp.id)
+                        .put("method", method)
+                        .put("value", res != None ? res.toText() : "")
+                        .put("operations", lp.instance.lastOperations())
+                        .put("memory", lp.instance.lastMemory())
+                        .put("elapsedUs", elapsedUs)
+                        .put("loadedFromCache", lp.loadedFromCache)
+                        .put("stdout", lp.instance.stdout());
+            } catch (Exception e) {
+                int64 elapsedUs = (System.nanoTime() - t0) / 1000;
+                return new JSONObject()
+                        .put("ok", false)
+                        .put("plugin", lp.id)
+                        .put("method", method)
+                        .put("elapsedUs", elapsedUs)
+                        .put("error", safeMsg(e));
+            }
+        }
+    }
+
+    private static String detectClassName(String source, String fallbackId) {
+        (boolean found, uint64 idx) = source.indexOf("class ");
+        if (not found) {
+            return fallbackId;
+        }
+        uint64 start = idx + 6;
+        uint64 len = source.length();
+        while (start < len and source.charAt(start) == ' ') {
+            start = start + 1;
+        }
+        uint64 end = start;
+        while (end < len) {
+            char c = source.charAt(end);
+            boolean ok = (c >= 'A' and c <= 'Z')
+                    or (c >= 'a' and c <= 'z')
+                    or (c >= '0' and c <= '9')
+                    or c == '_';
+            if (not ok) {
+                break;
+            }
+            end = end + 1;
+        }
+        if (end > start) {
+            return source.substring(start, end);
+        }
+        return fallbackId;
+    }
+
+    private static String safeMsg(Exception e) {
+        if (e == None) {
+            return "error";
+        }
+        String m = e.getMessage();
+        return (m != None and (not m.isEmpty())) ? m : "error";
+    }
+}

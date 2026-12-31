@@ -1,6 +1,6 @@
 # Roadmap de refonte Tenor & Multiplateforme — EdgeDeck Studio
 
-> Statut : **Cadrage architectural (non engagé sur `main`)** · Prototypage validé sur `feat/weather-tenor` (`weather_worker` Tenor : ~3,1 Mo `RssAnon`, 0 % CPU au repos).
+> Statut : **Jalon 0 validé GO (`0.8.28`)** · Mesures réelles `edgedeck-core` sur machine cible : `RssAnon` **`2,36 Mo`** au repos (`3,70 Mo` après 102 appels WS), démarrage `< 1 ms`, latence WS JSON-RPC médiane **`0,043 ms`**, plugin M07 sandboxé **`21–39 µs`** (`loadedFromCache: true`). · **Jalon 1 en cours**.
 
 ## 1. Objectif & invariants préservés
 
@@ -81,7 +81,7 @@ Le découplage WebSocket (`tenor-web.folio`) rend l'UI interchangeable :
 
 | Jalon | Périmètre | Livrable vérifiable | Estimation |
 |---|---|---|---|
-| **Jalon 0 — POC Go/No-Go** | Embryon `edgedeck-core` : `weather` + `OBS WS v5` + serveur WebSocket `tenor-web.folio` + 1 plugin test `TenorScriptEngine` | Mesures réelles RAM, latence WS, ergonomie dev ; décision Go/No-Go | 1–2 sem. |
+| **Jalon 0 — POC Go/No-Go** *(clos `0.8.28` — **GO**)* | Embryon `edgedeck-core` : `weather` + `OBS WS v5` + serveur WebSocket `tenor-web.folio` + 1 plugin test `TenorScriptEngine` | Mesures réelles : `RssAnon 2,36 Mo`, WS `0,043 ms`, plugin `21 µs` (`loadedFromCache`) — **GO** | Clos |
 | **Jalon 1 — Socle & Réseau** | Profils/Schéma 1, i18n, Twitch (Helix/IRC/OAuth/Favoris), moteur plugins M07 `TenorScriptEngine`, client WS `shell.qml` | -3 workers Python ; plugins `.tenor` sandboxés actifs | 3–4 sem. |
 | **Jalon 2 — Musique 50K+ & DSP SIMD** | Portage `music_*` (~6 600 L) avec FFI `libsqlite3`, waveforms & LUFS en `struct` + SIMD ; évaluation `tenor-sound.folio` | Plus gros bloc Python éliminé, scans/waveforms natifs | 4–6 sem. |
 | **Jalon 3 — Stream Deck natif** | Portage `streamdeck_worker` + `streamdeck_config` via FFI `libhidapi` + `tenor-svg.folio` ; HAL `OsActionsBackend` | Zéro `streamdeck-venv`, zéro `Pillow`/`rsvg` | 3–4 sem. |
