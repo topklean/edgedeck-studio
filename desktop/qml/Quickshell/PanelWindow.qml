@@ -1,15 +1,9 @@
 import QtQuick
-import QtQml
 
 Window {
     id: panel
     property var screen: null
-    readonly property QtObject anchors: QtObject {
-        property bool top: true
-        property bool bottom: true
-        property bool left: true
-        property bool right: true
-    }
+    readonly property PanelAnchors anchors: PanelAnchors {}
     property int exclusionMode: 0
     flags: Qt.Window | Qt.FramelessWindowHint
     visible: true
