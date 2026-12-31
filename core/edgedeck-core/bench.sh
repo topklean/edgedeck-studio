@@ -95,12 +95,25 @@ def recv_text():
         del rx_buf[:k]
         return out
     h = read_exact(2)
+    opcode = h[0] & 0x0F
+    rsv1 = (h[0] & 0x40) != 0
+    masked = (h[1] & 0x80) != 0
     length = h[1] & 0x7F
     if length == 126:
         length = struct.unpack("!H", read_exact(2))[0]
     elif length == 127:
         length = struct.unpack("!Q", read_exact(8))[0]
-    return read_exact(length).decode("utf-8")
+    mask_key = read_exact(4) if masked else None
+    payload = read_exact(length)
+    if mask_key:
+        payload = bytes(b ^ mask_key[i % 4] for i, b in enumerate(payload))
+    if rsv1:
+        import zlib
+        payload = zlib.decompress(payload + b"\x00\x00\xff\xff", -zlib.MAX_WBITS)
+    try:
+        return payload.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise RuntimeError(f"WS frame decode error: h={h.hex()} opcode={opcode} rsv1={rsv1} masked={masked} len={length} payload[:32]={payload[:32].hex()}") from e
 
 hello = json.loads(recv_text())
 print("WS Hello:", hello.get("event"), "pluginsLoaded=", hello.get("data", {}).get("pluginsLoaded"))
