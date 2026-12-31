@@ -63,7 +63,9 @@ s.sendall(req.encode())
 resp = b""
 while b"\r\n\r\n" not in resp:
     resp += s.recv(4096)
-assert b"101" in resp.splitlines()[0], f"Handshake failed: {resp!r}"
+head, leftover = resp.split(b"\r\n\r\n", 1)
+assert b"101" in head.splitlines()[0], f"Handshake failed: {head!r}"
+rx_buf = bytearray(leftover)
 
 def send_text(text):
     data = text.encode("utf-8")
@@ -84,13 +86,14 @@ def send_text(text):
 
 def recv_text():
     def read_exact(k):
-        buf = b""
-        while len(buf) < k:
-            chunk = s.recv(k - len(buf))
+        while len(rx_buf) < k:
+            chunk = s.recv(4096)
             if not chunk:
                 raise EOFError("closed")
-            buf += chunk
-        return buf
+            rx_buf.extend(chunk)
+        out = bytes(rx_buf[:k])
+        del rx_buf[:k]
+        return out
     h = read_exact(2)
     length = h[1] & 0x7F
     if length == 126:
