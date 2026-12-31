@@ -1924,7 +1924,6 @@ Design.EdgeSurface {
                             textFormat: Text.PlainText
                         }
                     }
-                    }
 
                     // Lot C — Persistent compact mini-player docked at the bottom of the Library view
                     Rectangle {
@@ -2060,6 +2059,7 @@ Design.EdgeSurface {
                                 Accessible.name: root.tr("music.miniPlayer.next", null, "Piste suivante")
                             }
                         }
+                    }
                     }
                 }
             }
