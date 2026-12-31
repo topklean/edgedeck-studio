@@ -105,12 +105,13 @@ public class EdgeDeckCore {
         try (HttpClient http = new HttpClient()) {
             WeatherModule weather = new WeatherModule(http);
             TwitchModule twitch = new TwitchModule(http);
+            FileBrowserModule fs = new FileBrowserModule();
             PluginSandbox sandbox = new PluginSandbox(Path.of(pluginsDirStr), Path.of(cacheDirStr));
             int32 loadedPlugins = sandbox.reloadAll();
             ProfileModule profiles = new ProfileModule(Path.of(configDirStr), None);
-            RpcRouter rpc = new RpcRouter(weather, sandbox, profiles, twitch);
+            RpcRouter rpc = new RpcRouter(weather, sandbox, profiles, twitch, fs);
             ProfileModule wiredProfiles = new ProfileModule(Path.of(configDirStr), rpc);
-            rpc = new RpcRouter(weather, sandbox, wiredProfiles, twitch);
+            rpc = new RpcRouter(weather, sandbox, wiredProfiles, twitch, fs);
             activeRouter = rpc;
 
             if (not oncePayload.isEmpty()) {
@@ -151,6 +152,7 @@ public class EdgeDeckCore {
 
                 server.join();
             } finally {
+                rpc.getMacros().cancelActive("");
                 rpc.getObs().disconnect();
             }
         }

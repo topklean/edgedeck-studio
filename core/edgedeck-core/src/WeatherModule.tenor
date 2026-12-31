@@ -1,3 +1,6 @@
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
 import tenor.json.JSON;
 import tenor.json.JSONArray;
 import tenor.json.JSONObject;
@@ -6,8 +9,8 @@ import tenor.net.http.Request;
 import tenor.net.http.Response;
 
 /**
- * EdgeDeck Core (Jalon 0) — Integrated native Open-Meteo weather module.
- * Zero external subprocess, zero API key.
+ * EdgeDeck Core (Jalon 1) — Full-parity native Open-Meteo weather module.
+ * Supports geocoding, current + hourly (24h) + daily (5d) forecasts and disk cache.
  */
 public final class WeatherModule {
     private final HttpClient http;
@@ -53,40 +56,130 @@ public final class WeatherModule {
         }
     }
 
-    public JSONObject fetchWeather(fp64 lat, fp64 lon, String rawUnits) {
+    public JSONObject fetchWeather(fp64 lat, fp64 lon, String rawUnits, String rawCachePath) {
         String units = (rawUnits != None and rawUnits.trim().equals("imperial")) ? "imperial" : "metric";
         String tempUnit = units.equals("imperial") ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : "";
+        String cachePath = rawCachePath != None ? rawCachePath.trim() : "";
         try {
             String url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat
                     + "&longitude=" + lon
                     + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day"
+                    + "&hourly=temperature_2m,weather_code,precipitation_probability"
                     + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
                     + "&forecast_days=5&timezone=auto"
                     + tempUnit;
             Response resp = this.http.send(Request.get(url));
             int32 code = resp.getStatus().getCode();
             if (code != 200) {
-                return new JSONObject().put("error", "http_" + code);
+                return tryCacheOrError(cachePath, "http_" + code);
             }
             JSONObject body = JSON.parse(resp.getBody().getText()).asObject();
             JSONObject cur = body.optJSONObject("current");
-            JSONObject result = new JSONObject()
+            JSONObject data = new JSONObject()
                     .put("lat", lat)
                     .put("lon", lon)
                     .put("units", units)
-                    .put("timezone", body.optString("timezone", ""));
+                    .put("timezone", body.optString("timezone", ""))
+                    .put("fetchedAt", System.currentTimeMillis());
             if (cur != None) {
-                result.put("current", new JSONObject()
+                data.put("current", new JSONObject()
                         .put("temp", cur.optFp64("temperature_2m", 0.0))
                         .put("feelsLike", cur.optFp64("apparent_temperature", 0.0))
                         .put("humidity", cur.optInt32("relative_humidity_2m", 0))
+                        .put("wind", cur.optFp64("wind_speed_10m", 0.0))
                         .put("windSpeed", cur.optFp64("wind_speed_10m", 0.0))
                         .put("code", cur.optInt32("weather_code", 0))
                         .put("isDay", cur.optInt32("is_day", 1) == 1));
             }
-            return result;
+            data.put("hourly", extractHourly(body.optJSONObject("hourly")));
+            data.put("daily", extractDaily(body.optJSONObject("daily")));
+            if (not cachePath.isEmpty()) {
+                writeCacheQuietly(cachePath, data);
+            }
+            return new JSONObject().put("data", data).put("cached", false);
         } catch (Exception e) {
-            return new JSONObject().put("error", safeMsg(e));
+            return tryCacheOrError(cachePath, safeMsg(e));
+        }
+    }
+
+    private static JSONArray extractHourly(JSONObject hourly) {
+        JSONArray out = new JSONArray();
+        if (hourly == None) {
+            return out;
+        }
+        JSONArray times = hourly.optJSONArray("time");
+        JSONArray temps = hourly.optJSONArray("temperature_2m");
+        JSONArray codes = hourly.optJSONArray("weather_code");
+        JSONArray pops = hourly.optJSONArray("precipitation_probability");
+        if (times == None or temps == None) {
+            return out;
+        }
+        uint64 n = times.size();
+        if (n > 24) {
+            n = 24;
+        }
+        for (uint64 i = 0; i < n; i = i + 1) {
+            out.add(new JSONObject()
+                    .put("time", times.optString(i, ""))
+                    .put("temp", temps.optFp64(i, 0.0))
+                    .put("code", codes != None ? codes.optInt32(i, 0) : 0)
+                    .put("precipProb", pops != None ? pops.optInt32(i, 0) : 0));
+        }
+        return out;
+    }
+
+    private static JSONArray extractDaily(JSONObject daily) {
+        JSONArray out = new JSONArray();
+        if (daily == None) {
+            return out;
+        }
+        JSONArray times = daily.optJSONArray("time");
+        JSONArray tmax = daily.optJSONArray("temperature_2m_max");
+        JSONArray tmin = daily.optJSONArray("temperature_2m_min");
+        JSONArray codes = daily.optJSONArray("weather_code");
+        JSONArray pops = daily.optJSONArray("precipitation_probability_max");
+        if (times == None or tmax == None or tmin == None) {
+            return out;
+        }
+        uint64 n = times.size();
+        if (n > 5) {
+            n = 5;
+        }
+        for (uint64 i = 0; i < n; i = i + 1) {
+            out.add(new JSONObject()
+                    .put("date", times.optString(i, ""))
+                    .put("max", tmax.optFp64(i, 0.0))
+                    .put("min", tmin.optFp64(i, 0.0))
+                    .put("code", codes != None ? codes.optInt32(i, 0) : 0)
+                    .put("precipProb", pops != None ? pops.optInt32(i, 0) : 0));
+        }
+        return out;
+    }
+
+    private static JSONObject tryCacheOrError(String cachePath, String errMsg) {
+        if (not cachePath.isEmpty()) {
+            try {
+                Path cp = Path.of(cachePath);
+                if (Files.exists(cp)) {
+                    String txt = new String(Files.readAllBytes(cp), StandardCharsets.UTF_8);
+                    JSONObject cached = JSON.parse(txt).asObject();
+                    return new JSONObject().put("data", cached).put("cached", true).put("warning", errMsg);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return new JSONObject().put("error", errMsg);
+    }
+
+    private static void writeCacheQuietly(String cachePath, JSONObject data) {
+        try {
+            Path cp = Path.of(cachePath);
+            Path parent = cp.getParent();
+            if (parent != None and (not Files.exists(parent))) {
+                Files.createDirectories(parent);
+            }
+            Files.write(cp, (data.toString() + "\n").toUtf8());
+        } catch (Exception ignored) {
         }
     }
 

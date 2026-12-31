@@ -508,9 +508,9 @@ ShellRoot {
     property alias mediaService: media
     MediaService { id: media; enabledMedia: root.needsMedia }
     property alias weatherService: weatherSvc
-    WeatherMod.WeatherService { id: weatherSvc }
+    WeatherMod.WeatherService { id: weatherSvc; coreDaemon: coreDaemonClient }
     property alias fileBrowser: fileBrowserService
-    FileBrowserService { id: fileBrowserService; i18n: i18nService }
+    FileBrowserService { id: fileBrowserService; i18n: i18nService; coreDaemon: coreDaemonClient }
     property alias coreDaemon: coreDaemonClient
     CoreDaemonClient { id: coreDaemonClient }
     property alias musicService: musicPlayerService

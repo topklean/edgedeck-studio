@@ -28,6 +28,11 @@ TMP_CFG="$(mktemp -d)"
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":4,"method":"profiles.list"}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":5,"method":"profiles.dashboard.save","params":{"dashboard":{"schemaVersion":1,"pages":[{"pid":"p1","name":"Main","widgets":[]}]}}}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":6,"method":"profiles.dashboard.load"}'
+"$BIN" --config-dir "$TMP_CFG" --once "{\"id\":7,\"method\":\"fs.list\",\"params\":{\"dir\":\"$TMP_CFG\",\"mode\":\"file\"}}"
+"$BIN" --config-dir "$TMP_CFG" --once "{\"id\":8,\"method\":\"macros.save\",\"params\":{\"path\":\"$TMP_CFG/macros.json\",\"macros\":{\"schemaVersion\":1,\"macros\":[{\"id\":\"m1\",\"name\":\"Demo\",\"mode\":\"sequence\",\"steps\":[{\"actionType\":\"macro_delay\",\"params\":{\"ms\":500}}]}]}}}"
+"$BIN" --config-dir "$TMP_CFG" --once "{\"id\":9,\"method\":\"macros.load\",\"params\":{\"path\":\"$TMP_CFG/macros.json\"}}"
+"$BIN" --config-dir "$TMP_CFG" --once "{\"id\":10,\"method\":\"twitch.favorites.save\",\"params\":{\"path\":\"$TMP_CFG/favorites-test.json\",\"favorites\":{\"channels\":[\"test\"]}}}"
+"$BIN" --config-dir "$TMP_CFG" --once "{\"id\":11,\"method\":\"twitch.favorites.load\",\"params\":{\"path\":\"$TMP_CFG/favorites-test.json\"}}"
 rm -rf "$TMP_CFG"
 
 echo ""

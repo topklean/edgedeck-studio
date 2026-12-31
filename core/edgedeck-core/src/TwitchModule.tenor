@@ -1,3 +1,7 @@
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.io.file.StandardCopyOption;
 import tenor.json.JSON;
 import tenor.json.JSONArray;
 import tenor.json.JSONObject;
@@ -6,7 +10,7 @@ import tenor.net.http.Request;
 import tenor.net.http.Response;
 
 /**
- * EdgeDeck Core (Jalon 1) — Native Twitch Helix API client in Tenor.
+ * EdgeDeck Core (Jalon 1) — Native Twitch Helix API & per-account favorites client in Tenor.
  * Never logs tokens or private credentials.
  */
 public final class TwitchModule {
@@ -14,6 +18,55 @@ public final class TwitchModule {
 
     public TwitchModule(HttpClient http) {
         this.http = http;
+    }
+
+    public JSONObject loadFavorites(String rawPath) {
+        String pStr = rawPath != None ? rawPath.trim() : "";
+        if (pStr.isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "missing_path");
+        }
+        Path p = Path.of(pStr);
+        if (not Files.exists(p)) {
+            return new JSONObject().put("ok", true).put("exists", false).put("favorites", new JSONObject());
+        }
+        try {
+            String txt = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
+            JSONObject obj = JSON.parse(txt).asObject();
+            return new JSONObject().put("ok", true).put("exists", true).put("favorites", obj);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    public JSONObject saveFavorites(String rawPath, JSONObject data) {
+        String pStr = rawPath != None ? rawPath.trim() : "";
+        if (pStr.isEmpty() or data == None) {
+            return new JSONObject().put("ok", false).put("error", "missing_args");
+        }
+        try {
+            Path target = Path.of(pStr);
+            Path parent = target.getParent();
+            if (parent != None and (not Files.exists(parent))) {
+                Files.createDirectories(parent);
+            }
+            Path tmp = Path.of(pStr + ".tmp");
+            Files.write(tmp, (data.toString() + "\n").toUtf8());
+            try {
+                StandardCopyOption[] atomicOpts = new StandardCopyOption[] [
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING
+                ];
+                Files.move(tmp, target, atomicOpts);
+            } catch (Exception moveEx) {
+                StandardCopyOption[] replaceOpts = new StandardCopyOption[] [
+                    StandardCopyOption.REPLACE_EXISTING
+                ];
+                Files.move(tmp, target, replaceOpts);
+            }
+            return new JSONObject().put("ok", true).put("path", pStr);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
     }
 
     public JSONObject validateToken(String rawToken) {

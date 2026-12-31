@@ -7,7 +7,7 @@ import tenor.web.WebSocketMessage;
 /**
  * EdgeDeck Core (Jalon 0) — Bidirectional WebSocket JSON-RPC router & event broadcaster.
  */
-public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.ProfileEventSink {
+public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.ProfileEventSink, MacroModule.MacroEventSink {
     public interface StdioSink {
         void emitStdioLine(String jsonLine);
     }
@@ -21,14 +21,22 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
     private final PluginSandbox plugins;
     private final ProfileModule profiles;
     private final TwitchModule twitch;
+    private final FileBrowserModule fs;
+    private final MacroModule macros;
     private volatile StdioSink stdioSink = None;
 
-    public RpcRouter(WeatherModule weather, PluginSandbox plugins, ProfileModule profiles, TwitchModule twitch) {
+    public RpcRouter(WeatherModule weather, PluginSandbox plugins, ProfileModule profiles, TwitchModule twitch, FileBrowserModule fs) {
         this.weather = weather;
         this.plugins = plugins;
         this.profiles = profiles;
         this.twitch = twitch;
+        this.fs = fs;
         this.obs = new ObsWsClient(this);
+        this.macros = new MacroModule(this);
+    }
+
+    public MacroModule getMacros() {
+        return this.macros;
     }
 
     public void setStdioSink(StdioSink sink) {
@@ -71,6 +79,10 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
     }
 
     public void onProfileEvent(String eventName, JSONObject data) {
+        broadcastEvent(eventName, data);
+    }
+
+    public void onMacroEvent(String eventName, JSONObject data) {
         broadcastEvent(eventName, data);
     }
 
@@ -172,7 +184,10 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         if (method.equals("weather.fetch")) {
             fp64 lat = params.optFp64("lat", 48.8566);
             fp64 lon = params.optFp64("lon", 2.3522);
-            JSONObject r = this.weather.fetchWeather(lat, lon, params.optString("units", "metric"));
+            JSONObject r = this.weather.fetchWeather(
+                    lat, lon,
+                    params.optString("units", "metric"),
+                    params.optString("cachePath", ""));
             if (r.has("error")) {
                 return errResp(id, r.optString("error", "weather_error"));
             }
@@ -278,6 +293,62 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
                 return errResp(id, r.optString("error", "twitch_search_failed"));
             }
             return okResp(id, r);
+        }
+        if (method.equals("twitch.favorites.load")) {
+            JSONObject r = this.twitch.loadFavorites(params.optString("path", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "twitch_fav_load_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("twitch.favorites.save")) {
+            JSONObject r = this.twitch.saveFavorites(params.optString("path", ""), params.optJSONObject("favorites"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "twitch_fav_save_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("fs.list")) {
+            JSONObject r = this.fs.listDirectory(params);
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "fs_list_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("fs.saveState")) {
+            JSONObject r = this.fs.saveState(params);
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "fs_save_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("macros.load")) {
+            JSONObject r = this.macros.loadMacros(params.optString("path", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "macros_load_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("macros.save")) {
+            JSONObject r = this.macros.saveMacros(params.optString("path", ""), params.optJSONObject("macros"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "macros_save_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("macros.run")) {
+            JSONObject r = this.macros.runMacro(
+                    params.optString("runId", ""),
+                    params.optString("macroId", ""),
+                    params.optJSONArray("steps"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "macros_run_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("macros.cancel")) {
+            boolean cancelled = this.macros.cancelActive(params.optString("runId", ""));
+            return okResp(id, new JSONObject().put("cancelled", cancelled));
         }
         return errResp(id, "unknown_method: " + method);
     }

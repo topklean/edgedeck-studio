@@ -22,6 +22,8 @@ test("Jalon 0/1 edgedeck-core source layout and build/bench scripts exist", () =
         "src/PluginSandbox.tenor",
         "src/ProfileModule.tenor",
         "src/TwitchModule.tenor",
+        "src/FileBrowserModule.tenor",
+        "src/MacroModule.tenor",
         "plugins/hello_counter.tenor",
         "build.sh",
         "bench.sh",
@@ -52,6 +54,23 @@ test("Jalon 1 ProfileModule, TwitchModule, stdio-bridge & QML CoreDaemonClient a
     const shellQml = fs.readFileSync(path.join(ROOT, "shell.qml"), "utf8");
     assert.ok(shellQml.includes("CoreDaemonClient"));
     assert.ok(shellQml.includes("property alias coreDaemon"));
+    assert.ok(shellQml.includes("coreDaemon: coreDaemonClient"));
+
+    for (const m of ['"fs.list"', '"fs.saveState"', '"macros.load"', '"macros.save"', '"macros.run"', '"macros.cancel"', '"twitch.favorites.load"', '"twitch.favorites.save"']) {
+        assert.ok(rpcSrc.includes(m), "Missing unified Jalon 1 RPC method: " + m);
+    }
+
+    const weatherQml = fs.readFileSync(path.join(ROOT, "modules/weather/WeatherService.qml"), "utf8");
+    assert.ok(weatherQml.includes("property var coreDaemon"));
+    assert.ok(weatherQml.includes('"weather.fetch"'));
+
+    const fbQml = fs.readFileSync(path.join(ROOT, "core/FileBrowserService.qml"), "utf8");
+    assert.ok(fbQml.includes("property var coreDaemon"));
+    assert.ok(fbQml.includes('"fs.list"'));
+
+    const sdRt = fs.readFileSync(path.join(ROOT, "modules/streamdeck/runtime/StreamDeckRuntime.qml"), "utf8");
+    assert.ok(sdRt.includes("coreDaemonReady"));
+    assert.ok(sdRt.includes('"macros.run"'));
 });
 
 test("EdgeDeckCore wires HTTP /health, WS /ws, Weather, OBS v5 and PluginSandbox", () => {
