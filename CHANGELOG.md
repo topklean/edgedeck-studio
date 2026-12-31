@@ -2,6 +2,24 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.29` (2026-12-31)
+
+### Roadmap Tenor — Socle `edgedeck-core` (14 modules) & Hôte natif Qt 6 `edgedeck-desktop` sans Quickshell
+- **Daemon unifié Tenor (`core/edgedeck-core/src/`)** :
+  - **14 modules natifs** : `EdgeDeckCore`, `RpcRouter`, `WeatherModule`, `ObsWsClient`, `PluginSandbox`, `ProfileModule` (aligné `profiles.json`), `TwitchModule`, `FileBrowserModule`, `MacroModule`, `MusicDspModule` (AVX2 SIMD `vector<8, fp32>` 12 µs vs 171 µs scalaire = 14×), `MusicLibraryModule` (indexeur & recherche instantanée 50K+ pistes), `StreamDeckModule` (`sd.config.load/save`, `sd.sys.exec`, SVG LCD/touchstrip), `SystemHalModule` (`hal.monitor.sample` complet CPU/RAM/Swap/hwmon/GPU/VRAM/Réseau/Disque/TCP, PipeWire Audio `pactl`, MPRIS `playerctl`, Caméra V4L2/config) et `WebDeckModule` (PWA `/deck`).
+  - **Pont QML Strangler Fig** (`core/CoreDaemonClient.qml` via `--stdio-bridge`, `WeatherService.qml`, `FileBrowserService.qml`, `StreamDeckRuntime.qml`, `CameraService.qml`, `DashboardCollectors.qml`).
+  - **Mesures réelles sur machine cible (`bench.sh`, 24/24 CLI PASS)** : `VmRSS` **`9,6 Mo`** (`RssAnon 2,3 Mo`), latence WS médiane **`0,038–0,056 ms`**, plugin sandboxé **`7–25 µs`**, DSP SIMD **`12 µs`**.
+- **Hôte natif Qt 6 `edgedeck-desktop` sans Quickshell (`desktop/`)** :
+  - Chargement intégral de `shell.qml` sur Qt 6 pur (`QApplication`, `QSG_RENDER_LOOP=threaded`, ciblage écran `bindWindowToScreen`, fond opaque `PanelWindow`).
+  - **Tray système natif** (`NativeSystemTray` `QSystemTrayIcon`, toujours visible même Studio ouvert, clic gauche bascule Studio, croix `×` masque dans le tray, coupe `backend/tray.py`).
+  - **VU-mètres PipeWire temps réel** (`PipewirePeakMonitor` lié à `libpipewire-0.3`, calibration dBFS `-48..0 dB`, connect/disconnect différés de `260 ms` pour 0 freeze pendant les transitions).
+  - **Driver HID Stream Deck natif** (`NativeStreamDeckHid` lié à `hidapi-hidraw` : énumération tous modèles Elgato + luminosité matérielle).
+- **UX tactile & Lecteur musical** :
+  - **Swipe par vélocité (flick)** (`core/Swipe.js`, `core/DeckCanvas.qml`) : déclenchement sur flick rapide (`≥ 420 px/s`, `≥ 36 px`), plafond distance `280 px` sur ultra-wide, courbe `OutQuint` adaptée à la vitesse, enchaînement interruptible, et sauvegarde différée `320 ms` dans `DashboardStore.qml` (zéro freeze au relâchement).
+  - **Courbe de volume perceptuelle** (`v^2.2`) dans `widgets/MusicPlayerEngine.qml`.
+  - **Lecteur musical Lot C** : barre **mini-lecteur persistante** en bas de la vue Bibliothèque (`widgets/MusicPlayerWidget.qml`, EN/FR).
+- **Validation** : `tenorc --emit-ll-only` (14 modules), `test_edgedeck_core_poc`, `test_i18n`, `test_streamdeck` (140), `test_camera` (5/5), `test_swipe` (34 861), `test_global_settings` (347 425), `test_store_settings`, `test_macro_editor`, `test_file_browser`, et recette réelle sur machine cible **PASS**.
+
 ## `0.8.28` (2026-12-31)
 
 ### Roadmap Tenor — Jalon 0 POC Go/No-Go (`core/edgedeck-core/`) — **GO validé**

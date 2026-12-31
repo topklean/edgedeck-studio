@@ -1,17 +1,18 @@
-# État de développement — v0.8.28
+# État de développement — v0.8.29
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.28` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.28` — **Roadmap Tenor Jalon 0 POC Go/No-Go validé GO** (`core/edgedeck-core/` : daemon natif Tenor WebSocket JSON-RPC + Météo + OBS WS v5 + plugins M07 sandboxés `TenorScriptEngine` ; mesures réelles : `RssAnon 2,36 Mo`, latence WS `0,043 ms`, plugin `21–39 µs`).
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.29` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.29` — **Socle Tenor `edgedeck-core` (14 modules) + hôte natif Qt 6 `edgedeck-desktop` sans Quickshell** (tray natif `QSystemTrayIcon`, VU-mètres `libpipewire-0.3` dBFS, HID `libhidapi`, swipe flick fluide sans freeze, monitoring complet `hal.monitor.sample`, volume musical perceptuel, mini-lecteur Bibliothèque Lot C ; bench réel 24/24 PASS, `VmRSS 9,6 Mo`, WS `0,038 ms`, plugin `7 µs`).
 
-## Dernier lot livré — Roadmap Tenor Jalon 0 POC (`0.8.28`)
-- **Core Tenor (`feat/tenor-jalon-0-core` → `main`)** :
-  - `core/edgedeck-core/src/{EdgeDeckCore,RpcRouter,WeatherModule,ObsWsClient,PluginSandbox}.tenor`, `core/edgedeck-core/plugins/hello_counter.tenor`, `core/edgedeck-core/{build.sh,bench.sh,README.md}`, `tests/test_edgedeck_core_poc.js`, `docs/ROADMAP_TENOR.md`.
-  - Validation : `test_edgedeck_core_poc.js` (`6`), `tenorc --emit-ll-only` (0 erreur), benchmark réel sur machine cible **PASS**.
+## Dernier lot livré — Socle Tenor & Hôte natif Qt 6 (`0.8.29`)
+- **`feat/tenor-jalon-1-socle` → `main`** :
+  - `core/edgedeck-core/src/` (14 modules `.tenor`), `core/CoreDaemonClient.qml`, `desktop/` (`edgedeck-desktop` CMake/C++ Qt 6 + `PipewirePeakMonitor` + `NativeSystemTray` + `NativeStreamDeckHid`), `core/Swipe.js`, `core/DeckCanvas.qml`, `core/DashboardStore.qml`, `widgets/MusicPlayerWidget.qml` (Lot C mini-lecteur) & `MusicPlayerEngine.qml` (volume perceptuel).
+  - Validation : `tenorc --emit-ll-only`, `test_edgedeck_core_poc`, `test_i18n`, `test_streamdeck`, `test_camera`, `test_swipe`, `test_global_settings`, `test_store_settings`, `test_macro_editor`, `test_file_browser`, bench 24/24 et recette matérielle **PASS**.
 
-## Lots précédents — `0.8.27` à `0.8.2`
+## Lots précédents — `0.8.28` à `0.8.2`
+- **`0.8.28`** : Roadmap Tenor Jalon 0 POC Go/No-Go validé GO (`core/edgedeck-core/` : daemon natif Tenor WebSocket JSON-RPC + Météo + OBS WS v5 + plugins M07 sandboxés `TenorScriptEngine`).
 - **`0.8.27`** : éditeur de macros nodal Lot B (`StudioMacroNodeCanvas.qml` + `StudioMacrosTab.qml` + `MacroRegistry.js`) : menu contextuel clic droit, Copier/Coller (`Ctrl+C`/`Ctrl+V`) avec liens internes, mini-carte (*Minimap*) interactive, et cadres visuels de regroupement (`graph.frames[]`) persistés dans `macros.json`.
 - **`0.8.26`** : éditeur de macros nodal 3 colonnes dans Studio (`StudioMacrosTab.qml` + `StudioMacroNodeCanvas.qml`) propulsé par le worker natif **Tenor** (`core/tenor-macro/MacroWorker.tenor`), modèle de graphe `nodes`/`edges` rétro-compatible, rappels contextuels Deck/Stream Deck, conversion `Macro OBS` → macro partagée, localisation EN/FR.
 - **`0.8.25`** : explorateur de fichiers/dossiers Core natif **Tenor** (`FileBrowserWorker.tenor`, `FileBrowserService.qml`, `FileBrowserOverlay.qml`) unifié sur le Deck tactile plein écran et dans tout Studio (Grille/Liste/Détails triable, raccourcis clavier `Esc`/`Entrée`/`Ctrl+L`/`Alt+←→`, drag & drop dialogue, filtre par type selon contexte, EN/FR).
