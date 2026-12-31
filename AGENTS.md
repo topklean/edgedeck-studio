@@ -2,6 +2,7 @@
 
 ## 1. Reprise & périmètre
 - Répondre en français, avec concision et clarté : toujours expliquer concrètement le résultat visible pour l'utilisateur (où trouver ce qui a changé dans l'interface, ce qui est remplacé ou retiré, et comment l'utiliser), sans jargon inutile. Dépôt exclusif : `https://github.com/topklean/edgedeck-studio.git` (`topklean/edgedeck-studio`). Aucun autre dépôt, fork ou miroir. Ne jamais commiter, indexer ni supprimer `figma/`.
+- **Orthographe utilisateur** : toujours corriger avec bienveillance et concision les fautes d'orthographe ou de grammaire des messages de l'utilisateur (en petit bloc dédié à chaque réponse) pour l'aider à progresser.
 - Avant modif : vérifier `origin`, branche, `git status --short`, diffs, `git fetch origin`, `VERSION`. Lire `AGENTS.md`, puis `DEV_STATE.md` et `docs/ROADMAP.md` (en reprise globale ; sections pertinentes en reprise ciblée § 2 bis).
 - Préserver les modifs utilisateur. Mise à jour propre par `git pull --ff-only` ; si divergence, intégrer sans réécriture ni fusion aveugle. Si accès bloqué, signaler sans prétendre avoir publié.
 - Périmètre = demande utilisateur. Signaler les divergences code/spec sans corriger implicitement ni anticiper un autre lot.
@@ -31,6 +32,7 @@
 
 ## 5. Commandes usuelles
 - Tests : `./scripts/test-module.sh <module>`, `./scripts/test.sh`, `python3 scripts/test-qml.py lint|components|smoke` (une sous-commande à la fois), `./scripts/test-release.sh`.
+- **Worktrees Git** : à partir de maintenant, travailler systématiquement avec `git worktree` pour toute nouvelle branche (le répertoire principal reste sur `main`, chaque branche vit dans un worktree voisin ex. `../edge-<branche>`, nettoyé par `git worktree remove` après fusion).
 - **Machine cible** : lorsqu'une branche est poussée pour essai (machine déjà clonée sur `main`), toujours fournir les commandes Git prêtes à copier-coller (`git fetch origin`, bascule/mise à jour de la branche, `./launch.sh`, et retour sur `main`).
 
 ## 6. QA : aucune réussite fictive
