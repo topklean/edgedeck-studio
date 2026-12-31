@@ -74,16 +74,15 @@ QVariantList NativeStreamDeckHid::enumerateDevices() const {
     hid_device_info *devs = hid_enumerate(kElgatoVid, 0x0000);
     for (hid_device_info *cur = devs; cur != nullptr; cur = cur->next) {
         const ElgatoModelInfo *info = findModel(cur->product_id);
-        if (!info) continue;
         QVariantMap item;
         item.insert(QStringLiteral("vid"), static_cast<int>(cur->vendor_id));
         item.insert(QStringLiteral("pid"), static_cast<int>(cur->product_id));
-        item.insert(QStringLiteral("model"), QString::fromLatin1(info->modelId));
-        item.insert(QStringLiteral("name"), QString::fromLatin1(info->label));
-        item.insert(QStringLiteral("cols"), info->cols);
-        item.insert(QStringLiteral("rows"), info->rows);
-        item.insert(QStringLiteral("keys"), info->cols * info->rows);
-        item.insert(QStringLiteral("dials"), info->dials);
+        item.insert(QStringLiteral("model"), info ? QString::fromLatin1(info->modelId) : QStringLiteral("elgato_hid"));
+        item.insert(QStringLiteral("name"), info ? QString::fromLatin1(info->label) : (cur->product_string ? QString::fromWCharArray(cur->product_string) : QStringLiteral("Elgato Stream Deck")));
+        item.insert(QStringLiteral("cols"), info ? info->cols : 5);
+        item.insert(QStringLiteral("rows"), info ? info->rows : 3);
+        item.insert(QStringLiteral("keys"), info ? (info->cols * info->rows) : 15);
+        item.insert(QStringLiteral("dials"), info ? info->dials : 0);
         item.insert(QStringLiteral("path"), cur->path ? QString::fromUtf8(cur->path) : QString());
         item.insert(QStringLiteral("serial"), cur->serial_number ? QString::fromWCharArray(cur->serial_number) : QString());
         result.append(item);

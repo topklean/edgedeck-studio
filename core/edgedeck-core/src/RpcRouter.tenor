@@ -184,6 +184,34 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         if (method.equals("core.stats")) {
             return okResp(id, healthSnapshot());
         }
+        if (method.equals("core.webdeckInfo")) {
+            JSONObject ipRes = this.hal.listLocalIps();
+            JSONArray ips = ipRes.optJSONArray("ips");
+            JSONArray lanUrls = new JSONArray();
+            if (ips != None) {
+                for (uint64 i = 0; i < ips.size(); i = i + 1) {
+                    String ip = ips.optString(i, "");
+                    if (not ip.isEmpty()) {
+                        lanUrls.add("http://" + ip + ":47620/deck");
+                    }
+                }
+            }
+            return okResp(id, new JSONObject()
+                    .put("ok", true)
+                    .put("localUrl", "http://127.0.0.1:47620/deck")
+                    .put("lanUrls", lanUrls));
+        }
+        if (method.equals("deck.command")) {
+            String action = params.optString("action", "").trim();
+            if (action.isEmpty()) {
+                return errResp(id, "missing_action");
+            }
+            JSONObject payload = new JSONObject()
+                    .put("action", action)
+                    .put("pageId", params.optString("pageId", ""));
+            broadcastEvent("deck.command", payload);
+            return okResp(id, new JSONObject().put("ok", true).put("action", action));
+        }
         if (method.equals("weather.search")) {
             JSONObject r = this.weather.searchCity(
                     params.optString("query", ""),

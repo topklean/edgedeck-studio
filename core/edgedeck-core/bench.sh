@@ -46,6 +46,8 @@ TMP_CFG="$(mktemp -d)"
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":22,"method":"hal.camera.config.load"}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":23,"method":"hal.monitor.sample"}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":24,"method":"music.library.stats"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":25,"method":"core.webdeckInfo"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":26,"method":"deck.command","params":{"action":"next"}}'
 rm -rf "$TMP_CFG"
 
 echo ""

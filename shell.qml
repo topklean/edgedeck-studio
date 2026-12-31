@@ -513,7 +513,18 @@ ShellRoot {
     property alias fileBrowser: fileBrowserService
     FileBrowserService { id: fileBrowserService; i18n: i18nService; coreDaemon: coreDaemonClient }
     property alias coreDaemon: coreDaemonClient
-    CoreDaemonClient { id: coreDaemonClient }
+    CoreDaemonClient {
+        id: coreDaemonClient
+        onCoreEvent: (eventName, data) => {
+            if (eventName !== "deck.command" || !data) return
+            const act = String(data.action || "")
+            if (act === "prev") dashboard.nextPage(-1)
+            else if (act === "next") dashboard.nextPage(1)
+            else if (act === "overview") root.overviewOpen = !root.overviewOpen
+            else if (act === "toggle_studio") root.studioOpen = !root.studioOpen
+            else if (act === "page" && typeof data.pageId === "string" && data.pageId.length > 0) dashboard.choosePage(data.pageId)
+        }
+    }
     property alias musicService: musicPlayerService
     MusicService {
         id: musicPlayerService

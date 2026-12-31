@@ -594,6 +594,33 @@ public final class SystemHalModule {
         return new JSONObject().put("ok", true).put("cameras", out);
     }
 
+    public JSONObject listLocalIps() {
+        JSONArray ips = new JSONArray();
+        String out = runCmdText(new String[] ["ip", "-o", "-4", "addr", "show", "scope", "global"], 2);
+        if (not out.isEmpty()) {
+            uint64 pos = 0;
+            uint64 len = out.length();
+            while (pos < len) {
+                uint64 end = pos;
+                while (end < len and out.charAt(end) != '\n') {
+                    end = end + 1;
+                }
+                String line = out.substring(pos, end);
+                pos = end + 1;
+                (boolean found, uint64 idx) = line.indexOf("inet ");
+                if (found) {
+                    String rest = line.substring(idx + 5, line.length()).trim();
+                    (boolean slFound, uint64 slIdx) = rest.indexOf("/");
+                    String ip = slFound ? rest.substring(0, slIdx).trim() : rest;
+                    if ((not ip.isEmpty()) and (not ip.startsWith("127."))) {
+                        ips.add(ip);
+                    }
+                }
+            }
+        }
+        return new JSONObject().put("ok", true).put("ips", ips);
+    }
+
     public JSONObject listDisplays() {
         JSONArray out = new JSONArray();
         Path drm = Path.of("/sys/class/drm");

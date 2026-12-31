@@ -78,7 +78,7 @@ test("Jalon 1 ProfileModule, TwitchModule, stdio-bridge & QML CoreDaemonClient a
     assert.ok(sdRt.includes('"macros.run"'));
 
     // Jalons 2-5 verification
-    for (const m of ['"music.dsp.bench"', '"music.dsp.analyze"', '"music.library.stats"', '"music.library.scan"', '"music.library.search"', '"sd.renderKeySvg"', '"sd.renderTouchstripSvg"', '"sd.config.load"', '"sd.config.save"', '"sd.sys.exec"', '"hal.info"', '"hal.metrics"', '"hal.monitor.sample"', '"hal.camera.list"', '"hal.camera.config.load"', '"hal.camera.config.save"', '"hal.camera.setControl"', '"hal.display.list"', '"hal.audio.list"', '"hal.audio.setVolume"', '"hal.audio.setMute"', '"hal.media.list"', '"hal.media.action"']) {
+    for (const m of ['"music.dsp.bench"', '"music.dsp.analyze"', '"music.library.stats"', '"music.library.scan"', '"music.library.search"', '"core.webdeckInfo"', '"deck.command"', '"sd.renderKeySvg"', '"sd.renderTouchstripSvg"', '"sd.config.load"', '"sd.config.save"', '"sd.sys.exec"', '"hal.info"', '"hal.metrics"', '"hal.monitor.sample"', '"hal.camera.list"', '"hal.camera.config.load"', '"hal.camera.config.save"', '"hal.camera.setControl"', '"hal.display.list"', '"hal.audio.list"', '"hal.audio.setVolume"', '"hal.audio.setMute"', '"hal.media.list"', '"hal.media.action"']) {
         assert.ok(rpcSrc.includes(m), "Missing Jalon 2-4 RPC method: " + m);
     }
     for (const ep of ['"/api/audio"', '"/api/audio/volume"', '"/api/audio/mute"', '"/api/media"', '"/api/media/action"']) {
@@ -91,6 +91,8 @@ test("Jalon 1 ProfileModule, TwitchModule, stdio-bridge & QML CoreDaemonClient a
     assert.ok(fs.existsSync(path.join(ROOT, "desktop/qml/Quickshell/DesktopEntries.qml")));
     const dspSrc = fs.readFileSync(path.join(CORE_DIR, "src/MusicDspModule.tenor"), "utf8");
     assert.ok(dspSrc.includes("vector<8, fp32>"));
+    const webSrc = fs.readFileSync(path.join(CORE_DIR, "src/WebDeckModule.tenor"), "utf8");
+    assert.ok(webSrc.includes("tab-audio") && webSrc.includes("tab-media") && webSrc.includes("hal.audio.setVolume") && webSrc.includes("hal.media.action"));
     assert.ok(mainSrc.includes('"/deck"'));
     assert.ok(mainSrc.includes('"/deck/manifest.json"'));
     assert.ok(fs.existsSync(path.join(ROOT, "desktop/CMakeLists.txt")));
