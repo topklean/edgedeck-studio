@@ -38,14 +38,22 @@ void QuickshellSingleton::bindWindowToScreen(QWindow *win, QObject *screenWrappe
     if (!win) return;
     if (auto *w = qobject_cast<NativeScreenWrapper*>(screenWrapper)) {
         if (QScreen *qs = w->qtScreen()) {
-            win->setScreen(qs);
-            if (!fullscreen) {
-                win->setPosition(qs->geometry().topLeft() + QPoint(40, 40));
+            const bool wasVisible = win->isVisible();
+            if (fullscreen && wasVisible) {
+                win->hide();
             }
+            win->setScreen(qs);
+            if (fullscreen) {
+                win->setTitle(QStringLiteral("EdgeDeck · ") + qs->name());
+                win->setGeometry(qs->geometry());
+                win->showFullScreen();
+                return;
+            }
+            win->setPosition(qs->geometry().topLeft() + QPoint(40, 40));
         }
     }
     if (fullscreen) {
-        win->setVisibility(QWindow::FullScreen);
+        win->showFullScreen();
     }
 }
 
