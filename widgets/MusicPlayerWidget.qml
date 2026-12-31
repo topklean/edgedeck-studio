@@ -1925,6 +1925,142 @@ Design.EdgeSurface {
                         }
                     }
                     }
+
+                    // Lot C — Persistent compact mini-player docked at the bottom of the Library view
+                    Rectangle {
+                        id: libraryMiniPlayer
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 54
+                        visible: root.libraryOpen && !root.preview && !!root.currentTrack
+                        radius: 10
+                        color: root.theme.surface
+                        border.width: 1
+                        border.color: root.theme.border
+                        clip: true
+
+                        // Thin top progress bar
+                        Rectangle {
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            height: 2
+                            width: Math.max(0, Math.min(parent.width, Math.round(parent.width * root.progressRatio)))
+                            color: root.theme.accent
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 8
+                            anchors.topMargin: 4
+                            anchors.bottomMargin: 4
+                            spacing: 10
+
+                            // Clickable cover + title/artist area returns to full Player view
+                            Item {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                RowLayout {
+                                    anchors.fill: parent
+                                    spacing: 10
+                                    Rectangle {
+                                        Layout.preferredWidth: 38
+                                        Layout.preferredHeight: 38
+                                        radius: 6
+                                        color: root.theme.panel
+                                        border.width: 1
+                                        border.color: root.theme.border
+                                        clip: true
+                                        Image {
+                                            anchors.fill: parent
+                                            source: root.currentCoverUrl
+                                            fillMode: Image.PreserveAspectCrop
+                                            asynchronous: true
+                                            visible: status === Image.Ready
+                                        }
+                                        Text {
+                                            anchors.centerIn: parent
+                                            visible: !root.currentCoverUrl
+                                            text: "♪"
+                                            color: root.theme.accent
+                                            font.pixelSize: 16
+                                            font.bold: true
+                                        }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 1
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: root.currentTitle
+                                            color: root.theme.text
+                                            font.pixelSize: 13
+                                            font.bold: true
+                                            elide: Text.ElideRight
+                                            textFormat: Text.PlainText
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: root.currentSubtitle
+                                            color: root.theme.secondary
+                                            font.pixelSize: 11
+                                            elide: Text.ElideRight
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.libraryOpen = false
+                                }
+                                Accessible.role: Accessible.Button
+                                Accessible.name: root.tr("music.miniPlayer.backToPlayer", null, "Revenir au lecteur")
+                            }
+
+                            Rectangle {
+                                Layout.preferredWidth: 36
+                                Layout.preferredHeight: 36
+                                radius: 18
+                                color: root.theme.accent
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: root.isPlaying ? "❚❚" : "▶"
+                                    color: root.theme.bg
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.togglePlayPause()
+                                }
+                                Accessible.role: Accessible.Button
+                                Accessible.name: root.tr("music.miniPlayer.playPause", null, "Lecture / Pause")
+                            }
+
+                            Rectangle {
+                                Layout.preferredWidth: 34
+                                Layout.preferredHeight: 34
+                                radius: 17
+                                color: root.theme.panel
+                                border.width: 1
+                                border.color: root.theme.border
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "⏭"
+                                    color: root.theme.text
+                                    font.pixelSize: 13
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.playNext(false)
+                                }
+                                Accessible.role: Accessible.Button
+                                Accessible.name: root.tr("music.miniPlayer.next", null, "Piste suivante")
+                            }
+                        }
+                    }
                 }
             }
 

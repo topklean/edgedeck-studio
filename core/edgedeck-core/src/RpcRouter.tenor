@@ -24,6 +24,7 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
     private final FileBrowserModule fs;
     private final MacroModule macros;
     private final MusicDspModule musicDsp;
+    private final MusicLibraryModule musicLib;
     private final StreamDeckModule streamDeck;
     private final SystemHalModule hal;
     private volatile StdioSink stdioSink = None;
@@ -37,6 +38,7 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         this.obs = new ObsWsClient(this);
         this.macros = new MacroModule(this);
         this.musicDsp = new MusicDspModule();
+        this.musicLib = new MusicLibraryModule(Path.of(profiles.getConfigDirString()));
         this.streamDeck = new StreamDeckModule();
         this.hal = new SystemHalModule();
     }
@@ -370,6 +372,15 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
             }
             return okResp(id, r);
         }
+        if (method.equals("music.library.stats")) {
+            return okResp(id, this.musicLib.stats());
+        }
+        if (method.equals("music.library.scan")) {
+            return okResp(id, this.musicLib.scan(params.optJSONArray("roots"), readInt32(params, "maxTracks", 100000)));
+        }
+        if (method.equals("music.library.search")) {
+            return okResp(id, this.musicLib.search(params.optString("query", ""), readInt32(params, "limit", 100)));
+        }
         if (method.equals("sd.sys.info")) {
             return okResp(id, this.streamDeck.osActionsInfo());
         }
@@ -420,6 +431,9 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         }
         if (method.equals("hal.metrics")) {
             return okResp(id, this.hal.readMetrics());
+        }
+        if (method.equals("hal.monitor.sample")) {
+            return okResp(id, this.hal.monitorSample());
         }
         if (method.equals("hal.audio.list")) {
             return okResp(id, this.hal.listAudioNodes());

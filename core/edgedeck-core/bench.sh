@@ -44,6 +44,8 @@ TMP_CFG="$(mktemp -d)"
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":20,"method":"sd.config.load"}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":21,"method":"hal.camera.config.save","params":{"config":{"schemaVersion":1,"presets":[]}}}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":22,"method":"hal.camera.config.load"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":23,"method":"hal.monitor.sample"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":24,"method":"music.library.stats"}'
 rm -rf "$TMP_CFG"
 
 echo ""

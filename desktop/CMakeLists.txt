@@ -9,6 +9,7 @@ find_package(Qt6 REQUIRED COMPONENTS Gui Quick Qml QuickControls2 Widgets)
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
     pkg_check_modules(PIPEWIRE IMPORTED_TARGET libpipewire-0.3)
+    pkg_check_modules(HIDAPI IMPORTED_TARGET hidapi-hidraw)
 endif()
 
 add_executable(edgedeck-desktop
@@ -19,6 +20,8 @@ add_executable(edgedeck-desktop
     PipewirePeakMonitor.cpp
     NativeSystemTray.h
     NativeSystemTray.cpp
+    NativeStreamDeckHid.h
+    NativeStreamDeckHid.cpp
 )
 
 target_link_libraries(edgedeck-desktop PRIVATE
@@ -35,4 +38,12 @@ if(PIPEWIRE_FOUND)
     message(STATUS "EdgeDeck Desktop: libpipewire-0.3 enabled (real-time VU meters)")
 else()
     message(STATUS "EdgeDeck Desktop: libpipewire-0.3 not found (VU meters disabled)")
+endif()
+
+if(HIDAPI_FOUND)
+    target_compile_definitions(edgedeck-desktop PRIVATE EDGEDECK_HAS_HIDAPI=1)
+    target_link_libraries(edgedeck-desktop PRIVATE PkgConfig::HIDAPI)
+    message(STATUS "EdgeDeck Desktop: hidapi-hidraw enabled (native Stream Deck HID)")
+else()
+    message(STATUS "EdgeDeck Desktop: hidapi-hidraw not found (native Stream Deck HID disabled)")
 endif()

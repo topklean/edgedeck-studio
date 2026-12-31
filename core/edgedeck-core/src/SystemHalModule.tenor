@@ -47,6 +47,199 @@ public final class SystemHalModule {
                         .put("display", platform.equals("linux") ? "drm-sysfs" : (platform.equals("windows") ? "dxgi" : "coregraphics")));
     }
 
+    public JSONObject monitorSample() {
+        JSONObject base = readMetrics();
+        JSONObject mon = new JSONObject();
+
+        fp64 cpuPct = base.optFp64("cpuPercent", 0.0);
+        fp64 memPct = base.optFp64("memPercent", 0.0);
+        fp64 memUsedGb = base.optFp64("memUsedMb", 0.0) / 1024.0;
+        fp64 memTotalGb = base.optFp64("memTotalMb", 0.0) / 1024.0;
+        fp64 memAvailGb = base.optFp64("memAvailableMb", 0.0) / 1024.0;
+        fp64 cpuTemp = base.optFp64("cpuTempC", -1.0);
+        fp64 rxMb = base.optFp64("netRxKbps", 0.0) / 1024.0;
+        fp64 txMb = base.optFp64("netTxKbps", 0.0) / 1024.0;
+        fp64 gpuPct = base.optFp64("gpuPercent", -1.0);
+        fp64 gpuTemp = base.optFp64("gpuTempC", -1.0);
+        fp64 diskPct = base.optFp64("diskPercent", -1.0);
+        fp64 diskUsedGb = base.optFp64("diskUsedGb", 0.0);
+        fp64 diskTotalGb = base.optFp64("diskTotalGb", 0.0);
+        fp64 diskFreeGb = diskTotalGb > diskUsedGb ? (diskTotalGb - diskUsedGb) : 0.0;
+        int64 uptime = base.optInt64("uptimeSec", 0);
+
+        putProbe(mon, "cpu", "CPU", cpuPct, 100.0);
+        putProbe(mon, "ram", "RAM", memPct, 100.0);
+        putProbe(mon, "ram_used", "RAM utilisée", memUsedGb, memTotalGb);
+        putProbe(mon, "ram_total", "RAM totale", memTotalGb, -1.0);
+        putProbe(mon, "ram_available", "RAM disponible", memAvailGb, memTotalGb);
+        if (cpuTemp > 0.0) {
+            putProbe(mon, "temp", "CPU Temp", cpuTemp, 100.0);
+        }
+        putProbe(mon, "rx", "Réseau RX", rxMb, -1.0);
+        putProbe(mon, "tx", "Réseau TX", txMb, -1.0);
+        if (gpuPct >= 0.0) {
+            putProbe(mon, "gpu", "GPU", gpuPct, 100.0);
+        }
+        if (gpuTemp > 0.0) {
+            putProbe(mon, "gpu_temp", "GPU Temp", gpuTemp, 100.0);
+        }
+        if (diskPct >= 0.0) {
+            putProbe(mon, "disk", "Disque /", diskPct, 100.0);
+            putProbe(mon, "disk_used", "Disque / utilisé", diskUsedGb, diskTotalGb);
+            putProbe(mon, "disk_free", "Disque / libre", diskFreeGb, diskTotalGb);
+        }
+        putProbe(mon, "uptime", "Uptime", (fp64) uptime, -1.0);
+
+        JSONObject extMem = readLinuxExtendedMem();
+        fp64 swapTotalGb = extMem.optFp64("swapTotalGb", 0.0);
+        fp64 swapUsedGb = extMem.optFp64("swapUsedGb", 0.0);
+        fp64 swapPct = swapTotalGb > 0.0 ? ((100.0 * swapUsedGb) / swapTotalGb) : 0.0;
+        putProbe(mon, "swap", "Swap", swapPct, 100.0);
+        putProbe(mon, "swap_used", "Swap utilisé", swapUsedGb, swapTotalGb);
+        putProbe(mon, "swap_total", "Swap total", swapTotalGb, -1.0);
+        putProbe(mon, "ram_cache", "Cache RAM", extMem.optFp64("cacheGb", 0.0), memTotalGb);
+        putProbe(mon, "ram_buffers", "Buffers RAM", extMem.optFp64("buffersGb", 0.0), memTotalGb);
+
+        JSONObject nvVram = readLinuxGpuVram();
+        fp64 vramUsedGb = nvVram.optFp64("usedGb", -1.0);
+        fp64 vramTotalGb = nvVram.optFp64("totalGb", -1.0);
+        String gpuName = nvVram.optString("name", "GPU");
+        if (vramUsedGb >= 0.0 and vramTotalGb > 0.0) {
+            fp64 vramPct = (100.0 * vramUsedGb) / vramTotalGb;
+            putProbe(mon, "vram", gpuName, vramUsedGb, vramTotalGb);
+            putProbe(mon, "vram_total", gpuName, vramTotalGb, -1.0);
+            putProbe(mon, "vram_pct", gpuName, vramPct, 100.0);
+        }
+
+        int32 tcpConns = readLinuxTcpEstablished();
+        if (tcpConns >= 0) {
+            putProbe(mon, "tcp_connections", "TCP", (fp64) tcpConns, -1.0);
+        }
+
+        return new JSONObject()
+                .put("ok", true)
+                .put("cpu", cpuPct)
+                .put("ram", memPct)
+                .put("ram_used", memUsedGb)
+                .put("ram_total", memTotalGb)
+                .put("temp", cpuTemp > 0.0 ? cpuTemp : -1.0)
+                .put("gpu", gpuPct)
+                .put("gpu_temp", gpuTemp)
+                .put("gpu_name", gpuName)
+                .put("vram", vramUsedGb)
+                .put("vram_total", vramTotalGb)
+                .put("rx", rxMb)
+                .put("tx", txMb)
+                .put("disk", diskPct)
+                .put("disk_free", diskFreeGb)
+                .put("uptime", uptime)
+                .put("monitor", mon);
+    }
+
+    private static void putProbe(JSONObject mon, String kind, String label, fp64 value, fp64 maxVal) {
+        JSONObject row = new JSONObject()
+                .put("id", "default")
+                .put("name", label)
+                .put("value", value);
+        if (maxVal > 0.0) {
+            row.put("max", maxVal);
+        }
+        JSONArray arr = new JSONArray();
+        arr.add(row);
+        mon.put(kind, arr);
+    }
+
+    private static JSONObject readLinuxExtendedMem() {
+        String text = readSmallFile(Path.of("/proc/meminfo"));
+        int64 swapTotalKb = 0;
+        int64 swapFreeKb = 0;
+        int64 cachedKb = 0;
+        int64 buffersKb = 0;
+        uint64 pos = 0;
+        uint64 len = text.length();
+        while (pos < len) {
+            uint64 end = pos;
+            while (end < len and text.charAt(end) != '\n') {
+                end = end + 1;
+            }
+            String line = text.substring(pos, end);
+            if (line.startsWith("SwapTotal:")) {
+                swapTotalKb = parseNumbersFromLine(line, 1)[0];
+            } else if (line.startsWith("SwapFree:")) {
+                swapFreeKb = parseNumbersFromLine(line, 1)[0];
+            } else if (line.startsWith("Cached:")) {
+                cachedKb = parseNumbersFromLine(line, 1)[0];
+            } else if (line.startsWith("Buffers:")) {
+                buffersKb = parseNumbersFromLine(line, 1)[0];
+            }
+            pos = end + 1;
+        }
+        int64 swapUsedKb = swapTotalKb > swapFreeKb ? (swapTotalKb - swapFreeKb) : 0;
+        return new JSONObject()
+                .put("swapTotalGb", (fp64) swapTotalKb / 1048576.0)
+                .put("swapUsedGb", (fp64) swapUsedKb / 1048576.0)
+                .put("cacheGb", (fp64) cachedKb / 1048576.0)
+                .put("buffersGb", (fp64) buffersKb / 1048576.0);
+    }
+
+    private static JSONObject readLinuxGpuVram() {
+        for (int32 c = 0; c < 4; c = c + 1) {
+            Path pUsed = Path.of("/sys/class/drm/card" + c + "/device/mem_info_vram_used");
+            Path pTot = Path.of("/sys/class/drm/card" + c + "/device/mem_info_vram_total");
+            if (Files.exists(pUsed) and Files.exists(pTot)) {
+                int64 u = parseNumbersFromLine(readSmallFile(pUsed), 1)[0];
+                int64 t = parseNumbersFromLine(readSmallFile(pTot), 1)[0];
+                if (t > 0) {
+                    return new JSONObject()
+                            .put("name", "AMD GPU")
+                            .put("usedGb", (fp64) u / 1073741824.0)
+                            .put("totalGb", (fp64) t / 1073741824.0);
+                }
+            }
+        }
+        String nv = runCmdText(new String[] ["nvidia-smi", "--query-gpu=name,memory.used,memory.total", "--format=csv,noheader,nounits"], 2).trim();
+        if (not nv.isEmpty()) {
+            (boolean c1Found, uint64 c1) = nv.indexOf(",");
+            if (c1Found) {
+                String gName = nv.substring(0, c1).trim();
+                int64[] nums = parseNumbersFromLine(nv.substring(c1 + 1, nv.length()), 2);
+                if (nums[1] > 0) {
+                    return new JSONObject()
+                            .put("name", gName)
+                            .put("usedGb", (fp64) nums[0] / 1024.0)
+                            .put("totalGb", (fp64) nums[1] / 1024.0);
+                }
+            }
+        }
+        return new JSONObject().put("name", "GPU").put("usedGb", -1.0).put("totalGb", -1.0);
+    }
+
+    private static int32 readLinuxTcpEstablished() {
+        String raw = readSmallFile(Path.of("/proc/net/tcp"));
+        if (raw.isEmpty()) {
+            return -1;
+        }
+        int32 count = 0;
+        uint64 pos = 0;
+        uint64 len = raw.length();
+        boolean first = true;
+        while (pos < len) {
+            uint64 end = pos;
+            while (end < len and raw.charAt(end) != '\n') {
+                end = end + 1;
+            }
+            if (not first) {
+                String line = raw.substring(pos, end);
+                if (line.contains(" 01 ")) {
+                    count = count + 1;
+                }
+            }
+            first = false;
+            pos = end + 1;
+        }
+        return count;
+    }
+
     public JSONObject readMetrics() {
         String platform = StreamDeckModule.detectPlatform(System.getProperty("os.name", "Linux"));
         if (not platform.equals("linux")) {

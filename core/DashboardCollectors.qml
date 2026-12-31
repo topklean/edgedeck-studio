@@ -312,45 +312,24 @@ QtObject {
         running: collectors.needsSystem && collectors.useCoreHal
         onTriggered: {
             if (!collectors.coreDaemon || !collectors.coreDaemon.ready) return
-            collectors.coreDaemon.rpcCall("hal.metrics", {}, function(resp) {
+            collectors.coreDaemon.rpcCall("hal.monitor.sample", {}, function(resp) {
                 if (!resp || !resp.ok || !resp.result) return
                 const r = resp.result
                 const prev = collectors.metrics && typeof collectors.metrics === "object" ? collectors.metrics : ({})
                 const prevMon = (prev.monitor && typeof prev.monitor === "object") ? Object.assign({}, prev.monitor) : ({})
-                function setDef(kind, val, maxVal) {
-                    if (typeof val !== "number" || !isFinite(val)) return
-                    if (!Array.isArray(prevMon[kind]) || prevMon[kind].length === 0) {
-                        const row = { id: "default", name: kind, value: Math.round(val * 10) / 10 }
-                        if (typeof maxVal === "number") row.max = maxVal
-                        prevMon[kind] = [row]
+                const incomingMon = (r.monitor && typeof r.monitor === "object") ? r.monitor : ({})
+                for (const k of Object.keys(incomingMon)) {
+                    if (!Array.isArray(prevMon[k]) || prevMon[k].length === 0) {
+                        prevMon[k] = incomingMon[k]
                     }
                 }
-                const cpuVal = typeof r.cpuPercent === "number" ? Math.round(r.cpuPercent * 10) / 10 : prev.cpu
-                const ramPct = typeof r.memPercent === "number" ? Math.round(r.memPercent * 10) / 10 : prev.ram
-                const ramUsed = typeof r.memUsedMb === "number" ? Math.round((r.memUsedMb / 1024.0) * 10) / 10 : prev.ram_used
-                const ramTotal = typeof r.memTotalMb === "number" ? Math.round((r.memTotalMb / 1024.0) * 10) / 10 : prev.ram_total
-                setDef("cpu", cpuVal, 100)
-                setDef("ram", ramPct, 100)
-                setDef("ram_used", ramUsed, ramTotal)
-                setDef("ram_total", ramTotal)
-                if (typeof r.cpuTempC === "number" && r.cpuTempC > 0) setDef("temp", r.cpuTempC, 100)
-                if (typeof r.gpuPercent === "number" && r.gpuPercent >= 0) setDef("gpu", r.gpuPercent, 100)
-                if (typeof r.gpuTempC === "number" && r.gpuTempC > 0) setDef("gpu_temp", r.gpuTempC, 100)
-                if (typeof r.netRxKbps === "number" && r.netRxKbps >= 0) setDef("rx", r.netRxKbps / 1024.0)
-                if (typeof r.netTxKbps === "number" && r.netTxKbps >= 0) setDef("tx", r.netTxKbps / 1024.0)
-                if (typeof r.diskPercent === "number" && r.diskPercent >= 0) setDef("disk", r.diskPercent, 100)
-                if (typeof r.uptimeSec === "number") setDef("uptime", r.uptimeSec)
-
                 const merged = Object.assign({}, prev, {
-                    cpu: cpuVal,
-                    ram: ramPct,
-                    ram_pct: ramPct,
-                    ram_used: ramUsed,
-                    ram_used_gb: ramUsed,
-                    ram_total: ramTotal,
-                    ram_total_gb: ramTotal,
-                    uptime: typeof r.uptimeSec === "number" ? r.uptimeSec : prev.uptime,
-                    uptime_sec: typeof r.uptimeSec === "number" ? r.uptimeSec : prev.uptime_sec,
+                    cpu: typeof r.cpu === "number" ? Math.round(r.cpu * 10) / 10 : prev.cpu,
+                    ram: typeof r.ram === "number" ? Math.round(r.ram * 10) / 10 : prev.ram,
+                    ram_pct: typeof r.ram === "number" ? Math.round(r.ram * 10) / 10 : prev.ram_pct,
+                    ram_used: typeof r.ram_used === "number" ? Math.round(r.ram_used * 10) / 10 : prev.ram_used,
+                    ram_total: typeof r.ram_total === "number" ? Math.round(r.ram_total * 10) / 10 : prev.ram_total,
+                    uptime: typeof r.uptime === "number" ? r.uptime : prev.uptime,
                     monitor: prevMon
                 })
                 if (typeof r.cpuTempC === "number" && r.cpuTempC > 0) merged.cpu_temp = Math.round(r.cpuTempC * 10) / 10
