@@ -373,6 +373,22 @@ Item {
                                 }
                             }
                             Note { text: panel.tr("i18n.languageDetail", null, "Utilise la langue du système par défaut. Le changement s’applique immédiatement à Studio, aux Decks et au menu tray sans redémarrage.") }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    text: panel.tr("studio.global.webDeckLabel", null, "Web Deck (PWA)")
+                                    color: panel.editorColors.text
+                                    font.pixelSize: 15
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                }
+                                StudioButton {
+                                    objectName: "openWebDeckButton"
+                                    text: panel.tr("studio.global.webDeckOpen", null, "Ouvrir /deck ↗")
+                                    onClicked: Qt.openUrlExternally("http://127.0.0.1:47620/deck")
+                                }
+                            }
+                            Note { text: panel.tr("studio.global.webDeckDetail", null, "Contrôle ton Deck, tes macros, ton mixeur audio et tes médias depuis un navigateur local (http://127.0.0.1:47620/deck). Définis EDGE_WEBDECK_LAN=1 pour autoriser l’accès depuis un téléphone sur le réseau local.") }
                             SettingCheck {
                                 key:"confirmDeletion"
                                 caption:panel.tr("studio.global.confirmDeletion", null, "Confirmer les suppressions")

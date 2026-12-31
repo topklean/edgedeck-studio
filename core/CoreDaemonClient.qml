@@ -133,7 +133,7 @@ Item {
         command: [
             client.binaryPath,
             "--stdio-bridge",
-            "--host", "127.0.0.1",
+            "--host", Quickshell.env("EDGE_WEBDECK_LAN") === "1" ? "0.0.0.0" : "127.0.0.1",
             "--port", String(client.listenPort),
             "--plugins-dir", client.pluginsDir,
             "--cache-dir", client.cacheDir
