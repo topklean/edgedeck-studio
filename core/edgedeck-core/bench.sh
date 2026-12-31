@@ -20,10 +20,15 @@ if [[ -z "${TENOR_STDLIB:-}" ]]; then
     done
 fi
 
-echo "=== 1. One-shot CLI test (core.ping + plugin.list + plugin.call) ==="
-"$BIN" --once '{"id":1,"method":"core.ping"}'
-"$BIN" --once '{"id":2,"method":"plugin.list"}'
-"$BIN" --once '{"id":3,"method":"plugin.call","params":{"plugin":"hello_counter","method":"onTrigger","arg":"POC"}}'
+echo "=== 1. One-shot CLI test (core.ping + plugin.list + plugin.call + isolated profiles) ==="
+TMP_CFG="$(mktemp -d)"
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":1,"method":"core.ping"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":2,"method":"plugin.list"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":3,"method":"plugin.call","params":{"plugin":"hello_counter","method":"onTrigger","arg":"POC"}}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":4,"method":"profiles.list"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":5,"method":"profiles.dashboard.save","params":{"dashboard":{"schemaVersion":1,"pages":[{"pid":"p1","name":"Main","widgets":[]}]}}}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":6,"method":"profiles.dashboard.load"}'
+rm -rf "$TMP_CFG"
 
 echo ""
 echo "=== 2. Daemon startup, RAM (VmRSS / RssAnon) & WebSocket JSON-RPC benchmark ==="

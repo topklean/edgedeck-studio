@@ -1,3 +1,6 @@
+import tenor.io.BufferedReader;
+import tenor.io.InputStreamReader;
+import tenor.io.charset.StandardCharsets;
 import tenor.io.file.Path;
 import tenor.json.JSONObject;
 import tenor.net.InetAddress;
@@ -9,27 +12,66 @@ import tenor.web.Server;
 import tenor.web.WebSocket;
 
 /**
- * EdgeDeck Core (Jalon 0 — POC Go/No-Go).
+ * EdgeDeck Core (Jalon 1 — Socle & Réseau).
  *
  * Unified native Tenor daemon hosting:
- *   - HTTP/WebSocket JSON-RPC server (`tenor-web.folio`)
+ *   - HTTP/WebSocket JSON-RPC server (`tenor-web.folio`) + optional `--stdio-bridge` for Quickshell
+ *   - Profiles & Schema 1 Dashboard persistence (`ProfileModule`)
  *   - Integrated Weather module (Open-Meteo, zero subprocess)
  *   - Native OBS WebSocket v5 client (`ObsWsClient`)
+ *   - Native Twitch Helix client (`TwitchModule`)
  *   - Sandboxed M07 plugin runtime (`TenorScriptEngine` + disk bytecode cache)
- *
- * Usage:
- *   edgedeck-core [--host 127.0.0.1] [--port 47620] [--plugins-dir <dir>] [--cache-dir <dir>]
- *   edgedeck-core --once '{"id":1,"method":"core.ping"}'
  */
 public class EdgeDeckCore {
+    private static final Object STDOUT_LOCK = new Object();
     private static RpcRouter activeRouter = None;
+
+    private static final class StdoutEmitter implements RpcRouter.StdioSink {
+        public void emitStdioLine(String jsonLine) {
+            emitStdout(jsonLine);
+        }
+    }
+
+    private static final class StdioLoop implements Runnable {
+        final RpcRouter rpc;
+        final Server server;
+
+        StdioLoop(RpcRouter rpc, Server server) {
+            this.rpc = rpc;
+            this.server = server;
+        }
+
+        public void run() {
+            try {
+                BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(System.in, StandardCharsets.UTF_8));
+                String line = reader.readLine();
+                while (line != None) {
+                    String trimmed = line.trim();
+                    if (not trimmed.isEmpty()) {
+                        JSONObject resp = this.rpc.dispatchRaw(trimmed);
+                        emitStdout(resp.toString());
+                    }
+                    line = reader.readLine();
+                }
+            } catch (Exception ignored) {
+            } finally {
+                try {
+                    this.server.close();
+                } catch (Exception ignored2) {
+                }
+            }
+        }
+    }
 
     public static void main(String[] args) throws Exception {
         String host = "127.0.0.1";
         int32 port = 47620;
         String pluginsDirStr = "core/edgedeck-core/plugins";
         String cacheDirStr = ".cache/edgedeck-core-plugins";
+        String configDirStr = defaultConfigDir();
         String oncePayload = "";
+        boolean stdioBridge = false;
 
         uint64 i = 0;
         while (i < args.length) {
@@ -46,9 +88,15 @@ public class EdgeDeckCore {
             } else if (a.equals("--cache-dir") and (i + 1 < args.length)) {
                 cacheDirStr = args[i + 1];
                 i = i + 2;
+            } else if (a.equals("--config-dir") and (i + 1 < args.length)) {
+                configDirStr = args[i + 1];
+                i = i + 2;
             } else if (a.equals("--once") and (i + 1 < args.length)) {
                 oncePayload = args[i + 1];
                 i = i + 2;
+            } else if (a.equals("--stdio-bridge")) {
+                stdioBridge = true;
+                i = i + 1;
             } else {
                 i = i + 1;
             }
@@ -56,16 +104,23 @@ public class EdgeDeckCore {
 
         try (HttpClient http = new HttpClient()) {
             WeatherModule weather = new WeatherModule(http);
+            TwitchModule twitch = new TwitchModule(http);
             PluginSandbox sandbox = new PluginSandbox(Path.of(pluginsDirStr), Path.of(cacheDirStr));
             int32 loadedPlugins = sandbox.reloadAll();
-            RpcRouter rpc = new RpcRouter(weather, sandbox);
+            ProfileModule profiles = new ProfileModule(Path.of(configDirStr), None);
+            RpcRouter rpc = new RpcRouter(weather, sandbox, profiles, twitch);
+            ProfileModule wiredProfiles = new ProfileModule(Path.of(configDirStr), rpc);
+            rpc = new RpcRouter(weather, sandbox, wiredProfiles, twitch);
             activeRouter = rpc;
 
             if (not oncePayload.isEmpty()) {
                 JSONObject resp = rpc.dispatchRaw(oncePayload);
-                System.out.println(resp.toString());
-                System.out.flush();
+                emitStdout(resp.toString());
                 return;
+            }
+
+            if (stdioBridge) {
+                rpc.setStdioSink(new StdoutEmitter());
             }
 
             Router webRouter = new Router();
@@ -79,19 +134,32 @@ public class EdgeDeckCore {
                 server.start();
 
                 int32 boundPort = server.getLocalPort();
-                System.out.println(new JSONObject()
+                emitStdout(new JSONObject()
                         .put("event", "core.ready")
                         .put("host", host)
                         .put("port", boundPort)
                         .put("wsUrl", "ws://" + host + ":" + boundPort + "/ws")
+                        .put("stdioBridge", stdioBridge)
                         .put("pluginsLoaded", loadedPlugins)
                         .toString());
-                System.out.flush();
+
+                if (stdioBridge) {
+                    Thread stdioThread = new Thread(new StdioLoop(rpc, server), "edgedeck-stdio-bridge");
+                    stdioThread.setDaemon(true);
+                    stdioThread.start();
+                }
 
                 server.join();
             } finally {
                 rpc.getObs().disconnect();
             }
+        }
+    }
+
+    private static void emitStdout(String line) {
+        synchronized (STDOUT_LOCK) {
+            System.out.println(line);
+            System.out.flush();
         }
     }
 
@@ -105,6 +173,18 @@ public class EdgeDeckCore {
 
     private static Response handleWsUpgrade(Request req) {
         return WebSocket.upgrade(req, activeRouter::handleWebSocket);
+    }
+
+    private static String defaultConfigDir() {
+        String xdg = System.getenv("XDG_CONFIG_HOME");
+        if (xdg != None and (not xdg.trim().isEmpty())) {
+            return xdg.trim() + "/edge-deck-studio";
+        }
+        String home = System.getenv("HOME");
+        if (home != None and (not home.trim().isEmpty())) {
+            return home.trim() + "/.config/edge-deck-studio";
+        }
+        return ".config/edge-deck-studio";
     }
 
     private static int32 parseInt32(String raw, int32 fallback) {

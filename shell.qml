@@ -511,6 +511,8 @@ ShellRoot {
     WeatherMod.WeatherService { id: weatherSvc }
     property alias fileBrowser: fileBrowserService
     FileBrowserService { id: fileBrowserService; i18n: i18nService }
+    property alias coreDaemon: coreDaemonClient
+    CoreDaemonClient { id: coreDaemonClient }
     property alias musicService: musicPlayerService
     MusicService {
         id: musicPlayerService

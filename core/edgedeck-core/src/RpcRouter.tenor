@@ -7,7 +7,11 @@ import tenor.web.WebSocketMessage;
 /**
  * EdgeDeck Core (Jalon 0) — Bidirectional WebSocket JSON-RPC router & event broadcaster.
  */
-public final class RpcRouter implements ObsWsClient.ObsEventSink {
+public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.ProfileEventSink {
+    public interface StdioSink {
+        void emitStdioLine(String jsonLine);
+    }
+
     private final Object clientsLock = new Object();
     private final ArrayList<WebSocket> clients = new ArrayList<WebSocket>();
     private final int64 startNano = System.nanoTime();
@@ -15,11 +19,24 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink {
     private final WeatherModule weather;
     private final ObsWsClient obs;
     private final PluginSandbox plugins;
+    private final ProfileModule profiles;
+    private final TwitchModule twitch;
+    private volatile StdioSink stdioSink = None;
 
-    public RpcRouter(WeatherModule weather, PluginSandbox plugins) {
+    public RpcRouter(WeatherModule weather, PluginSandbox plugins, ProfileModule profiles, TwitchModule twitch) {
         this.weather = weather;
         this.plugins = plugins;
+        this.profiles = profiles;
+        this.twitch = twitch;
         this.obs = new ObsWsClient(this);
+    }
+
+    public void setStdioSink(StdioSink sink) {
+        this.stdioSink = sink;
+    }
+
+    public ProfileModule getProfiles() {
+        return this.profiles;
     }
 
     public ObsWsClient getObs() {
@@ -40,15 +57,20 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink {
         return new JSONObject()
                 .put("ok", true)
                 .put("service", "edgedeck-core")
-                .put("version", "0.1.0-poc")
+                .put("version", "0.2.0-j1")
                 .put("engine", "tenor")
                 .put("uptimeMs", uptimeMs())
                 .put("wsClients", clientCount())
                 .put("obsConnected", this.obs.isConnected())
-                .put("pluginsLoaded", this.plugins.loadedCount());
+                .put("pluginsLoaded", this.plugins.loadedCount())
+                .put("activeProfile", this.profiles != None ? this.profiles.activeProfileInfo().optString("id", "default") : "default");
     }
 
     public void onObsEvent(String eventName, JSONObject data) {
+        broadcastEvent(eventName, data);
+    }
+
+    public void onProfileEvent(String eventName, JSONObject data) {
         broadcastEvent(eventName, data);
     }
 
@@ -57,6 +79,10 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink {
                 .put("event", eventName)
                 .put("data", data != None ? data : new JSONObject())
                 .toString();
+        StdioSink st = this.stdioSink;
+        if (st != None) {
+            st.emitStdioLine(payload);
+        }
         ArrayList<WebSocket> snapshot = new ArrayList<WebSocket>();
         synchronized (this.clientsLock) {
             for (uint64 i = 0; i < this.clients.size(); i = i + 1) {
@@ -196,6 +222,60 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink {
                     params.optString("arg", ""));
             if (not r.optBoolean("ok", false)) {
                 return errResp(id, r.optString("error", "plugin_call_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("profiles.list")) {
+            return okResp(id, this.profiles.listProfiles());
+        }
+        if (method.equals("profiles.active")) {
+            return okResp(id, this.profiles.activeProfileInfo());
+        }
+        if (method.equals("profiles.switch")) {
+            JSONObject r = this.profiles.switchProfile(params.optString("id", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "profile_switch_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("profiles.dashboard.load")) {
+            JSONObject r = this.profiles.loadDashboard(params.optString("id", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "dashboard_load_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("profiles.dashboard.save")) {
+            JSONObject r = this.profiles.saveDashboard(params.optString("id", ""), params.optJSONObject("dashboard"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "dashboard_save_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("twitch.validate")) {
+            JSONObject r = this.twitch.validateToken(params.optString("token", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "twitch_validate_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("twitch.streams")) {
+            JSONObject r = this.twitch.fetchLiveStreams(
+                    params.optString("clientId", ""),
+                    params.optString("token", ""),
+                    params.optJSONArray("userLogins"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "twitch_streams_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("twitch.search")) {
+            JSONObject r = this.twitch.searchChannels(
+                    params.optString("clientId", ""),
+                    params.optString("token", ""),
+                    params.optString("query", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "twitch_search_failed"));
             }
             return okResp(id, r);
         }

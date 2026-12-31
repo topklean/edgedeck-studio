@@ -1,0 +1,188 @@
+import tenor.json.JSON;
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+import tenor.net.http.HttpClient;
+import tenor.net.http.Request;
+import tenor.net.http.Response;
+
+/**
+ * EdgeDeck Core (Jalon 1) — Native Twitch Helix API client in Tenor.
+ * Never logs tokens or private credentials.
+ */
+public final class TwitchModule {
+    private final HttpClient http;
+
+    public TwitchModule(HttpClient http) {
+        this.http = http;
+    }
+
+    public JSONObject validateToken(String rawToken) {
+        String token = rawToken != None ? rawToken.trim() : "";
+        if (token.isEmpty()) {
+            return new JSONObject().put("ok", false).put("valid", false).put("error", "missing_token");
+        }
+        try {
+            Request req = Request.get("https://id.twitch.tv/oauth2/validate");
+            req.setHeader("Authorization", "OAuth " + token);
+            Response resp = this.http.send(req);
+            int32 code = resp.getStatus().getCode();
+            if (code != 200) {
+                return new JSONObject().put("ok", true).put("valid", false).put("status", code);
+            }
+            JSONObject body = JSON.parse(resp.getBody().getText()).asObject();
+            return new JSONObject()
+                    .put("ok", true)
+                    .put("valid", true)
+                    .put("login", body.optString("login", ""))
+                    .put("userId", body.optString("user_id", ""))
+                    .put("clientId", body.optString("client_id", ""))
+                    .put("expiresIn", body.optInt32("expires_in", 0));
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("valid", false).put("error", safeMsg(e));
+        }
+    }
+
+    public JSONObject fetchLiveStreams(String rawClientId, String rawToken, JSONArray rawLogins) {
+        String clientId = rawClientId != None ? rawClientId.trim() : "";
+        String token = rawToken != None ? rawToken.trim() : "";
+        if (clientId.isEmpty() or token.isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "missing_credentials");
+        }
+        if (rawLogins == None or rawLogins.size() == 0) {
+            return new JSONObject().put("ok", true).put("live", new JSONArray());
+        }
+        JSONArray liveOut = new JSONArray();
+        try {
+            uint64 total = rawLogins.size();
+            uint64 offset = 0;
+            while (offset < total) {
+                StringBuilder qs = new StringBuilder();
+                uint64 batch = 0;
+                while (offset < total and batch < 100) {
+                    String login = rawLogins.optString(offset, "").trim().toLowerCase();
+                    offset = offset + 1;
+                    if (login.isEmpty()) {
+                        continue;
+                    }
+                    if (batch > 0) {
+                        qs.append("&");
+                    }
+                    qs.append("user_login=");
+                    qs.append(urlEncode(login));
+                    batch = batch + 1;
+                }
+                if (batch == 0) {
+                    continue;
+                }
+                Request req = Request.get("https://api.twitch.tv/helix/streams?" + qs.toString());
+                req.setHeader("Client-Id", clientId);
+                req.setHeader("Authorization", "Bearer " + token);
+                Response resp = this.http.send(req);
+                int32 code = resp.getStatus().getCode();
+                if (code != 200) {
+                    return new JSONObject().put("ok", false).put("error", "helix_http_" + code);
+                }
+                JSONObject body = JSON.parse(resp.getBody().getText()).asObject();
+                JSONArray data = body.optJSONArray("data");
+                if (data != None) {
+                    for (uint64 i = 0; i < data.size(); i = i + 1) {
+                        JSONObject st = data.optJSONObject(i);
+                        if (st == None) {
+                            continue;
+                        }
+                        liveOut.add(new JSONObject()
+                                .put("userId", st.optString("user_id", ""))
+                                .put("userLogin", st.optString("user_login", ""))
+                                .put("userName", st.optString("user_name", ""))
+                                .put("title", st.optString("title", ""))
+                                .put("gameName", st.optString("game_name", ""))
+                                .put("viewerCount", st.optInt32("viewer_count", 0))
+                                .put("startedAt", st.optString("started_at", ""))
+                                .put("thumbnailUrl", st.optString("thumbnail_url", "")));
+                    }
+                }
+            }
+            return new JSONObject().put("ok", true).put("live", liveOut);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    public JSONObject searchChannels(String rawClientId, String rawToken, String rawQuery) {
+        String clientId = rawClientId != None ? rawClientId.trim() : "";
+        String token = rawToken != None ? rawToken.trim() : "";
+        String query = rawQuery != None ? rawQuery.trim() : "";
+        if (clientId.isEmpty() or token.isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "missing_credentials");
+        }
+        if (query.length() < 2) {
+            return new JSONObject().put("ok", true).put("channels", new JSONArray());
+        }
+        try {
+            Request req = Request.get("https://api.twitch.tv/helix/search/channels?query=" + urlEncode(query) + "&first=10");
+            req.setHeader("Client-Id", clientId);
+            req.setHeader("Authorization", "Bearer " + token);
+            Response resp = this.http.send(req);
+            int32 code = resp.getStatus().getCode();
+            if (code != 200) {
+                return new JSONObject().put("ok", false).put("error", "helix_http_" + code);
+            }
+            JSONObject body = JSON.parse(resp.getBody().getText()).asObject();
+            JSONArray data = body.optJSONArray("data");
+            JSONArray out = new JSONArray();
+            if (data != None) {
+                for (uint64 i = 0; i < data.size(); i = i + 1) {
+                    JSONObject ch = data.optJSONObject(i);
+                    if (ch == None) {
+                        continue;
+                    }
+                    out.add(new JSONObject()
+                            .put("id", ch.optString("id", ""))
+                            .put("login", ch.optString("broadcaster_login", ""))
+                            .put("displayName", ch.optString("display_name", ""))
+                            .put("isLive", ch.optBoolean("is_live", false))
+                            .put("gameName", ch.optString("game_name", ""))
+                            .put("thumbnailUrl", ch.optString("thumbnail_url", "")));
+                }
+            }
+            return new JSONObject().put("ok", true).put("channels", out);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    private static String urlEncode(String s) {
+        StringBuilder sb = new StringBuilder();
+        uint8[] bytes = s.toUtf8();
+        for (uint64 i = 0; i < bytes.length; i = i + 1) {
+            uint8 b = bytes[i];
+            boolean unreserved = (b >= 48 and b <= 57)
+                    or (b >= 65 and b <= 90)
+                    or (b >= 97 and b <= 122)
+                    or b == 45 or b == 95 or b == 46 or b == 126;
+            if (unreserved) {
+                sb.append((char) b);
+            } else {
+                sb.append('%');
+                sb.append(hexChar((int32) ((b >> 4) & 0xF)));
+                sb.append(hexChar((int32) (b & 0xF)));
+            }
+        }
+        return sb.toString();
+    }
+
+    private static char hexChar(int32 nibble) {
+        if (nibble < 10) {
+            return (char) (48 + nibble);
+        }
+        return (char) (65 + (nibble - 10));
+    }
+
+    private static String safeMsg(Exception e) {
+        if (e == None) {
+            return "error";
+        }
+        String m = e.getMessage();
+        return (m != None and (not m.isEmpty())) ? m : "error";
+    }
+}

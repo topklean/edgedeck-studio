@@ -13,13 +13,15 @@ function test(name, fn) {
     passed += 1;
 }
 
-test("Jalon 0 edgedeck-core source layout and build/bench scripts exist", () => {
+test("Jalon 0/1 edgedeck-core source layout and build/bench scripts exist", () => {
     for (const rel of [
         "src/EdgeDeckCore.tenor",
         "src/RpcRouter.tenor",
         "src/WeatherModule.tenor",
         "src/ObsWsClient.tenor",
         "src/PluginSandbox.tenor",
+        "src/ProfileModule.tenor",
+        "src/TwitchModule.tenor",
         "plugins/hello_counter.tenor",
         "build.sh",
         "bench.sh",
@@ -27,6 +29,29 @@ test("Jalon 0 edgedeck-core source layout and build/bench scripts exist", () => 
     ]) {
         assert.ok(fs.existsSync(path.join(CORE_DIR, rel)), "Missing: " + rel);
     }
+});
+
+test("Jalon 1 ProfileModule, TwitchModule, stdio-bridge & QML CoreDaemonClient are wired", () => {
+    const rpcSrc = fs.readFileSync(path.join(CORE_DIR, "src/RpcRouter.tenor"), "utf8");
+    for (const m of [
+        '"profiles.list"', '"profiles.active"', '"profiles.switch"',
+        '"profiles.dashboard.load"', '"profiles.dashboard.save"',
+        '"twitch.validate"', '"twitch.streams"', '"twitch.search"'
+    ]) {
+        assert.ok(rpcSrc.includes(m), "Missing Jalon 1 RPC method: " + m);
+    }
+    const mainSrc = fs.readFileSync(path.join(CORE_DIR, "src/EdgeDeckCore.tenor"), "utf8");
+    assert.ok(mainSrc.includes("--stdio-bridge"));
+    assert.ok(mainSrc.includes("--config-dir"));
+
+    const qmlClient = fs.readFileSync(path.join(ROOT, "core/CoreDaemonClient.qml"), "utf8");
+    assert.ok(qmlClient.includes("--stdio-bridge"));
+    assert.ok(qmlClient.includes("function rpcCall("));
+    assert.ok(qmlClient.includes("function callPlugin("));
+
+    const shellQml = fs.readFileSync(path.join(ROOT, "shell.qml"), "utf8");
+    assert.ok(shellQml.includes("CoreDaemonClient"));
+    assert.ok(shellQml.includes("property alias coreDaemon"));
 });
 
 test("EdgeDeckCore wires HTTP /health, WS /ws, Weather, OBS v5 and PluginSandbox", () => {
