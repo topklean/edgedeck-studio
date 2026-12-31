@@ -35,14 +35,19 @@ QString QuickshellSingleton::iconPath(const QString &name, bool) const {
 }
 
 void NativeSplitParser::feed(const QByteArray &chunk) {
+    if (m_splitMarker.isEmpty()) {
+        if (!chunk.isEmpty()) emit read(QString::fromUtf8(chunk));
+        return;
+    }
     m_buf.append(chunk);
-    int idx = m_buf.indexOf('\n');
+    const QByteArray marker = m_splitMarker.toUtf8();
+    int idx = m_buf.indexOf(marker);
     while (idx >= 0) {
         QByteArray line = m_buf.left(idx);
-        if (line.endsWith('\r')) line.chop(1);
-        m_buf.remove(0, idx + 1);
+        if (marker == "\n" && line.endsWith('\r')) line.chop(1);
+        m_buf.remove(0, idx + marker.size());
         emit read(QString::fromUtf8(line));
-        idx = m_buf.indexOf('\n');
+        idx = m_buf.indexOf(marker);
     }
 }
 

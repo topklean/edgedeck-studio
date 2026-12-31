@@ -1,6 +1,7 @@
 module Quickshell
 ShellRoot 1.0 ShellRoot.qml
 Scope 1.0 Scope.qml
+Singleton 1.0 Singleton.qml
 FloatingWindow 1.0 FloatingWindow.qml
 PanelWindow 1.0 PanelWindow.qml
 Variants 1.0 Variants.qml

@@ -61,14 +61,24 @@ private:
 
 class NativeSplitParser : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QString splitMarker READ splitMarker WRITE setSplitMarker NOTIFY splitMarkerChanged)
 public:
     explicit NativeSplitParser(QObject *parent = nullptr) : QObject(parent) {}
+    QString splitMarker() const { return m_splitMarker; }
+    void setSplitMarker(const QString &m) {
+        if (m_splitMarker != m) {
+            m_splitMarker = m;
+            emit splitMarkerChanged();
+        }
+    }
     void feed(const QByteArray &chunk);
     void flush();
 signals:
+    void splitMarkerChanged();
     void read(const QString &data);
 private:
     QByteArray m_buf;
+    QString m_splitMarker = QStringLiteral("\n");
 };
 
 class NativeStdioCollector : public QObject {
