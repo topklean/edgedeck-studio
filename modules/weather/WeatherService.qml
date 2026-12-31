@@ -7,6 +7,7 @@ import "Weather.js" as WeatherLogic
 Item {
     id: svc
     property string profileDir: ""
+    property var coreDaemon: null
     property int revision: 0
     property bool ready: false
     property bool workerMissing: false
@@ -39,6 +40,26 @@ Item {
     }
 
     function _sendRpc(payload, callback) {
+        if (coreDaemon && coreDaemon.ready && typeof coreDaemon.rpcCall === "function") {
+            const cmd = String(payload.cmd || "")
+            const method = cmd === "search-city" ? "weather.search" : (cmd === "fetch" ? "weather.fetch" : "")
+            if (method) {
+                coreDaemon.rpcCall(method, payload, function(resp) {
+                    if (!callback) return
+                    if (resp && resp.ok && resp.result) {
+                        const r = resp.result
+                        if (method === "weather.fetch" && r.data) {
+                            callback(Object.assign({ ok: true, cached: !!r.cached }, r.data))
+                        } else {
+                            callback(Object.assign({ ok: true }, r))
+                        }
+                    } else {
+                        callback({ ok: false, error: (resp && resp.error) ? resp.error : "core_error" })
+                    }
+                })
+                return
+            }
+        }
         const id = _nextId++
         const req = Object.assign({}, payload, { id: id })
         _pending[id] = callback || null

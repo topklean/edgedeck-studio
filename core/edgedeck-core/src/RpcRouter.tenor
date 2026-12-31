@@ -7,7 +7,11 @@ import tenor.web.WebSocketMessage;
 /**
  * EdgeDeck Core (Jalon 0) — Bidirectional WebSocket JSON-RPC router & event broadcaster.
  */
-public final class RpcRouter implements ObsWsClient.ObsEventSink {
+public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.ProfileEventSink, MacroModule.MacroEventSink {
+    public interface StdioSink {
+        void emitStdioLine(String jsonLine);
+    }
+
     private final Object clientsLock = new Object();
     private final ArrayList<WebSocket> clients = new ArrayList<WebSocket>();
     private final int64 startNano = System.nanoTime();
@@ -15,11 +19,44 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink {
     private final WeatherModule weather;
     private final ObsWsClient obs;
     private final PluginSandbox plugins;
+    private final ProfileModule profiles;
+    private final TwitchModule twitch;
+    private final FileBrowserModule fs;
+    private final MacroModule macros;
+    private final MusicDspModule musicDsp;
+    private final MusicLibraryModule musicLib;
+    private final StreamDeckModule streamDeck;
+    private final SystemHalModule hal;
+    private volatile StdioSink stdioSink = None;
 
-    public RpcRouter(WeatherModule weather, PluginSandbox plugins) {
+    public RpcRouter(WeatherModule weather, PluginSandbox plugins, ProfileModule profiles, TwitchModule twitch, FileBrowserModule fs) {
         this.weather = weather;
         this.plugins = plugins;
+        this.profiles = profiles;
+        this.twitch = twitch;
+        this.fs = fs;
         this.obs = new ObsWsClient(this);
+        this.macros = new MacroModule(this);
+        this.musicDsp = new MusicDspModule();
+        this.musicLib = new MusicLibraryModule(Path.of(profiles.getConfigDirString()));
+        this.streamDeck = new StreamDeckModule();
+        this.hal = new SystemHalModule();
+    }
+
+    public SystemHalModule getHal() {
+        return this.hal;
+    }
+
+    public MacroModule getMacros() {
+        return this.macros;
+    }
+
+    public void setStdioSink(StdioSink sink) {
+        this.stdioSink = sink;
+    }
+
+    public ProfileModule getProfiles() {
+        return this.profiles;
     }
 
     public ObsWsClient getObs() {
@@ -40,15 +77,24 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink {
         return new JSONObject()
                 .put("ok", true)
                 .put("service", "edgedeck-core")
-                .put("version", "0.1.0-poc")
+                .put("version", "0.5.0-tenor")
                 .put("engine", "tenor")
                 .put("uptimeMs", uptimeMs())
                 .put("wsClients", clientCount())
                 .put("obsConnected", this.obs.isConnected())
-                .put("pluginsLoaded", this.plugins.loadedCount());
+                .put("pluginsLoaded", this.plugins.loadedCount())
+                .put("activeProfile", this.profiles != None ? this.profiles.activeProfileInfo().optString("id", "default") : "default");
     }
 
     public void onObsEvent(String eventName, JSONObject data) {
+        broadcastEvent(eventName, data);
+    }
+
+    public void onProfileEvent(String eventName, JSONObject data) {
+        broadcastEvent(eventName, data);
+    }
+
+    public void onMacroEvent(String eventName, JSONObject data) {
         broadcastEvent(eventName, data);
     }
 
@@ -57,6 +103,10 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink {
                 .put("event", eventName)
                 .put("data", data != None ? data : new JSONObject())
                 .toString();
+        StdioSink st = this.stdioSink;
+        if (st != None) {
+            st.emitStdioLine(payload);
+        }
         ArrayList<WebSocket> snapshot = new ArrayList<WebSocket>();
         synchronized (this.clientsLock) {
             for (uint64 i = 0; i < this.clients.size(); i = i + 1) {
@@ -146,7 +196,10 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink {
         if (method.equals("weather.fetch")) {
             fp64 lat = params.optFp64("lat", 48.8566);
             fp64 lon = params.optFp64("lon", 2.3522);
-            JSONObject r = this.weather.fetchWeather(lat, lon, params.optString("units", "metric"));
+            JSONObject r = this.weather.fetchWeather(
+                    lat, lon,
+                    params.optString("units", "metric"),
+                    params.optString("cachePath", ""));
             if (r.has("error")) {
                 return errResp(id, r.optString("error", "weather_error"));
             }
@@ -198,6 +251,262 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink {
                 return errResp(id, r.optString("error", "plugin_call_failed"));
             }
             return okResp(id, r);
+        }
+        if (method.equals("profiles.list")) {
+            return okResp(id, this.profiles.listProfiles());
+        }
+        if (method.equals("profiles.active")) {
+            return okResp(id, this.profiles.activeProfileInfo());
+        }
+        if (method.equals("profiles.switch")) {
+            JSONObject r = this.profiles.switchProfile(params.optString("id", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "profile_switch_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("profiles.dashboard.load")) {
+            JSONObject r = this.profiles.loadDashboard(params.optString("id", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "dashboard_load_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("profiles.dashboard.save")) {
+            JSONObject r = this.profiles.saveDashboard(params.optString("id", ""), params.optJSONObject("dashboard"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "dashboard_save_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("twitch.validate")) {
+            JSONObject r = this.twitch.validateToken(params.optString("token", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "twitch_validate_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("twitch.streams")) {
+            JSONObject r = this.twitch.fetchLiveStreams(
+                    params.optString("clientId", ""),
+                    params.optString("token", ""),
+                    params.optJSONArray("userLogins"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "twitch_streams_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("twitch.search")) {
+            JSONObject r = this.twitch.searchChannels(
+                    params.optString("clientId", ""),
+                    params.optString("token", ""),
+                    params.optString("query", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "twitch_search_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("twitch.favorites.load")) {
+            JSONObject r = this.twitch.loadFavorites(params.optString("path", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "twitch_fav_load_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("twitch.favorites.save")) {
+            JSONObject r = this.twitch.saveFavorites(params.optString("path", ""), params.optJSONObject("favorites"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "twitch_fav_save_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("fs.list")) {
+            JSONObject r = this.fs.listDirectory(params);
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "fs_list_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("fs.saveState")) {
+            JSONObject r = this.fs.saveState(params);
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "fs_save_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("macros.load")) {
+            JSONObject r = this.macros.loadMacros(params.optString("path", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "macros_load_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("macros.save")) {
+            JSONObject r = this.macros.saveMacros(params.optString("path", ""), params.optJSONObject("macros"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "macros_save_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("macros.run")) {
+            JSONObject r = this.macros.runMacro(
+                    params.optString("runId", ""),
+                    params.optString("macroId", ""),
+                    params.optJSONArray("steps"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "macros_run_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("macros.cancel")) {
+            boolean cancelled = this.macros.cancelActive(params.optString("runId", ""));
+            return okResp(id, new JSONObject().put("cancelled", cancelled));
+        }
+        if (method.equals("music.dsp.bench")) {
+            return okResp(id, this.musicDsp.benchmarkSimd(readInt32(params, "samples", 262144)));
+        }
+        if (method.equals("music.dsp.analyze")) {
+            JSONObject r = this.musicDsp.analyzeFile(params.optString("path", ""), readInt32(params, "bins", 160));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "dsp_analyze_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("music.library.stats")) {
+            return okResp(id, this.musicLib.stats());
+        }
+        if (method.equals("music.library.scan")) {
+            return okResp(id, this.musicLib.scan(params.optJSONArray("roots"), readInt32(params, "maxTracks", 100000)));
+        }
+        if (method.equals("music.library.search")) {
+            return okResp(id, this.musicLib.search(params.optString("query", ""), readInt32(params, "limit", 100)));
+        }
+        if (method.equals("sd.sys.info")) {
+            return okResp(id, this.streamDeck.osActionsInfo());
+        }
+        if (method.equals("sd.renderKeySvg")) {
+            return okResp(id, this.streamDeck.renderKeySvg(params));
+        }
+        if (method.equals("sd.renderTouchstripSvg")) {
+            return okResp(id, this.streamDeck.renderTouchstripSvg(params));
+        }
+        if (method.equals("sd.sys.open")) {
+            JSONObject r = this.streamDeck.openTarget(params.optString("target", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "open_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("sd.config.load")) {
+            String pDir = params.optString("profileDir", "").trim();
+            if (pDir.isEmpty()) {
+                pDir = this.profiles.activeProfileDirString();
+            }
+            JSONObject r = this.streamDeck.loadConfig(pDir);
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "sd_config_load_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("sd.config.save")) {
+            String pDir = params.optString("profileDir", "").trim();
+            if (pDir.isEmpty()) {
+                pDir = this.profiles.activeProfileDirString();
+            }
+            JSONObject r = this.streamDeck.saveConfig(pDir, params.optJSONObject("config"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "sd_config_save_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("sd.sys.exec")) {
+            JSONObject r = this.streamDeck.execSysAction(params.optString("kind", ""), params.optJSONObject("params"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "sd_sys_exec_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("hal.info")) {
+            return okResp(id, this.hal.halInfo());
+        }
+        if (method.equals("hal.metrics")) {
+            return okResp(id, this.hal.readMetrics());
+        }
+        if (method.equals("hal.monitor.sample")) {
+            return okResp(id, this.hal.monitorSample());
+        }
+        if (method.equals("hal.audio.list")) {
+            return okResp(id, this.hal.listAudioNodes());
+        }
+        if (method.equals("hal.audio.setVolume")) {
+            JSONObject r = this.hal.setAudioVolume(
+                    params.optString("kind", ""),
+                    readInt32(params, "id", -1),
+                    params.optFp64("volume", 1.0));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "audio_volume_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("hal.audio.setMute")) {
+            JSONObject r = this.hal.setAudioMute(
+                    params.optString("kind", ""),
+                    readInt32(params, "id", -1),
+                    params.optBoolean("muted", false));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "audio_mute_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("hal.media.list")) {
+            return okResp(id, this.hal.listMediaPlayers());
+        }
+        if (method.equals("hal.media.action")) {
+            JSONObject r = this.hal.mediaAction(
+                    params.optString("player", ""),
+                    params.optString("action", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "media_action_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("hal.camera.list")) {
+            return okResp(id, this.hal.listCameras());
+        }
+        if (method.equals("hal.camera.config.load")) {
+            String pDir = params.optString("profileDir", "").trim();
+            if (pDir.isEmpty()) {
+                pDir = this.profiles.activeProfileDirString();
+            }
+            JSONObject r = this.hal.loadCameraConfig(pDir);
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "camera_config_load_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("hal.camera.config.save")) {
+            String pDir = params.optString("profileDir", "").trim();
+            if (pDir.isEmpty()) {
+                pDir = this.profiles.activeProfileDirString();
+            }
+            JSONObject r = this.hal.saveCameraConfig(pDir, params.optJSONObject("config"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "camera_config_save_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("hal.camera.setControl")) {
+            JSONObject r = this.hal.cameraSetControl(
+                    params.optString("device", ""),
+                    params.optString("control", ""),
+                    params.optInt32("value", 0));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "camera_set_control_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("hal.display.list")) {
+            return okResp(id, this.hal.listDisplays());
         }
         return errResp(id, "unknown_method: " + method);
     }

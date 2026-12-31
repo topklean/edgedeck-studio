@@ -154,6 +154,12 @@ Item {
         repeat: false
         onTriggered: if (store.saveState === "saving") store.saveState = "saved"
     }
+    Timer {
+        id: deferredPageSaveTimer
+        interval: 320
+        repeat: false
+        onTriggered: store.save(true)
+    }
     function markPendingSave() {
         if (!ready) return
         saveSettleTimer.stop()
@@ -254,7 +260,12 @@ Item {
     }
     function flushToDisk() {
         if (!ready) return
-        if (saveState === "pending") save(true)
+        if (typeof deferredPageSaveTimer !== "undefined" && deferredPageSaveTimer && deferredPageSaveTimer.running) {
+            deferredPageSaveTimer.stop()
+            save(true)
+        } else if (saveState === "pending") {
+            save(true)
+        }
         if (typeof disk.waitForJob === "function") disk.waitForJob()
     }
     function forgetHistoryForPath(path) {
@@ -450,7 +461,9 @@ Item {
     function choosePage(id,step) {
         if(pageIndex(id)<0 || id===currentPage) return
         navigationStep=step===1||step===-1?step:0
-        currentPage=id;navigationStep=0;selectedWidget="";revision++;save(true)
+        currentPage=id;navigationStep=0;selectedWidget=""
+        if (typeof deferredPageSaveTimer !== "undefined" && deferredPageSaveTimer) deferredPageSaveTimer.restart()
+        else save(true)
     }
     function nextPage(delta) {
         let i=pageIndex(currentPage), target=S.adjacent(i,delta,pages.count,globalSettings.wrapPages)

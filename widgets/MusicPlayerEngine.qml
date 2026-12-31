@@ -118,11 +118,16 @@ Item {
             route: engine.audioRouting ? engine.audioRouting.routeFor(engine.widgetId) : ({ device: null, blocked: false, state: "unavailable", requestedId: "", selectedId: "" })
             routingService: engine.audioRouting
             widgetId: engine.widgetId
-            volume: Math.max(0, Math.min(1, engine.volume * engine.gainFactor))
+            // Perceptual cubic/logarithmic volume curve so 50% sounds half as loud (not -6 dB).
+            volume: {
+                const v = Math.max(0, Math.min(1, engine.volume))
+                return Math.max(0, Math.min(1, Math.pow(v, 2.2) * engine.gainFactor))
+            }
             userMuted: engine.userMuted
             volumeWriter: function(lvl) {
                 const f = engine.gainFactor > 0.05 ? engine.gainFactor : 1.0
-                engine.volume = Math.max(0, Math.min(1, lvl / f))
+                const lin = Math.max(0, Math.min(1, lvl / f))
+                engine.volume = Math.max(0, Math.min(1, Math.pow(lin, 1.0 / 2.2)))
             }
             onRouteChanged: {
                 if (route && route.selectedId)

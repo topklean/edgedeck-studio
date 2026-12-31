@@ -7,6 +7,7 @@ QtObject {
     required property bool needsSystem
     required property bool needsTwitch
     required property bool needsObs
+    property var coreDaemon: null
     property var i18n: null
     function tr(key, fallbackText) {
         if (typeof i18n !== "undefined" && i18n && typeof i18n.t === "function") return i18n.t(key, null, fallbackText)
@@ -282,6 +283,8 @@ QtObject {
         }
     }
 
+    readonly property bool useCoreHal: !!(coreDaemon && coreDaemon.ready)
+
     onNeedsSystemChanged: if (sysProc) sysProc.running = needsSystem
     onNeedsTwitchChanged: if (twitchProc) twitchProc.running = needsTwitch
     onNeedsObsChanged: if (obsProc) obsProc.running = needsObs
@@ -302,6 +305,48 @@ QtObject {
         if (needsTwitch && !twitchProc.running) twitchProc.running = true
         if (needsObs && !obsProc.running) obsProc.running = true
     }
+    readonly property Timer coreHalTimer: Timer {
+        interval: 2000
+        repeat: true
+        triggeredOnStart: true
+        running: collectors.needsSystem && collectors.useCoreHal
+        onTriggered: {
+            if (!collectors.coreDaemon || !collectors.coreDaemon.ready) return
+            collectors.coreDaemon.rpcCall("hal.monitor.sample", {}, function(resp) {
+                if (!resp || !resp.ok || !resp.result) return
+                const r = resp.result
+                const prev = collectors.metrics && typeof collectors.metrics === "object" ? collectors.metrics : ({})
+                const prevMon = (prev.monitor && typeof prev.monitor === "object") ? Object.assign({}, prev.monitor) : ({})
+                const incomingMon = (r.monitor && typeof r.monitor === "object") ? r.monitor : ({})
+                for (const k of Object.keys(incomingMon)) {
+                    if (!Array.isArray(prevMon[k]) || prevMon[k].length === 0) {
+                        prevMon[k] = incomingMon[k]
+                    }
+                }
+                const merged = Object.assign({}, prev, {
+                    cpu: typeof r.cpu === "number" ? Math.round(r.cpu * 10) / 10 : prev.cpu,
+                    ram: typeof r.ram === "number" ? Math.round(r.ram * 10) / 10 : prev.ram,
+                    ram_pct: typeof r.ram === "number" ? Math.round(r.ram * 10) / 10 : prev.ram_pct,
+                    ram_used: typeof r.ram_used === "number" ? Math.round(r.ram_used * 10) / 10 : prev.ram_used,
+                    ram_total: typeof r.ram_total === "number" ? Math.round(r.ram_total * 10) / 10 : prev.ram_total,
+                    uptime: typeof r.uptime === "number" ? r.uptime : prev.uptime,
+                    monitor: prevMon
+                })
+                if (typeof r.cpuTempC === "number" && r.cpuTempC > 0) merged.cpu_temp = Math.round(r.cpuTempC * 10) / 10
+                if (typeof r.netRxKbps === "number" && r.netRxKbps >= 0) merged.net_down_kbps = Math.round(r.netRxKbps * 10) / 10
+                if (typeof r.netTxKbps === "number" && r.netTxKbps >= 0) merged.net_up_kbps = Math.round(r.netTxKbps * 10) / 10
+                if (typeof r.gpuPercent === "number" && r.gpuPercent >= 0) merged.gpu = Math.round(r.gpuPercent * 10) / 10
+                if (typeof r.gpuTempC === "number" && r.gpuTempC > 0) merged.gpu_temp = Math.round(r.gpuTempC * 10) / 10
+                if (typeof r.diskPercent === "number" && r.diskPercent >= 0) merged.disk_pct = Math.round(r.diskPercent * 10) / 10
+                if (typeof r.diskUsedGb === "number" && r.diskUsedGb >= 0) merged.disk_used_gb = Math.round(r.diskUsedGb * 10) / 10
+                if (typeof r.diskTotalGb === "number" && r.diskTotalGb > 0) merged.disk_total_gb = Math.round(r.diskTotalGb * 10) / 10
+                collectors.metrics = merged
+                if (typeof merged.cpu === "number")
+                    collectors.cpuHistory = collectors.cpuHistory.concat([merged.cpu]).slice(-60)
+            })
+        }
+    }
+
     readonly property Timer watchdog: Timer {
         interval: 5000
         repeat: true

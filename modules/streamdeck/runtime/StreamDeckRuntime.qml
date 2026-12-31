@@ -36,7 +36,8 @@ Singleton {
     property var _macroRpcQueue: []
     property string _activeRunId: ""
     property var _activeRunCtx: ({})
-    readonly property string macroEngine: macroWorkerReady ? "tenor" : "fallback"
+    readonly property bool coreDaemonReady: !!(host && host.coreDaemon && host.coreDaemon.ready)
+    readonly property string macroEngine: (coreDaemonReady || macroWorkerReady) ? "tenor" : "fallback"
     readonly property string macroWorkerBinary: Quickshell.shellDir + "/core/bin/macro_worker"
     readonly property string macroBuildScript: Quickshell.shellDir + "/core/build-tenor.sh"
     property var deviceArtworks: ({})
@@ -122,6 +123,12 @@ Singleton {
 
     function _ensureMacroWorker() {
         if (lab) return
+        if (coreDaemonReady) {
+            if (macroWorker.running) macroWorker.running = false
+            const p = _macrosFilePath()
+            if (p && !macrosDirty) _loadMacrosViaTenor(p)
+            return
+        }
         if (!macroWorker.running && !macroWorkerBuilding) {
             macroWorker.running = true
             _sendMacroRpc({ cmd: "ping" }, function(resp) {
@@ -134,7 +141,25 @@ Singleton {
         }
     }
 
+    onCoreDaemonReadyChanged: {
+        if (coreDaemonReady && macroWorker.running) {
+            macroWorker.running = false
+        }
+    }
+
     function _sendMacroRpc(payload, callback) {
+        if (coreDaemonReady && host && host.coreDaemon && typeof host.coreDaemon.rpcCall === "function") {
+            const cmd = String(payload.cmd || "")
+            const methodMap = { load: "macros.load", save: "macros.save", run: "macros.run", cancel: "macros.cancel", ping: "core.ping" }
+            const method = methodMap[cmd]
+            if (method) {
+                return host.coreDaemon.rpcCall(method, payload, function(resp) {
+                    if (!callback) return
+                    if (resp && resp.ok && resp.result) callback(Object.assign({ ok: true }, resp.result))
+                    else callback({ ok: false, error: (resp && resp.error) ? resp.error : "core_error" })
+                })
+            }
+        }
         const id = _macroRpcNextId
         _macroRpcNextId = id + 1
         const req = Object.assign({ id: id }, payload)
@@ -167,7 +192,7 @@ Singleton {
     }
 
     function _loadMacrosViaTenor(path) {
-        if (!path || !macroWorkerReady) return false
+        if (!path || (!coreDaemonReady && !macroWorkerReady)) return false
         _sendMacroRpc({ cmd: "load", path: path }, function(resp) {
             if (resp && resp.ok && resp.macros) {
                 runtime.macrosConfig = MacroReg.normalizeStore(resp.macros)
@@ -187,10 +212,26 @@ Singleton {
         macrosDirty = false
         _undoStack = []
         _redoStack = []
-        configLoader.running = false
-        configLoader.running = true
+        if (coreDaemonReady && host && host.coreDaemon && typeof host.coreDaemon.rpcCall === "function") {
+            host.coreDaemon.rpcCall("sd.config.load", {}, function(resp) {
+                if (resp && resp.ok && resp.result && resp.result.exists && resp.result.config) {
+                    runtime.config = SD.normalizeConfig(resp.result.config)
+                    runtime.configLoaded = true
+                    runtime.configRevision += 1
+                    runtime._ensureWeatherKeysFetched(false)
+                    runtime.scheduleSyncKeys()
+                } else {
+                    runtime.configLoaded = true
+                    runtime._ensureWeatherKeysFetched(false)
+                    runtime.scheduleSyncKeys()
+                }
+            })
+        } else {
+            configLoader.running = false
+            configLoader.running = true
+        }
         const mPath = _macrosFilePath()
-        if (macroWorkerReady && mPath) {
+        if ((coreDaemonReady || macroWorkerReady) && mPath) {
             _loadMacrosViaTenor(mPath)
         } else {
             macrosLoader.running = false
@@ -222,7 +263,7 @@ Singleton {
         if (!macrosDirty || lab) return
         macrosDirty = false
         const mPath = _macrosFilePath()
-        if (macroWorkerReady && mPath) {
+        if ((coreDaemonReady || macroWorkerReady) && mPath) {
             _sendMacroRpc({ cmd: "save", path: mPath, macros: macrosConfig })
             return
         }
@@ -400,6 +441,10 @@ Singleton {
     function _runSave() {
         if (!configDirty || lab) return
         configDirty = false
+        if (coreDaemonReady && host && host.coreDaemon && typeof host.coreDaemon.rpcCall === "function") {
+            host.coreDaemon.rpcCall("sd.config.save", { config: config }, function() {})
+            return
+        }
         configSaver.payload = JSON.stringify(config) + "\n"
         configSaver.running = false
         configSaver.running = true
@@ -1220,7 +1265,7 @@ Singleton {
 
     function _cancelRunningMacro() {
         const had = _runningMacroId !== "" || _multiQueue.length > 0 || _activeRunId !== ""
-        if (macroWorkerReady && _activeRunId) {
+        if ((coreDaemonReady || macroWorkerReady) && _activeRunId) {
             _sendMacroRpc({ cmd: "cancel", runId: _activeRunId })
         }
         multiActionTimer.stop()
@@ -1240,7 +1285,7 @@ Singleton {
 
     function _enqueueMultiSteps(steps, ctx, macroId) {
         const mid = macroId ? String(macroId) : ""
-        if (macroWorkerReady && mid && !lab) {
+        if ((coreDaemonReady || macroWorkerReady) && mid && !lab) {
             const runId = "run-" + Date.now() + "-" + _macroRpcNextId
             _activeRunId = runId
             _activeRunCtx = ctx || ({})
@@ -1387,6 +1432,12 @@ Singleton {
         const q = _sysQueue.slice()
         const next = q.shift()
         _sysQueue = q
+        if (coreDaemonReady && host && host.coreDaemon && typeof host.coreDaemon.rpcCall === "function") {
+            host.coreDaemon.rpcCall("sd.sys.exec", next, function() {
+                Qt.callLater(() => runtime._drainSysQueue())
+            })
+            return
+        }
         sysActionRunner.payload = JSON.stringify(next) + "\n"
         sysActionRunner.running = true
     }
@@ -1835,6 +1886,15 @@ Singleton {
         interval: 250
         repeat: false
         onTriggered: runtime._runSaveMacros()
+    }
+
+    Connections {
+        target: (runtime.host && runtime.host.coreDaemon) ? runtime.host.coreDaemon : null
+        function onCoreEvent(eventName, data) {
+            if (!eventName || eventName.indexOf("macro.") !== 0 || !data) return
+            const mapped = eventName.replace("macro.", "macro_")
+            runtime._handleMacroWorkerLine(JSON.stringify(Object.assign({ event: mapped }, data)))
+        }
     }
 
     // Persistent native Tenor macro worker (core/bin/macro_worker) with fallback

@@ -10,6 +10,7 @@ Item {
 
     property string profileDir: ""
     property var i18n: null
+    property var coreDaemon: null
     readonly property string workerBinary: Quickshell.shellDir + "/core/bin/file_browser_worker"
     readonly property string buildScript: Quickshell.shellDir + "/core/build-tenor.sh"
     readonly property string statePath: profileDir ? (profileDir + "/file-browser-state.json") : ""
@@ -354,6 +355,19 @@ Item {
     }
 
     function _sendRpc(payload, callback) {
+        if (coreDaemon && coreDaemon.ready && typeof coreDaemon.rpcCall === "function") {
+            const cmd = String(payload.cmd || "")
+            const method = cmd === "list" ? "fs.list" : (cmd === "save-state" ? "fs.saveState" : "")
+            if (method) {
+                const reqId = _nextId++
+                coreDaemon.rpcCall(method, payload, function(resp) {
+                    if (!callback) return
+                    if (resp && resp.ok && resp.result) callback(Object.assign({ ok: true }, resp.result))
+                    else callback({ ok: false, error: (resp && resp.error) ? resp.error : "core_error" })
+                })
+                return reqId
+            }
+        }
         const id = _nextId++
         const req = Object.assign({}, payload, { id: id })
         _pending[id] = callback || null

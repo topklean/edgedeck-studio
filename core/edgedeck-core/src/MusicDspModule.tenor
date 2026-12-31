@@ -1,0 +1,232 @@
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+import tenor.lang.Math;
+import tenor.lang.ProcessBuilder;
+import tenor.lang.ProcessOutput;
+import tenor.time.Duration;
+import tenor.util.Bytes;
+
+/**
+ * EdgeDeck Core (Jalon 2) — Native SIMD Audio DSP module (`vector<8, fp32>` AVX2).
+ *
+ * Provides:
+ *   - SIMD RMS / approximate EBU R128 LUFS & true-peak loudness analysis
+ *   - SIMD waveform peak bin extraction for the Music Player
+ *   - Scalar vs SIMD benchmark (`music.dsp.bench`)
+ */
+public final class MusicDspModule {
+    public struct LoudnessStats {
+        fp64 rms;
+        fp64 peak;
+        fp64 rmsDb;
+        fp64 lufsApprox;
+        fp64 peakDb;
+    }
+
+    public static LoudnessStats computeLoudnessSimd(fp32[] samples) {
+        vector<8, fp32> sumSq0 = vector<8, fp32>.zero();
+        vector<8, fp32> sumSq1 = vector<8, fp32>.zero();
+        vector<8, fp32> maxAbs0 = vector<8, fp32>.zero();
+        vector<8, fp32> maxAbs1 = vector<8, fp32>.zero();
+
+        uint64 n = samples.length;
+        uint64 i = 0;
+        while ((n >= 16) and (i <= n - 16)) {
+            vector<8, fp32> v0 = vector<8, fp32>.load(samples, i);
+            vector<8, fp32> v1 = vector<8, fp32>.load(samples, i + 8);
+            sumSq0 = sumSq0 + v0 * v0;
+            sumSq1 = sumSq1 + v1 * v1;
+            vector<8, fp32> a0 = v0.abs();
+            vector<8, fp32> a1 = v1.abs();
+            maxAbs0 = (a0 > maxAbs0).select(a0, maxAbs0);
+            maxAbs1 = (a1 > maxAbs1).select(a1, maxAbs1);
+            i = i + 16;
+        }
+
+        fp64 sumSq = (fp64) (sumSq0 + sumSq1).sumOrdered();
+        vector<8, fp32> maxMerged = (maxAbs0 > maxAbs1).select(maxAbs0, maxAbs1);
+        fp32 peak = (fp32) 0.0;
+        for (uint64 lane = 0; lane < 8; lane = lane + 1) {
+            fp32 lv = maxMerged.lane(lane);
+            if (lv > peak) {
+                peak = lv;
+            }
+        }
+        while (i < n) {
+            fp32 s = samples[i];
+            sumSq = sumSq + (fp64) (s * s);
+            fp32 a = s < (fp32) 0.0 ? -s : s;
+            if (a > peak) {
+                peak = a;
+            }
+            i = i + 1;
+        }
+
+        LoudnessStats st = new LoudnessStats();
+        fp64 meanSq = n > 0 ? (sumSq / (fp64) n) : 0.0;
+        st.rms = Math.sqrt(meanSq);
+        st.peak = (fp64) peak;
+        st.rmsDb = meanSq > 1.0e-12 ? (10.0 * Math.log10(meanSq)) : -120.0;
+        st.lufsApprox = meanSq > 1.0e-12 ? (-0.691 + 10.0 * Math.log10(meanSq)) : -120.0;
+        st.peakDb = st.peak > 1.0e-6 ? (20.0 * Math.log10(st.peak)) : -120.0;
+        return st;
+    }
+
+    public static LoudnessStats computeLoudnessScalar(fp32[] samples) {
+        fp64 sumSq = 0.0;
+        fp32 peak = (fp32) 0.0;
+        uint64 n = samples.length;
+        for (uint64 i = 0; i < n; i = i + 1) {
+            fp32 s = samples[i];
+            sumSq = sumSq + (fp64) (s * s);
+            fp32 a = s < (fp32) 0.0 ? -s : s;
+            if (a > peak) {
+                peak = a;
+            }
+        }
+        LoudnessStats st = new LoudnessStats();
+        fp64 meanSq = n > 0 ? (sumSq / (fp64) n) : 0.0;
+        st.rms = Math.sqrt(meanSq);
+        st.peak = (fp64) peak;
+        st.rmsDb = meanSq > 1.0e-12 ? (10.0 * Math.log10(meanSq)) : -120.0;
+        st.lufsApprox = meanSq > 1.0e-12 ? (-0.691 + 10.0 * Math.log10(meanSq)) : -120.0;
+        st.peakDb = st.peak > 1.0e-6 ? (20.0 * Math.log10(st.peak)) : -120.0;
+        return st;
+    }
+
+    public static fp32[] computeWaveformBinsSimd(fp32[] samples, int32 rawBins) {
+        int32 numBins = rawBins < 16 ? 16 : (rawBins > 1024 ? 1024 : rawBins);
+        fp32[] out = new fp32[(uint64) numBins];
+        uint64 n = samples.length;
+        if (n == 0) {
+            return out;
+        }
+        for (uint64 b = 0; b < (uint64) numBins; b = b + 1) {
+            uint64 start = (b * n) / (uint64) numBins;
+            uint64 end = ((b + 1) * n) / (uint64) numBins;
+            if (end <= start) {
+                end = start + 1;
+            }
+            if (end > n) {
+                end = n;
+            }
+            vector<8, fp32> vmax = vector<8, fp32>.zero();
+            uint64 i = start;
+            while ((end >= 8) and (i <= end - 8) and (n >= 8) and (i <= n - 8)) {
+                vector<8, fp32> a = vector<8, fp32>.load(samples, i).abs();
+                vmax = (a > vmax).select(a, vmax);
+                i = i + 8;
+            }
+            fp32 p = (fp32) 0.0;
+            for (uint64 lane = 0; lane < 8; lane = lane + 1) {
+                fp32 lv = vmax.lane(lane);
+                if (lv > p) {
+                    p = lv;
+                }
+            }
+            while (i < end) {
+                fp32 s = samples[i];
+                fp32 a = s < (fp32) 0.0 ? -s : s;
+                if (a > p) {
+                    p = a;
+                }
+                i = i + 1;
+            }
+            out[b] = p > (fp32) 1.0 ? (fp32) 1.0 : p;
+        }
+        return out;
+    }
+
+    public JSONObject benchmarkSimd(int32 rawSamples) {
+        int32 count = rawSamples < 4096 ? 262144 : (rawSamples > 4000000 ? 4000000 : rawSamples);
+        fp32[] buf = new fp32[(uint64) count];
+        for (uint64 i = 0; i < buf.length; i = i + 1) {
+            fp64 phase = (fp64) i * 0.06283185307;
+            buf[i] = (fp32) (0.5 * Math.sin(phase) + 0.25 * Math.sin(phase * 3.0));
+        }
+
+        int64 tScalar0 = System.nanoTime();
+        LoudnessStats sc = computeLoudnessScalar(buf);
+        int64 scalarUs = (System.nanoTime() - tScalar0) / 1000;
+
+        int64 tSimd0 = System.nanoTime();
+        LoudnessStats sm = computeLoudnessSimd(buf);
+        int64 simdUs = (System.nanoTime() - tSimd0) / 1000;
+
+        int64 tWave0 = System.nanoTime();
+        fp32[] bins = computeWaveformBinsSimd(buf, 160);
+        int64 waveUs = (System.nanoTime() - tWave0) / 1000;
+
+        return new JSONObject()
+                .put("ok", true)
+                .put("samples", count)
+                .put("scalarUs", scalarUs)
+                .put("simdUs", simdUs)
+                .put("waveform160Us", waveUs)
+                .put("lufsApprox", sm.lufsApprox)
+                .put("peakDb", sm.peakDb)
+                .put("scalarLufs", sc.lufsApprox)
+                .put("binsCount", (int32) bins.length);
+    }
+
+    public JSONObject analyzeFile(String rawPath, int32 rawBins) {
+        String pStr = rawPath != None ? rawPath.trim() : "";
+        if (pStr.isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "missing_path");
+        }
+        Path file = Path.of(pStr);
+        if (not Files.exists(file)) {
+            return new JSONObject().put("ok", false).put("error", "file_not_found");
+        }
+        int32 numBins = rawBins < 16 ? 160 : (rawBins > 1024 ? 1024 : rawBins);
+        int64 t0 = System.nanoTime();
+        try {
+            ProcessBuilder pb = new ProcessBuilder(new String[] [
+                "ffmpeg", "-v", "error", "-i", pStr,
+                "-f", "f32le", "-ac", "1", "-ar", "22050", "-"
+            ]);
+            ProcessOutput po = pb.run(Duration.ofSeconds(15));
+            if (po.getStatus() != 0) {
+                return new JSONObject().put("ok", false).put("error", "ffmpeg_exit_" + po.getStatus());
+            }
+            uint8[] rawBytes = po.getOutputBytes();
+            uint64 sampleCount = rawBytes.length / 4;
+            if (sampleCount == 0) {
+                return new JSONObject().put("ok", false).put("error", "empty_audio");
+            }
+            fp32[] samples = new fp32[sampleCount];
+            for (uint64 i = 0; i < sampleCount; i = i + 1) {
+                int32 bits = (int32) Bytes.getUInt32LE(rawBytes, i * 4);
+                samples[i] = Float.intBitsToFloat(bits);
+            }
+            LoudnessStats st = computeLoudnessSimd(samples);
+            fp32[] bins = computeWaveformBinsSimd(samples, numBins);
+            JSONArray binsArr = new JSONArray();
+            for (uint64 b = 0; b < bins.length; b = b + 1) {
+                binsArr.add((fp64) bins[b]);
+            }
+            int64 elapsedUs = (System.nanoTime() - t0) / 1000;
+            return new JSONObject()
+                    .put("ok", true)
+                    .put("samples", (int64) sampleCount)
+                    .put("rmsDb", st.rmsDb)
+                    .put("lufsApprox", st.lufsApprox)
+                    .put("peakDb", st.peakDb)
+                    .put("bins", binsArr)
+                    .put("elapsedUs", elapsedUs)
+                    .put("simd", true);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    private static String safeMsg(Exception e) {
+        if (e == None) {
+            return "error";
+        }
+        String m = e.getMessage();
+        return (m != None and (not m.isEmpty())) ? m : "error";
+    }
+}

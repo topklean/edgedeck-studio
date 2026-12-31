@@ -548,6 +548,15 @@ QtObject {
     }
 
     function loadConfig() {
+        if (host && host.coreDaemon && host.coreDaemon.ready && typeof host.coreDaemon.rpcCall === "function") {
+            host.coreDaemon.rpcCall("hal.camera.config.load", {}, function(resp) {
+                if (resp && resp.ok && resp.result && resp.result.exists && resp.result.config) {
+                    service.config = resp.result.config
+                    service.configRevision += 1
+                }
+            })
+            return
+        }
         if (configLoader.running) return
         configLoader._buf = ""
         configLoader.running = true
@@ -557,6 +566,18 @@ QtObject {
         if (_configSaving) return
         _configSaving = true
         _configDirty = false
+        if (host && host.coreDaemon && host.coreDaemon.ready && typeof host.coreDaemon.rpcCall === "function") {
+            host.coreDaemon.rpcCall("hal.camera.config.save", { config: config || Cam.defaultConfig() }, function() {
+                service._configSaving = false
+                if (service._pendingReload) {
+                    service._pendingReload = false
+                    service.loadConfig()
+                } else if (service._configDirty) {
+                    service._saveConfigNow()
+                }
+            })
+            return
+        }
         configSaver.payload = JSON.stringify(config || Cam.defaultConfig()) + "\n"
         configSaver._buf = ""
         configSaver.running = false

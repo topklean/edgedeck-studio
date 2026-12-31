@@ -1,0 +1,359 @@
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.json.JSON;
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+import tenor.util.ArrayList;
+import tenor.util.List;
+
+/**
+ * EdgeDeck Core (Jalon 1) — Integrated native File & Folder Browser module.
+ * Replaces the standalone `file_browser_worker` process when running under `edgedeck-core`.
+ */
+public final class FileBrowserModule {
+    private static final uint64 MAX_ENTRIES = 1000;
+
+    public JSONObject listDirectory(JSONObject params) {
+        String rawDir = params.optString("dir", "").trim();
+        String mode = params.optString("mode", "file").trim().toLowerCase();
+        boolean folderOnly = mode.equals("folder");
+        boolean showHidden = params.optBoolean("showHidden", false);
+        String search = params.optString("search", "").trim().toLowerCase();
+        String statePath = params.optString("statePath", "").trim();
+        String contextKey = params.optString("contextKey", "").trim();
+
+        ArrayList<String> exts = new ArrayList<String>();
+        JSONArray rawExts = None;
+        try {
+            rawExts = params.optJSONArray("extensions");
+        } catch (Exception ignored) {
+        }
+        if (rawExts != None) {
+            for (uint64 i = 0; i < rawExts.size(); i = i + 1) {
+                String e = rawExts.optString(i, "").trim().toLowerCase();
+                if (not e.isEmpty()) {
+                    if (not e.startsWith(".")) {
+                        e = "." + e;
+                    }
+                    exts.add(e);
+                }
+            }
+        }
+
+        String homeDir = resolveHomeDir();
+        Path target = resolveStartDir(rawDir, statePath, contextKey, homeDir);
+        if (target == None) {
+            return new JSONObject().put("ok", false).put("error", "directory_unavailable");
+        }
+
+        String currentDir = target.toString();
+        Path parent = target.getParent();
+        String parentDir = parent != None ? parent.toString() : "";
+
+        ArrayList<JSONObject> dirs = new ArrayList<JSONObject>();
+        ArrayList<JSONObject> files = new ArrayList<JSONObject>();
+        boolean truncated = false;
+
+        try {
+            List<Path> children = Files.list(target);
+            for (uint64 i = 0; i < children.size(); i = i + 1) {
+                Path child = children.get(i);
+                Path fnPath = child.getFileName();
+                if (fnPath == None) {
+                    continue;
+                }
+                String name = fnPath.toString();
+                if ((not showHidden) and name.startsWith(".")) {
+                    continue;
+                }
+                String nameLower = name.toLowerCase();
+                if ((not search.isEmpty()) and (not nameLower.contains(search))) {
+                    continue;
+                }
+                boolean isDir = false;
+                try {
+                    isDir = Files.isDirectory(child);
+                } catch (Exception ignoredDir) {
+                    isDir = false;
+                }
+                if (isDir) {
+                    if (dirs.size() + files.size() >= MAX_ENTRIES) {
+                        truncated = true;
+                        break;
+                    }
+                    int64 mtime = safeLastModified(child);
+                    dirs.add(new JSONObject()
+                            .put("name", name)
+                            .put("path", child.toString())
+                            .put("isDir", true)
+                            .put("size", 0)
+                            .put("modifiedMs", mtime)
+                            .put("ext", "")
+                            .put("isImage", false)
+                            .put("previewUrl", ""));
+                } else if (not folderOnly) {
+                    String ext = extractExtension(nameLower);
+                    if ((not exts.isEmpty()) and (not matchesExtension(ext, exts))) {
+                        continue;
+                    }
+                    if (dirs.size() + files.size() >= MAX_ENTRIES) {
+                        truncated = true;
+                        break;
+                    }
+                    int64 sz = safeSize(child);
+                    int64 mtime = safeLastModified(child);
+                    boolean isImg = isImageExt(ext);
+                    String previewUrl = isImg ? safeUri(child) : "";
+                    files.add(new JSONObject()
+                            .put("name", name)
+                            .put("path", child.toString())
+                            .put("isDir", false)
+                            .put("size", sz)
+                            .put("modifiedMs", mtime)
+                            .put("ext", ext)
+                            .put("isImage", isImg)
+                            .put("previewUrl", previewUrl));
+                }
+            }
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+
+        sortByName(dirs);
+        sortByName(files);
+
+        JSONArray entries = new JSONArray();
+        for (uint64 i = 0; i < dirs.size(); i = i + 1) {
+            entries.add(dirs.get(i));
+        }
+        for (uint64 i = 0; i < files.size(); i = i + 1) {
+            entries.add(files.get(i));
+        }
+
+        return new JSONObject()
+                .put("ok", true)
+                .put("currentDir", currentDir)
+                .put("parentDir", parentDir)
+                .put("truncated", truncated)
+                .put("breadcrumbs", buildBreadcrumbs(target))
+                .put("shortcuts", buildShortcuts(homeDir))
+                .put("entries", entries);
+    }
+
+    public JSONObject saveState(JSONObject params) {
+        String statePath = params.optString("statePath", "").trim();
+        String contextKey = params.optString("contextKey", "").trim();
+        String dir = params.optString("dir", "").trim();
+        if (statePath.isEmpty() or contextKey.isEmpty() or dir.isEmpty()) {
+            return new JSONObject().put("ok", true);
+        }
+        try {
+            Path sp = Path.of(statePath);
+            JSONObject root = new JSONObject();
+            if (Files.exists(sp)) {
+                try {
+                    String txt = new String(Files.readAllBytes(sp), StandardCharsets.UTF_8);
+                    root = JSON.parse(txt).asObject();
+                } catch (Exception ignored) {
+                    root = new JSONObject();
+                }
+            }
+            JSONObject dirs = root.optJSONObject("lastDirs");
+            if (dirs == None) {
+                dirs = new JSONObject();
+            }
+            dirs.put(contextKey, dir);
+            root.put("lastDirs", dirs);
+            Path parent = sp.getParent();
+            if (parent != None and (not Files.exists(parent))) {
+                Files.createDirectories(parent);
+            }
+            Files.write(sp, (root.toString() + "\n").toUtf8());
+            return new JSONObject().put("ok", true);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    private static Path resolveStartDir(String rawDir, String statePath, String contextKey, String homeDir) {
+        if (not rawDir.isEmpty()) {
+            Path p = Path.of(rawDir);
+            if (isValidDir(p)) {
+                return p;
+            }
+            Path par = p.getParent();
+            if (par != None and isValidDir(par)) {
+                return par;
+            }
+        }
+        if ((not statePath.isEmpty()) and (not contextKey.isEmpty())) {
+            try {
+                Path sp = Path.of(statePath);
+                if (Files.exists(sp)) {
+                    String txt = new String(Files.readAllBytes(sp), StandardCharsets.UTF_8);
+                    JSONObject root = JSON.parse(txt).asObject();
+                    JSONObject dirs = root.optJSONObject("lastDirs");
+                    if (dirs != None) {
+                        String saved = dirs.optString(contextKey, "").trim();
+                        if (not saved.isEmpty()) {
+                            Path spDir = Path.of(saved);
+                            if (isValidDir(spDir)) {
+                                return spDir;
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (not homeDir.isEmpty()) {
+            Path hp = Path.of(homeDir);
+            if (isValidDir(hp)) {
+                return hp;
+            }
+        }
+        Path root = Path.of("/");
+        return isValidDir(root) ? root : None;
+    }
+
+    private static JSONArray buildBreadcrumbs(Path target) {
+        ArrayList<JSONObject> rev = new ArrayList<JSONObject>();
+        Path cur = target;
+        while (cur != None) {
+            Path fn = cur.getFileName();
+            String label = fn != None ? fn.toString() : "/";
+            rev.add(new JSONObject().put("label", label).put("path", cur.toString()));
+            cur = cur.getParent();
+        }
+        JSONArray out = new JSONArray();
+        uint64 i = rev.size();
+        while (i > 0) {
+            i = i - 1;
+            out.add(rev.get(i));
+        }
+        return out;
+    }
+
+    private static JSONArray buildShortcuts(String homeDir) {
+        JSONArray out = new JSONArray();
+        if (not homeDir.isEmpty()) {
+            addShortcutIfDir(out, "home", "Accueil", Path.of(homeDir));
+            addFirstExistingShortcut(out, "pictures", "Images", homeDir, ["Images", "Pictures"]);
+            addFirstExistingShortcut(out, "music", "Musique", homeDir, ["Musique", "Music"]);
+            addFirstExistingShortcut(out, "downloads", "Téléchargements", homeDir, ["Téléchargements", "Downloads"]);
+            addFirstExistingShortcut(out, "documents", "Documents", homeDir, ["Documents"]);
+        }
+        String user = System.getenv("USER");
+        if (user != None and (not user.trim().isEmpty())) {
+            addShortcutIfDir(out, "media", "Médias", Path.of("/run/media/" + user.trim()));
+        }
+        addShortcutIfDir(out, "mnt", "/mnt", Path.of("/mnt"));
+        return out;
+    }
+
+    private static void addFirstExistingShortcut(JSONArray out, String id, String label, String homeDir, String[] names) {
+        for (uint64 i = 0; i < names.length; i = i + 1) {
+            Path candidate = Path.of(homeDir).resolve(names[i]);
+            if (isValidDir(candidate)) {
+                out.add(new JSONObject().put("id", id).put("label", label).put("path", candidate.toString()));
+                return;
+            }
+        }
+    }
+
+    private static void addShortcutIfDir(JSONArray out, String id, String label, Path p) {
+        if (isValidDir(p)) {
+            out.add(new JSONObject().put("id", id).put("label", label).put("path", p.toString()));
+        }
+    }
+
+    private static boolean isValidDir(Path p) {
+        if (p == None) {
+            return false;
+        }
+        try {
+            return Files.exists(p) and Files.isDirectory(p);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String resolveHomeDir() {
+        String h = System.getenv("HOME");
+        return (h != None and (not h.trim().isEmpty())) ? h.trim() : "";
+    }
+
+    private static String extractExtension(String lowerName) {
+        (boolean found, uint64 idx) = lowerName.lastIndexOf(".");
+        if ((not found) or idx == 0 or idx + 1 >= lowerName.length()) {
+            return "";
+        }
+        return lowerName.substring(idx, lowerName.length());
+    }
+
+    private static boolean matchesExtension(String ext, ArrayList<String> allowed) {
+        for (uint64 i = 0; i < allowed.size(); i = i + 1) {
+            if (allowed.get(i).equals(ext)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isImageExt(String ext) {
+        return ext.equals(".png") or ext.equals(".jpg") or ext.equals(".jpeg")
+                or ext.equals(".svg") or ext.equals(".gif") or ext.equals(".bmp")
+                or ext.equals(".webp");
+    }
+
+    private static int64 safeSize(Path p) {
+        try {
+            return (int64) Files.size(p);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static int64 safeLastModified(Path p) {
+        try {
+            return Files.getLastModifiedMillis(p);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static String safeUri(Path p) {
+        try {
+            return p.toUri().toString();
+        } catch (Exception e) {
+            return "file://" + p.toString();
+        }
+    }
+
+    private static void sortByName(ArrayList<JSONObject> list) {
+        uint64 n = list.size();
+        for (uint64 i = 1; i < n; i = i + 1) {
+            JSONObject key = list.get(i);
+            String keyName = key.optString("name", "").toLowerCase();
+            uint64 j = i;
+            while (j > 0) {
+                String prevName = list.get(j - 1).optString("name", "").toLowerCase();
+                if (prevName.compareTo(keyName) <= 0) {
+                    break;
+                }
+                list.set(j, list.get(j - 1));
+                j = j - 1;
+            }
+            list.set(j, key);
+        }
+    }
+
+    private static String safeMsg(Exception e) {
+        if (e == None) {
+            return "error";
+        }
+        String m = e.getMessage();
+        return (m != None and (not m.isEmpty())) ? m : "error";
+    }
+}

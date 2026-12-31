@@ -13,13 +13,22 @@ function test(name, fn) {
     passed += 1;
 }
 
-test("Jalon 0 edgedeck-core source layout and build/bench scripts exist", () => {
+test("Jalon 0/1 edgedeck-core source layout and build/bench scripts exist", () => {
     for (const rel of [
         "src/EdgeDeckCore.tenor",
         "src/RpcRouter.tenor",
         "src/WeatherModule.tenor",
         "src/ObsWsClient.tenor",
         "src/PluginSandbox.tenor",
+        "src/ProfileModule.tenor",
+        "src/TwitchModule.tenor",
+        "src/FileBrowserModule.tenor",
+        "src/MacroModule.tenor",
+        "src/MusicDspModule.tenor",
+        "src/MusicLibraryModule.tenor",
+        "src/StreamDeckModule.tenor",
+        "src/SystemHalModule.tenor",
+        "src/WebDeckModule.tenor",
         "plugins/hello_counter.tenor",
         "build.sh",
         "bench.sh",
@@ -27,6 +36,66 @@ test("Jalon 0 edgedeck-core source layout and build/bench scripts exist", () => 
     ]) {
         assert.ok(fs.existsSync(path.join(CORE_DIR, rel)), "Missing: " + rel);
     }
+});
+
+test("Jalon 1 ProfileModule, TwitchModule, stdio-bridge & QML CoreDaemonClient are wired", () => {
+    const rpcSrc = fs.readFileSync(path.join(CORE_DIR, "src/RpcRouter.tenor"), "utf8");
+    for (const m of [
+        '"profiles.list"', '"profiles.active"', '"profiles.switch"',
+        '"profiles.dashboard.load"', '"profiles.dashboard.save"',
+        '"twitch.validate"', '"twitch.streams"', '"twitch.search"'
+    ]) {
+        assert.ok(rpcSrc.includes(m), "Missing Jalon 1 RPC method: " + m);
+    }
+    const mainSrc = fs.readFileSync(path.join(CORE_DIR, "src/EdgeDeckCore.tenor"), "utf8");
+    assert.ok(mainSrc.includes("--stdio-bridge"));
+    assert.ok(mainSrc.includes("--config-dir"));
+
+    const qmlClient = fs.readFileSync(path.join(ROOT, "core/CoreDaemonClient.qml"), "utf8");
+    assert.ok(qmlClient.includes("--stdio-bridge"));
+    assert.ok(qmlClient.includes("function rpcCall("));
+    assert.ok(qmlClient.includes("function callPlugin("));
+
+    const shellQml = fs.readFileSync(path.join(ROOT, "shell.qml"), "utf8");
+    assert.ok(shellQml.includes("CoreDaemonClient"));
+    assert.ok(shellQml.includes("property alias coreDaemon"));
+    assert.ok(shellQml.includes("coreDaemon: coreDaemonClient"));
+
+    for (const m of ['"fs.list"', '"fs.saveState"', '"macros.load"', '"macros.save"', '"macros.run"', '"macros.cancel"', '"twitch.favorites.load"', '"twitch.favorites.save"']) {
+        assert.ok(rpcSrc.includes(m), "Missing unified Jalon 1 RPC method: " + m);
+    }
+
+    const weatherQml = fs.readFileSync(path.join(ROOT, "modules/weather/WeatherService.qml"), "utf8");
+    assert.ok(weatherQml.includes("property var coreDaemon"));
+    assert.ok(weatherQml.includes('"weather.fetch"'));
+
+    const fbQml = fs.readFileSync(path.join(ROOT, "core/FileBrowserService.qml"), "utf8");
+    assert.ok(fbQml.includes("property var coreDaemon"));
+    assert.ok(fbQml.includes('"fs.list"'));
+
+    const sdRt = fs.readFileSync(path.join(ROOT, "modules/streamdeck/runtime/StreamDeckRuntime.qml"), "utf8");
+    assert.ok(sdRt.includes("coreDaemonReady"));
+    assert.ok(sdRt.includes('"macros.run"'));
+
+    // Jalons 2-5 verification
+    for (const m of ['"music.dsp.bench"', '"music.dsp.analyze"', '"music.library.stats"', '"music.library.scan"', '"music.library.search"', '"sd.renderKeySvg"', '"sd.renderTouchstripSvg"', '"sd.config.load"', '"sd.config.save"', '"sd.sys.exec"', '"hal.info"', '"hal.metrics"', '"hal.monitor.sample"', '"hal.camera.list"', '"hal.camera.config.load"', '"hal.camera.config.save"', '"hal.camera.setControl"', '"hal.display.list"', '"hal.audio.list"', '"hal.audio.setVolume"', '"hal.audio.setMute"', '"hal.media.list"', '"hal.media.action"']) {
+        assert.ok(rpcSrc.includes(m), "Missing Jalon 2-4 RPC method: " + m);
+    }
+    for (const ep of ['"/api/audio"', '"/api/audio/volume"', '"/api/audio/mute"', '"/api/media"', '"/api/media/action"']) {
+        assert.ok(mainSrc.includes(ep), "Missing HAL REST endpoint: " + ep);
+    }
+    const pwShim = fs.readFileSync(path.join(ROOT, "desktop/qml/Quickshell/Services/Pipewire/Pipewire.qml"), "utf8");
+    assert.ok(pwShim.includes("/api/audio") && pwShim.includes("/api/audio/volume"));
+    const mprisShim = fs.readFileSync(path.join(ROOT, "desktop/qml/Quickshell/Services/Mpris/Mpris.qml"), "utf8");
+    assert.ok(mprisShim.includes("/api/media") && mprisShim.includes("/api/media/action"));
+    assert.ok(fs.existsSync(path.join(ROOT, "desktop/qml/Quickshell/DesktopEntries.qml")));
+    const dspSrc = fs.readFileSync(path.join(CORE_DIR, "src/MusicDspModule.tenor"), "utf8");
+    assert.ok(dspSrc.includes("vector<8, fp32>"));
+    assert.ok(mainSrc.includes('"/deck"'));
+    assert.ok(mainSrc.includes('"/deck/manifest.json"'));
+    assert.ok(fs.existsSync(path.join(ROOT, "desktop/CMakeLists.txt")));
+    assert.ok(fs.existsSync(path.join(ROOT, "desktop/main.cpp")));
+    assert.ok(fs.existsSync(path.join(ROOT, "desktop/DesktopHost.qml")));
 });
 
 test("EdgeDeckCore wires HTTP /health, WS /ws, Weather, OBS v5 and PluginSandbox", () => {

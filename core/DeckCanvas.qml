@@ -63,6 +63,9 @@ Item {
         property bool dragging: false
         property int swipeAxis: 0
         property point swipeOrigin
+        property real swipeStartPos: 0
+        property var swipeSamples: []
+        property real lastSwipeVelocity: 0
         property real overviewProgress: canvasRoot.service.overviewOpen ? 1 : 0
         Behavior on overviewProgress { NumberAnimation { duration: Math.round(230*canvasRoot.deckStore.globalSettings.animationPercent/100); easing.type: Easing.InOutCubic } }
         readonly property bool wrapPages: canvasRoot.deckStore.globalSettings.wrapPages
@@ -318,13 +321,15 @@ Item {
             id: settle
             target: canvas
             property: "pagePosition"
-            easing.type: Easing.OutCubic
+            easing.type: Easing.OutQuint
             duration: 230
             onFinished: canvas.pagePosition = Math.max(0,canvas.committedIndex)
         }
         function animateTo(index) {
             settle.stop()
-            const ms=SwipeLogic.duration(pagePosition-index,canvasRoot.deckStore.globalSettings.animationPercent)
+            const vx = lastSwipeVelocity
+            lastSwipeVelocity = 0
+            const ms=SwipeLogic.duration(pagePosition-index,canvasRoot.deckStore.globalSettings.animationPercent,vx,width)
             if (Math.abs(pagePosition - index) < 0.00001 || ms===0) {
                 pagePosition = Math.max(0,committedIndex)
                 return
@@ -355,24 +360,38 @@ Item {
             } else animateTo(target)
         }
         function beginSwipe(point) {
-            if (inOverview || threeFinger.active || dragging || settle.running || canvasRoot.deckStore.pages.count < 2) return false
+            if (inOverview || threeFinger.active || dragging || canvasRoot.deckStore.pages.count < 2) return false
+            if (settle.running) {
+                settle.stop()
+                swipeStartPos = pagePosition
+            } else {
+                swipeStartPos = committedIndex
+            }
             swipeOrigin = point
             swipeAxis = 0
+            swipeSamples = [{ x: point.x, t: Date.now() }]
+            lastSwipeVelocity = 0
             dragging = true
             return true
         }
         function moveSwipe(point) {
             if (!dragging) return
+            const now = Date.now()
+            swipeSamples.push({ x: point.x, t: now })
+            if (swipeSamples.length > 8) swipeSamples.shift()
             let dx = point.x - swipeOrigin.x
             let dy = point.y - swipeOrigin.y
             if (swipeAxis === 0) swipeAxis = SwipeLogic.axis(dx, dy)
-            if (swipeAxis === 1) pagePosition = SwipeLogic.position(committedIndex, dx, width, knownCount, wrapPages)
+            if (swipeAxis === 1) pagePosition = SwipeLogic.position(swipeStartPos, dx, width, knownCount, wrapPages)
         }
         function endSwipe() {
             if (!dragging) return
-            let dest = swipeAxis === 1 ? SwipeLogic.destination(committedIndex, pagePosition, knownCount, canvasRoot.deckStore.globalSettings.swipeThreshold, wrapPages) : committedIndex
+            const vx = swipeAxis === 1 ? SwipeLogic.velocity(swipeSamples, Date.now()) : 0
+            lastSwipeVelocity = vx
+            let dest = swipeAxis === 1 ? SwipeLogic.destination(committedIndex, pagePosition, knownCount, canvasRoot.deckStore.globalSettings.swipeThreshold, wrapPages, vx, width) : committedIndex
             dragging = false
             swipeAxis = 0
+            swipeSamples = []
             if (dest !== committedIndex) canvasRoot.deckStore.choosePage(canvasRoot.deckStore.pages.get(SwipeLogic.canonical(dest,knownCount)).pid,dest-committedIndex)
             else animateTo(committedIndex)
         }
@@ -380,6 +399,8 @@ Item {
             if (!dragging) return
             dragging = false
             swipeAxis = 0
+            swipeSamples = []
+            lastSwipeVelocity = 0
             animateTo(committedIndex)
         }
         Connections {
