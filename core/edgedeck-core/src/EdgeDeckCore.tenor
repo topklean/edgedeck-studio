@@ -1,0 +1,125 @@
+import tenor.io.file.Path;
+import tenor.json.JSONObject;
+import tenor.net.InetAddress;
+import tenor.net.http.HttpClient;
+import tenor.net.http.Request;
+import tenor.net.http.Response;
+import tenor.web.Router;
+import tenor.web.Server;
+import tenor.web.WebSocket;
+
+/**
+ * EdgeDeck Core (Jalon 0 — POC Go/No-Go).
+ *
+ * Unified native Tenor daemon hosting:
+ *   - HTTP/WebSocket JSON-RPC server (`tenor-web.folio`)
+ *   - Integrated Weather module (Open-Meteo, zero subprocess)
+ *   - Native OBS WebSocket v5 client (`ObsWsClient`)
+ *   - Sandboxed M07 plugin runtime (`TenorScriptEngine` + disk bytecode cache)
+ *
+ * Usage:
+ *   edgedeck-core [--host 127.0.0.1] [--port 47620] [--plugins-dir <dir>] [--cache-dir <dir>]
+ *   edgedeck-core --once '{"id":1,"method":"core.ping"}'
+ */
+public class EdgeDeckCore {
+    private static RpcRouter activeRouter = None;
+
+    public static void main(String[] args) throws Exception {
+        String host = "127.0.0.1";
+        int32 port = 47620;
+        String pluginsDirStr = "core/edgedeck-core/plugins";
+        String cacheDirStr = ".cache/edgedeck-core-plugins";
+        String oncePayload = "";
+
+        uint64 i = 0;
+        while (i < args.length) {
+            String a = args[i];
+            if (a.equals("--host") and (i + 1 < args.length)) {
+                host = args[i + 1];
+                i = i + 2;
+            } else if (a.equals("--port") and (i + 1 < args.length)) {
+                port = parseInt32(args[i + 1], 47620);
+                i = i + 2;
+            } else if (a.equals("--plugins-dir") and (i + 1 < args.length)) {
+                pluginsDirStr = args[i + 1];
+                i = i + 2;
+            } else if (a.equals("--cache-dir") and (i + 1 < args.length)) {
+                cacheDirStr = args[i + 1];
+                i = i + 2;
+            } else if (a.equals("--once") and (i + 1 < args.length)) {
+                oncePayload = args[i + 1];
+                i = i + 2;
+            } else {
+                i = i + 1;
+            }
+        }
+
+        try (HttpClient http = new HttpClient()) {
+            WeatherModule weather = new WeatherModule(http);
+            PluginSandbox sandbox = new PluginSandbox(Path.of(pluginsDirStr), Path.of(cacheDirStr));
+            int32 loadedPlugins = sandbox.reloadAll();
+            RpcRouter rpc = new RpcRouter(weather, sandbox);
+            activeRouter = rpc;
+
+            if (not oncePayload.isEmpty()) {
+                JSONObject resp = rpc.dispatchRaw(oncePayload);
+                System.out.println(resp.toString());
+                System.out.flush();
+                return;
+            }
+
+            Router webRouter = new Router();
+            webRouter.get("/", EdgeDeckCore::handleRoot);
+            webRouter.get("/health", EdgeDeckCore::handleHealth);
+            webRouter.get("/ws", EdgeDeckCore::handleWsUpgrade);
+
+            try (Server server = new Server(webRouter)) {
+                server.setBindAddress(InetAddress.getByName(host));
+                server.setPort(port);
+                server.start();
+
+                int32 boundPort = server.getLocalPort();
+                System.out.println(new JSONObject()
+                        .put("event", "core.ready")
+                        .put("host", host)
+                        .put("port", boundPort)
+                        .put("wsUrl", "ws://" + host + ":" + boundPort + "/ws")
+                        .put("pluginsLoaded", loadedPlugins)
+                        .toString());
+                System.out.flush();
+
+                server.join();
+            } finally {
+                rpc.getObs().disconnect();
+            }
+        }
+    }
+
+    private static Response handleRoot(Request req) {
+        return Response.json(activeRouter.healthSnapshot());
+    }
+
+    private static Response handleHealth(Request req) {
+        return Response.json(activeRouter.healthSnapshot());
+    }
+
+    private static Response handleWsUpgrade(Request req) {
+        return WebSocket.upgrade(req, activeRouter::handleWebSocket);
+    }
+
+    private static int32 parseInt32(String raw, int32 fallback) {
+        if (raw == None or raw.trim().isEmpty()) {
+            return fallback;
+        }
+        String s = raw.trim();
+        int32 val = 0;
+        for (uint64 i = 0; i < s.length(); i = i + 1) {
+            char c = s.charAt(i);
+            if (c < '0' or c > '9') {
+                return fallback;
+            }
+            val = val * 10 + (((int32) c) - 48);
+        }
+        return val;
+    }
+}

@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+BIN="core/bin/edgedeck-core"
+PORT="${1:-47629}"
+
+if [[ ! -x "$BIN" ]]; then
+    echo "Building edgedeck-core first..."
+    ./core/edgedeck-core/build.sh
+fi
+
+echo "=== 1. One-shot CLI test (core.ping + plugin.call) ==="
+"$BIN" --once '{"id":1,"method":"core.ping"}'
+"$BIN" --once '{"id":2,"method":"plugin.call","params":{"plugin":"hello_counter","method":"onTrigger","arg":"POC"}}'
+
+echo ""
+echo "=== 2. Daemon startup, RAM (VmRSS / RssAnon) & WebSocket JSON-RPC benchmark ==="
+LOG_FILE="$(mktemp)"
+"$BIN" --host 127.0.0.1 --port "$PORT" > "$LOG_FILE" 2>&1 &
+PID=$!
+trap 'kill "$PID" 2>/dev/null || true; rm -f "$LOG_FILE"' EXIT
+
+for _ in $(seq 1 50); do
+    if grep -q '"core.ready"' "$LOG_FILE" 2>/dev/null; then
+        break
+    fi
+    sleep 0.05
+done
+
+cat "$LOG_FILE"
+echo "--- Memory (/proc/$PID/status) ---"
+grep -E '^(VmRSS|RssAnon|VmSize|Threads):' "/proc/$PID/status" || true
+
+python3 - "$PORT" <<'PY'
+import base64, hashlib, json, os, socket, struct, sys, time
+
+port = int(sys.argv[1])
+s = socket.create_connection(("127.0.0.1", port), timeout=5)
+key = base64.b64encode(os.urandom(16)).decode()
+req = (
+    f"GET /ws HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n"
+    f"Upgrade: websocket\r\nConnection: Upgrade\r\n"
+    f"Sec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n"
+)
+s.sendall(req.encode())
+resp = b""
+while b"\r\n\r\n" not in resp:
+    resp += s.recv(4096)
+assert b"101" in resp.splitlines()[0], f"Handshake failed: {resp!r}"
+
+def send_text(text):
+    data = text.encode("utf-8")
+    mask = os.urandom(4)
+    header = bytearray([0x81])
+    n = len(data)
+    if n < 126:
+        header.append(0x80 | n)
+    elif n < 65536:
+        header.append(0x80 | 126)
+        header += struct.pack("!H", n)
+    else:
+        header.append(0x80 | 127)
+        header += struct.pack("!Q", n)
+    header += mask
+    masked = bytes(b ^ mask[i % 4] for i, b in enumerate(data))
+    s.sendall(header + masked)
+
+def recv_text():
+    def read_exact(k):
+        buf = b""
+        while len(buf) < k:
+            chunk = s.recv(k - len(buf))
+            if not chunk:
+                raise EOFError("closed")
+            buf += chunk
+        return buf
+    h = read_exact(2)
+    length = h[1] & 0x7F
+    if length == 126:
+        length = struct.unpack("!H", read_exact(2))[0]
+    elif length == 127:
+        length = struct.unpack("!Q", read_exact(8))[0]
+    return read_exact(length).decode("utf-8")
+
+hello = json.loads(recv_text())
+print("WS Hello:", hello.get("event"), "pluginsLoaded=", hello.get("data", {}).get("pluginsLoaded"))
+
+latencies = []
+for i in range(1, 101):
+    t0 = time.perf_counter()
+    send_text(json.dumps({"id": i, "method": "core.ping"}))
+    r = json.loads(recv_text())
+    assert r.get("ok") is True and r.get("id") == i
+    latencies.append((time.perf_counter() - t0) * 1000.0)
+
+latencies.sort()
+print(f"WS core.ping (100 calls): median={latencies[50]:.3f} ms, p95={latencies[95]:.3f} ms, min={latencies[0]:.3f} ms")
+
+t0 = time.perf_counter()
+send_text(json.dumps({"id": 200, "method": "plugin.call", "params": {"plugin": "hello_counter", "method": "onTrigger", "arg": "WS"}}))
+pr1 = json.loads(recv_text())
+t1 = (time.perf_counter() - t0) * 1000.0
+send_text(json.dumps({"id": 201, "method": "plugin.call", "params": {"plugin": "hello_counter", "method": "onTrigger", "arg": "WS"}}))
+pr2 = json.loads(recv_text())
+print(f"Plugin call #1 ({t1:.3f} ms):", pr1)
+print("Plugin call #2 (state persisted):", pr2)
+s.close()
+PY
+
+echo "--- Memory after 102 WS calls (/proc/$PID/status) ---"
+grep -E '^(VmRSS|RssAnon|VmSize|Threads):' "/proc/$PID/status" || true

@@ -1,0 +1,241 @@
+import tenor.json.JSON;
+import tenor.json.JSONObject;
+import tenor.util.ArrayList;
+import tenor.web.WebSocket;
+import tenor.web.WebSocketMessage;
+
+/**
+ * EdgeDeck Core (Jalon 0) — Bidirectional WebSocket JSON-RPC router & event broadcaster.
+ */
+public final class RpcRouter implements ObsWsClient.ObsEventSink {
+    private final Object clientsLock = new Object();
+    private final ArrayList<WebSocket> clients = new ArrayList<WebSocket>();
+    private final int64 startNano = System.nanoTime();
+
+    private final WeatherModule weather;
+    private final ObsWsClient obs;
+    private final PluginSandbox plugins;
+
+    public RpcRouter(WeatherModule weather, PluginSandbox plugins) {
+        this.weather = weather;
+        this.plugins = plugins;
+        this.obs = new ObsWsClient(this);
+    }
+
+    public ObsWsClient getObs() {
+        return this.obs;
+    }
+
+    public int32 clientCount() {
+        synchronized (this.clientsLock) {
+            return (int32) this.clients.size();
+        }
+    }
+
+    public int64 uptimeMs() {
+        return (System.nanoTime() - this.startNano) / 1000000;
+    }
+
+    public JSONObject healthSnapshot() {
+        return new JSONObject()
+                .put("ok", true)
+                .put("service", "edgedeck-core")
+                .put("version", "0.1.0-poc")
+                .put("engine", "tenor")
+                .put("uptimeMs", uptimeMs())
+                .put("wsClients", clientCount())
+                .put("obsConnected", this.obs.isConnected())
+                .put("pluginsLoaded", this.plugins.loadedCount());
+    }
+
+    public void onObsEvent(String eventName, JSONObject data) {
+        broadcastEvent(eventName, data);
+    }
+
+    public void broadcastEvent(String eventName, JSONObject data) {
+        String payload = new JSONObject()
+                .put("event", eventName)
+                .put("data", data != None ? data : new JSONObject())
+                .toString();
+        ArrayList<WebSocket> snapshot = new ArrayList<WebSocket>();
+        synchronized (this.clientsLock) {
+            for (uint64 i = 0; i < this.clients.size(); i = i + 1) {
+                snapshot.add(this.clients.get(i));
+            }
+        }
+        for (uint64 i = 0; i < snapshot.size(); i = i + 1) {
+            WebSocket ws = snapshot.get(i);
+            try {
+                if (ws.isOpen()) {
+                    ws.sendText(payload);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    public void handleWebSocket(WebSocket ws) throws Exception {
+        synchronized (this.clientsLock) {
+            this.clients.add(ws);
+        }
+        try {
+            // Send initial welcome + current OBS state
+            ws.sendText(new JSONObject()
+                    .put("event", "core.hello")
+                    .put("data", healthSnapshot())
+                    .toString());
+
+            WebSocketMessage msg = ws.receive();
+            while (msg != None) {
+                if (msg.isText()) {
+                    JSONObject resp = dispatchRaw(msg.getText());
+                    ws.sendText(resp.toString());
+                }
+                msg = ws.receive();
+            }
+        } finally {
+            synchronized (this.clientsLock) {
+                uint64 i = this.clients.size();
+                while (i > 0) {
+                    i = i - 1;
+                    if (this.clients.get(i) == ws) {
+                        this.clients.removeAt(i);
+                    }
+                }
+            }
+        }
+    }
+
+    public JSONObject dispatchRaw(String text) {
+        try {
+            JSONObject req = JSON.parse(text).asObject();
+            return dispatch(req);
+        } catch (Exception e) {
+            return new JSONObject()
+                    .put("ok", false)
+                    .put("error", safeMsg(e));
+        }
+    }
+
+    public JSONObject dispatch(JSONObject req) {
+        int32 id = readInt32(req, "id", 0);
+        String method = req.optString("method", "").trim();
+        JSONObject params = req.optJSONObject("params");
+        if (params == None) {
+            params = new JSONObject();
+        }
+
+        if (method.equals("core.ping")) {
+            return okResp(id, new JSONObject()
+                    .put("pong", true)
+                    .put("engine", "tenor")
+                    .put("uptimeMs", uptimeMs()));
+        }
+        if (method.equals("core.stats")) {
+            return okResp(id, healthSnapshot());
+        }
+        if (method.equals("weather.search")) {
+            JSONObject r = this.weather.searchCity(
+                    params.optString("query", ""),
+                    params.optString("lang", "fr"));
+            if (r.has("error")) {
+                return errResp(id, r.optString("error", "weather_error"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("weather.fetch")) {
+            fp64 lat = params.optFp64("lat", 48.8566);
+            fp64 lon = params.optFp64("lon", 2.3522);
+            JSONObject r = this.weather.fetchWeather(lat, lon, params.optString("units", "metric"));
+            if (r.has("error")) {
+                return errResp(id, r.optString("error", "weather_error"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("obs.connect")) {
+            String host = params.optString("host", "127.0.0.1");
+            int32 port = readInt32(params, "port", 4455);
+            String pw = params.optString("password", "");
+            return okResp(id, this.obs.connect(host, port, pw));
+        }
+        if (method.equals("obs.disconnect")) {
+            return okResp(id, this.obs.disconnect());
+        }
+        if (method.equals("obs.status")) {
+            return okResp(id, this.obs.statusSnapshot());
+        }
+        if (method.equals("obs.request")) {
+            String rType = params.optString("requestType", "");
+            JSONObject rData = params.optJSONObject("requestData");
+            JSONObject r = this.obs.sendRequest(rType, rData);
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "obs_request_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("obs.switchScene")) {
+            String scene = params.optString("sceneName", "");
+            JSONObject r = this.obs.sendRequest("SetCurrentProgramScene",
+                    new JSONObject().put("sceneName", scene));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "obs_switch_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("plugin.list")) {
+            return okResp(id, this.plugins.listPlugins());
+        }
+        if (method.equals("plugin.reload")) {
+            int32 n = this.plugins.reloadAll();
+            return okResp(id, new JSONObject().put("reloaded", n));
+        }
+        if (method.equals("plugin.call")) {
+            JSONObject r = this.plugins.callPlugin(
+                    params.optString("plugin", ""),
+                    params.optString("method", "onTrigger"),
+                    params.optString("arg", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "plugin_call_failed"));
+            }
+            return okResp(id, r);
+        }
+        return errResp(id, "unknown_method: " + method);
+    }
+
+    private static JSONObject okResp(int32 id, JSONObject result) {
+        return new JSONObject()
+                .put("id", id)
+                .put("ok", true)
+                .put("result", result != None ? result : new JSONObject());
+    }
+
+    private static JSONObject errResp(int32 id, String error) {
+        return new JSONObject()
+                .put("id", id)
+                .put("ok", false)
+                .put("error", error != None ? error : "error");
+    }
+
+    private static int32 readInt32(JSONObject obj, String key, int32 fallback) {
+        if (obj == None or (not obj.has(key)) or obj.isNull(key)) {
+            return fallback;
+        }
+        try {
+            return obj.getInt32(key);
+        } catch (Exception e1) {
+            try {
+                return (int32) obj.getFp64(key);
+            } catch (Exception e2) {
+                return fallback;
+            }
+        }
+    }
+
+    private static String safeMsg(Exception e) {
+        if (e == None) {
+            return "error";
+        }
+        String m = e.getMessage();
+        return (m != None and (not m.isEmpty())) ? m : "error";
+    }
+}
