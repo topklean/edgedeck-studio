@@ -145,11 +145,10 @@ test("Studio Macros tab, contextual links and OBS conversion are wired", () => {
     assert.ok(tab.includes("browseFileForStepParam"));
     const canvas = fs.readFileSync(path.join(ROOT, "studio/StudioMacroNodeCanvas.qml"), "utf8");
     assert.ok(canvas.includes("macroNodeCanvas"));
-    assert.ok(canvas.includes("import QtQuick.Shapes"));
-    assert.ok(canvas.includes("PathCubic"));
+    assert.ok(canvas.includes("cablesViewportCanvas"));
+    assert.ok(canvas.includes("drawBezierCable"));
     assert.ok(canvas.includes("disconnectEdgeRequested"));
     assert.ok(canvas.includes("connectSelectedNodesRequested"));
-    assert.ok(canvas.includes("linkPreviewShape.x2"));
     assert.ok(canvas.includes("moveNodesRequested"));
     assert.ok(canvas.includes("boxSelecting"));
 });
