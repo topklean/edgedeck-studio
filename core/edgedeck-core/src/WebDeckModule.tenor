@@ -1,13 +1,17 @@
 import tenor.net.http.Response;
 
 /**
- * EdgeDeck Core (Jalon 5) — Built-in responsive Web / PWA Deck client (Lot 17).
+ * EdgeDeck Core (Jalon 5+) — Interactive responsive Web / PWA Deck client.
  * Served directly by `edgedeck-core` on `GET /deck` & `GET /deck/manifest.json`,
- * communicating live over the native WebSocket JSON-RPC bus (`ws://<host>:<port>/ws`).
+ * communicating live over the native WebSocket JSON-RPC bus (`ws://<host>:<port>/ws`):
+ *   - Tab 1: Deck (Profile switcher, Macro pads, OBS scenes)
+ *   - Tab 2: Audio (Live PipeWire mixer faders & mute toggles)
+ *   - Tab 3: Media (Live MPRIS player controls)
+ *   - Tab 4: System (CPU, RAM, GPU/VRAM, Disk, Network, TCP, SIMD & Plugins)
  */
 public final class WebDeckModule {
     public static Response serveManifest() {
-        String json = "{\"name\":\"EdgeDeck Studio\",\"short_name\":\"EdgeDeck\",\"start_url\":\"/deck\",\"display\":\"standalone\",\"background_color\":\"#0c0f18\",\"theme_color\":\"#6366f1\"}";
+        String json = "{\"name\":\"EdgeDeck Studio\",\"short_name\":\"EdgeDeck\",\"start_url\":\"/deck\",\"display\":\"standalone\",\"background_color\":\"#0a0d14\",\"theme_color\":\"#6366f1\"}";
         return Response.bytes(json.toUtf8(), "application/manifest+json; charset=utf-8");
     }
 
@@ -17,41 +21,89 @@ public final class WebDeckModule {
             + "<link rel='manifest' href='/deck/manifest.json'>"
             + "<title>EdgeDeck Web</title>"
             + "<style>"
-            + ":root{--bg:#0c0f18;--panel:#141926;--card:#1b2234;--accent:#6366f1;--ok:#22c55e;--txt:#f1f5f9;--mut:#94a3b8;--bd:#2a334a}"
-            + "*{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}"
-            + "body{margin:0;background:var(--bg);color:var(--txt);padding:14px}"
-            + "header{display:flex;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--bd);border-radius:12px;padding:12px 16px;margin-bottom:14px}"
-            + ".badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#1e293b;border:1px solid var(--bd)}"
-            + ".dot{width:8px;height:8px;border-radius:50%;background:#ef4444}.dot.on{background:var(--ok)}"
-            + ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}"
-            + ".card{background:var(--panel);border:1px solid var(--bd);border-radius:12px;padding:14px}"
-            + "h2{margin:0 0 10px;font-size:14px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}"
-            + ".kpi{font-size:24px;font-weight:800;margin:4px 0}"
-            + ".row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}"
-            + "button{background:var(--card);color:var(--txt);border:1px solid var(--bd);border-radius:10px;padding:12px 14px;font-size:13px;font-weight:700;cursor:pointer;min-height:44px}"
+            + ":root{--bg:#0a0d14;--panel:#131826;--card:#1a2133;--accent:#6366f1;--ok:#22c55e;--warn:#f59e0b;--err:#ef4444;--txt:#f1f5f9;--mut:#94a3b8;--bd:#263047}"
+            + "*{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent}"
+            + "body{margin:0;background:var(--bg);color:var(--txt);padding:12px 12px 76px;min-height:100vh}"
+            + "header{display:flex;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--bd);border-radius:14px;padding:10px 14px;margin-bottom:12px}"
+            + ".brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px}"
+            + ".badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#1a2234;border:1px solid var(--bd)}"
+            + ".dot{width:8px;height:8px;border-radius:50%;background:var(--err)}.dot.on{background:var(--ok)}"
+            + ".tab{display:none}.tab.active{display:block}"
+            + ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}"
+            + ".pads{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}"
+            + ".card{background:var(--panel);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:10px}"
+            + "h2{margin:0 0 10px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}"
+            + ".kpi{font-size:22px;font-weight:800;margin:2px 0}"
+            + ".sub{font-size:12px;color:var(--mut)}"
+            + ".row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}"
+            + "button{background:var(--card);color:var(--txt);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;font-size:13px;font-weight:700;cursor:pointer;min-height:46px;transition:transform .08s}"
             + "button.primary{background:var(--accent);border-color:var(--accent);color:#fff}"
-            + "button:active{transform:scale(.97)}"
-            + "pre{background:#090c14;border:1px solid var(--bd);border-radius:8px;padding:8px;font-size:11px;color:#cbd5e1;overflow:auto;max-height:140px;margin:8px 0 0}"
+            + "button.danger{background:#2b151a;border-color:#7f1d1d;color:#fca5a5}"
+            + "button:active{transform:scale(.96)}"
+            + ".pad{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:84px;padding:10px;border-radius:14px;background:var(--card);border:1.5px solid var(--bd);font-weight:700;font-size:13px}"
+            + ".audio-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #1d2538}"
+            + ".audio-row:last-child{border-bottom:none}"
+            + ".audio-name{flex:0 0 130px;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}"
+            + "input[type=range]{flex:1;accent-color:var(--accent);height:28px}"
+            + ".vol-pct{width:42px;text-align:right;font-size:12px;font-weight:700;color:var(--accent)}"
+            + ".bar{height:6px;background:#1e2639;border-radius:99px;overflow:hidden;margin-top:6px}"
+            + ".bar>i{display:block;height:100%;background:var(--accent);border-radius:99px}"
+            + "nav{position:fixed;left:0;right:0;bottom:0;background:rgba(13,17,28,.96);backdrop-filter:blur(10px);border-top:1px solid var(--bd);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 8px;gap:6px;z-index:20}"
+            + "nav button{min-height:48px;padding:6px;border-radius:10px;font-size:12px;background:transparent;border-color:transparent;color:var(--mut)}"
+            + "nav button.active{background:var(--card);border-color:var(--bd);color:var(--txt)}"
+            + "pre{background:#080b12;border:1px solid var(--bd);border-radius:8px;padding:8px;font-size:11px;color:#cbd5e1;overflow:auto;max-height:130px;margin:8px 0 0}"
             + "</style></head><body>"
-            + "<header><div><strong>EdgeDeck Studio</strong> <span style='color:var(--mut);font-size:12px'>Tenor PWA</span></div>"
+            + "<header><div class='brand'>EdgeDeck <span style='color:var(--accent)'>Web</span></div>"
             + "<div class='badge'><span id='dot' class='dot'></span><span id='st'>Connexion…</span></div></header>"
+            // TAB 1: DECK
+            + "<section id='tab-deck' class='tab active'>"
+            + "<div class='card'><h2>Macros du profil</h2><div id='macros' class='pads'><div class='sub'>Chargement…</div></div></div>"
+            + "<div class='card'><h2>OBS Studio</h2><div id='obs' class='sub'>Déconnecté</div><div id='scenes' class='row' style='margin-top:8px'></div></div>"
+            + "<div class='card'><h2>Profils</h2><div id='profiles' class='row'></div></div>"
+            + "</section>"
+            // TAB 2: AUDIO
+            + "<section id='tab-audio' class='tab'>"
+            + "<div class='card'><h2>Mixeur PipeWire</h2><div id='audio-list'><div class='sub'>Chargement…</div></div></div>"
+            + "</section>"
+            // TAB 3: MEDIA
+            + "<section id='tab-media' class='tab'>"
+            + "<div class='card'><h2>Lecteurs actifs (MPRIS)</h2><div id='media-list'><div class='sub'>Aucun lecteur actif.</div></div></div>"
+            + "</section>"
+            // TAB 4: SYSTEM
+            + "<section id='tab-sys' class='tab'>"
             + "<div class='grid'>"
-            + "<div class='card'><h2>Système (HAL Tenor)</h2><div id='cpu' class='kpi'>-- %</div><div id='ram' style='color:var(--mut);font-size:13px'>RAM --</div></div>"
-            + "<div class='card'><h2>Plugin M07 Sandbox</h2><div class='row'><button class='primary' onclick='triggerPlugin()'>▶ HelloCounter</button><button onclick='benchSimd()'>⚡ Bench SIMD</button></div><pre id='out'>Prêt.</pre></div>"
-            + "<div class='card'><h2>OBS Studio</h2><div id='obs' style='font-size:13px;color:var(--mut)'>Déconnecté</div><div id='scenes' class='row'></div></div>"
+            + "<div class='card'><h2>CPU & Température</h2><div id='cpu' class='kpi'>-- %</div><div id='cpu-sub' class='sub'>--</div><div class='bar'><i id='cpu-bar' style='width:0%'></i></div></div>"
+            + "<div class='card'><h2>Mémoire RAM</h2><div id='ram' class='kpi'>-- %</div><div id='ram-sub' class='sub'>--</div><div class='bar'><i id='ram-bar' style='width:0%'></i></div></div>"
+            + "<div class='card'><h2>GPU & VRAM</h2><div id='gpu' class='kpi'>-- %</div><div id='gpu-sub' class='sub'>--</div><div class='bar'><i id='gpu-bar' style='width:0%'></i></div></div>"
+            + "<div class='card'><h2>Disque & Réseau</h2><div id='disk' class='kpi'>-- %</div><div id='disk-sub' class='sub'>--</div><div class='bar'><i id='disk-bar' style='width:0%'></i></div></div>"
             + "</div>"
+            + "<div class='card'><h2>Outils Tenor Core</h2><div class='row'><button class='primary' onclick='triggerPlugin()'>▶ Plugin M07</button><button onclick='benchSimd()'>⚡ Bench SIMD</button></div><pre id='out'>Prêt.</pre></div>"
+            + "</section>"
+            // BOTTOM NAV
+            + "<nav>"
+            + "<button class='active' onclick=\"showTab('deck',this)\">🎛️ Deck</button>"
+            + "<button onclick=\"showTab('audio',this)\">🎚️ Audio</button>"
+            + "<button onclick=\"showTab('media',this)\">🎵 Média</button>"
+            + "<button onclick=\"showTab('sys',this)\">📊 Système</button>"
+            + "</nav>"
             + "<script>"
-            + "let ws,seq=1,pend={};"
+            + "let ws,seq=1,pend={},curTab='deck',draggingAudio=false;"
+            + "function showTab(name,btn){curTab=name;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));document.getElementById('tab-'+name).classList.add('active');document.querySelectorAll('nav button').forEach(b=>b.classList.remove('active'));btn.classList.add('active');pollNow();}"
             + "function rpc(m,p,cb){const id=seq++;if(cb)pend[id]=cb;if(ws&&ws.readyState===1)ws.send(JSON.stringify({id,method:m,params:p||{}}));}"
             + "function connect(){const proto=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(proto+'://'+location.host+'/ws');"
-            + "ws.onopen=()=>{document.getElementById('dot').classList.add('on');document.getElementById('st').textContent='Connecté';poll();};"
+            + "ws.onopen=()=>{document.getElementById('dot').classList.add('on');document.getElementById('st').textContent='Connecté';loadStatic();pollNow();};"
             + "ws.onclose=()=>{document.getElementById('dot').classList.remove('on');document.getElementById('st').textContent='Reconnexion…';setTimeout(connect,1500);};"
             + "ws.onmessage=(ev)=>{const m=JSON.parse(ev.data);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}if(m.event==='obs.state')renderObs(m.data);};}"
-            + "function poll(){rpc('hal.metrics',{},r=>{if(r.ok&&r.result){document.getElementById('cpu').textContent=r.result.cpuPercent.toFixed(1)+' % CPU';document.getElementById('ram').textContent='RAM '+r.result.memUsedMb+' / '+r.result.memTotalMb+' Mo ('+r.result.memPercent.toFixed(0)+'%) · Temp '+r.result.cpuTempC.toFixed(1)+'°C';}});rpc('obs.status',{},r=>{if(r.ok&&r.result)renderObs(r.result);});}"
+            + "function loadStatic(){rpc('profiles.list',{},r=>{if(!r.ok||!r.result)return;const pEl=document.getElementById('profiles');pEl.innerHTML='';(r.result.profiles||[]).forEach(pr=>{const b=document.createElement('button');b.textContent=pr.name||pr.id;if(pr.active)b.className='primary';b.onclick=()=>rpc('profiles.switch',{id:pr.id},()=>loadStatic());pEl.appendChild(b);});const active=r.result.activeProfileId||'principal';const mPath=(r.result.configDir||'')+'/profiles/'+active+'/macros.json';rpc('macros.load',{path:mPath},mr=>{const box=document.getElementById('macros');box.innerHTML='';const list=(mr.ok&&mr.result&&mr.result.macros&&mr.result.macros.macros)||[];if(!list.length){box.innerHTML=\"<div class='sub'>Aucune macro dans ce profil.</div>\";return;}list.forEach(mc=>{const b=document.createElement('button');b.className='pad';if(mc.color)b.style.borderColor=mc.color;b.innerHTML='<div>'+esc(mc.name||mc.id)+'</div>';b.onclick=()=>rpc('macros.run',{macro:mc});box.appendChild(b);});});});}"
+            + "function pollNow(){if(curTab==='deck')rpc('obs.status',{},r=>{if(r.ok&&r.result)renderObs(r.result);});if(curTab==='audio'&&!draggingAudio)rpc('hal.audio.list',{},r=>{if(r.ok&&r.result)renderAudio(r.result.nodes||[]);});if(curTab==='media')rpc('hal.media.list',{},r=>{if(r.ok&&r.result)renderMedia(r.result.players||[]);});if(curTab==='sys')rpc('hal.monitor.sample',{},r=>{if(r.ok&&r.result)renderSys(r.result);});}"
+            + "function esc(s){return String(s||'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));}"
             + "function renderObs(d){document.getElementById('obs').textContent=d.connected?('Connecté · Scène : '+d.currentScene):'OBS non connecté';const el=document.getElementById('scenes');el.innerHTML='';(d.scenes||[]).forEach(sc=>{const b=document.createElement('button');b.textContent=sc;if(sc===d.currentScene)b.className='primary';b.onclick=()=>rpc('obs.switchScene',{sceneName:sc});el.appendChild(b);});}"
+            + "function renderAudio(nodes){const el=document.getElementById('audio-list');el.innerHTML='';if(!nodes.length){el.innerHTML=\"<div class='sub'>Aucune piste audio.</div>\";return;}nodes.forEach(n=>{const row=document.createElement('div');row.className='audio-row';const pct=Math.round((n.volume||0)*100);const name=document.createElement('div');name.className='audio-name';name.textContent=n.description||n.name;const rng=document.createElement('input');rng.type='range';rng.min=0;rng.max=100;rng.value=Math.min(100,pct);const lbl=document.createElement('div');lbl.className='vol-pct';lbl.textContent=pct+'%';rng.onpointerdown=()=>{draggingAudio=true;};rng.onpointerup=()=>{draggingAudio=false;};rng.oninput=()=>{lbl.textContent=rng.value+'%';rpc('hal.audio.setVolume',{kind:n.kind,id:n.id,volume:Number(rng.value)/100});};const mb=document.createElement('button');mb.textContent=n.muted?'🔇':'🔊';mb.style.minHeight='36px';mb.style.padding='6px 10px';if(n.muted)mb.className='danger';mb.onclick=()=>rpc('hal.audio.setMute',{kind:n.kind,id:n.id,muted:!n.muted},()=>pollNow());row.append(name,rng,lbl,mb);el.appendChild(row);});}"
+            + "function renderMedia(players){const el=document.getElementById('media-list');el.innerHTML='';if(!players.length){el.innerHTML=\"<div class='sub'>Aucun lecteur actif.</div>\";return;}players.forEach(p=>{const box=document.createElement('div');box.style.marginBottom='10px';box.innerHTML='<div style=\"font-weight:700;font-size:15px\">'+esc(p.trackTitle||p.identity)+'</div><div class=\"sub\">'+esc(p.trackArtist||'')+' · '+esc(p.status)+'</div>';const r=document.createElement('div');r.className='row';r.style.marginTop='8px';[['⏮','previous'],[p.isPlaying?'❚❚ Pause':'▶ Lecture','toggle'],['⏭','next']].forEach(([lbl,act])=>{const b=document.createElement('button');b.textContent=lbl;if(act==='toggle')b.className='primary';b.onclick=()=>rpc('hal.media.action',{player:p.dbusName,action:act},()=>setTimeout(pollNow,200));r.appendChild(b);});box.appendChild(r);el.appendChild(box);});}"
+            + "function renderSys(r){document.getElementById('cpu').textContent=(r.cpu||0).toFixed(1)+' %';document.getElementById('cpu-sub').textContent='Température : '+(r.temp>0?r.temp.toFixed(1)+' °C':'--');document.getElementById('cpu-bar').style.width=Math.min(100,r.cpu||0)+'%';document.getElementById('ram').textContent=(r.ram||0).toFixed(1)+' %';document.getElementById('ram-sub').textContent=(r.ram_used||0).toFixed(1)+' / '+(r.ram_total||0).toFixed(1)+' Go';document.getElementById('ram-bar').style.width=Math.min(100,r.ram||0)+'%';document.getElementById('gpu').textContent=(r.gpu>=0?r.gpu.toFixed(0)+' %':'--');document.getElementById('gpu-sub').textContent=(r.gpu_name||'GPU')+' · '+(r.gpu_temp>0?r.gpu_temp.toFixed(0)+' °C':'--')+(r.vram_total>0?' · VRAM '+r.vram.toFixed(1)+'/'+r.vram_total.toFixed(0)+' Go':'');document.getElementById('gpu-bar').style.width=Math.min(100,Math.max(0,r.gpu||0))+'%';document.getElementById('disk').textContent=(r.disk>=0?r.disk.toFixed(1)+' %':'--');document.getElementById('disk-sub').textContent='Libre : '+(r.disk_free||0).toFixed(0)+' Go · RX '+(r.rx||0).toFixed(2)+' / TX '+(r.tx||0).toFixed(2)+' Mo/s';document.getElementById('disk-bar').style.width=Math.min(100,Math.max(0,r.disk||0))+'%';}"
             + "function triggerPlugin(){rpc('plugin.call',{plugin:'hello_counter',method:'onTrigger',arg:'WebDeck'},r=>{document.getElementById('out').textContent=JSON.stringify(r.result||r,null,2);});}"
             + "function benchSimd(){rpc('music.dsp.bench',{samples:262144},r=>{document.getElementById('out').textContent=JSON.stringify(r.result||r,null,2);});}"
-            + "connect();setInterval(poll,2000);"
+            + "connect();setInterval(pollNow,2000);"
             + "</script></body></html>";
         return Response.html(html);
     }

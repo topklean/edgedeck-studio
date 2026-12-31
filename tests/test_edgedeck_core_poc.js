@@ -91,6 +91,8 @@ test("Jalon 1 ProfileModule, TwitchModule, stdio-bridge & QML CoreDaemonClient a
     assert.ok(fs.existsSync(path.join(ROOT, "desktop/qml/Quickshell/DesktopEntries.qml")));
     const dspSrc = fs.readFileSync(path.join(CORE_DIR, "src/MusicDspModule.tenor"), "utf8");
     assert.ok(dspSrc.includes("vector<8, fp32>"));
+    const webSrc = fs.readFileSync(path.join(CORE_DIR, "src/WebDeckModule.tenor"), "utf8");
+    assert.ok(webSrc.includes("tab-audio") && webSrc.includes("tab-media") && webSrc.includes("hal.audio.setVolume") && webSrc.includes("hal.media.action"));
     assert.ok(mainSrc.includes('"/deck"'));
     assert.ok(mainSrc.includes('"/deck/manifest.json"'));
     assert.ok(fs.existsSync(path.join(ROOT, "desktop/CMakeLists.txt")));

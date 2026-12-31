@@ -93,6 +93,18 @@ Singleton {
         return SD.configNeedsMusic(config)
     }
 
+    function _shouldRunHidWorker() {
+        if (lab) return false
+        if (Quickshell.env("EDGE_STREAMDECK_MOCK") === "1") return true
+        if (Quickshell.nativeHidAvailable && typeof Quickshell.enumerateStreamDecks === "function") {
+            try {
+                const devs = Quickshell.enumerateStreamDecks()
+                return Array.isArray(devs) && devs.length > 0
+            } catch (_) {}
+        }
+        return true
+    }
+
     function startup(shellHost) {
         host = shellHost || null
         if (!lab) {
@@ -100,7 +112,7 @@ Singleton {
             pluginDiscovery.running = true
             artworkListProc.running = true
             reloadForProfile()
-            worker.running = true
+            worker.running = _shouldRunHidWorker()
             _ensureMacroWorker()
         }
     }
@@ -2012,6 +2024,17 @@ Singleton {
         repeat: true
         running: runtime.available && runtime.configLoaded && (runtime.physicalDevices.length > 0 || (runtime.host && runtime.host.studioOpen))
         onTriggered: runtime._ensureWeatherKeysFetched(false)
+    }
+
+    // Native libhidapi hotplug watcher: avoids keeping python3 streamdeck_worker.py running
+    // when no physical Stream Deck is connected, and starts it automatically on USB plug-in.
+    Timer {
+        interval: 4000
+        repeat: true
+        running: runtime.started && !runtime.lab && !!Quickshell.nativeHidAvailable && !worker.running
+        onTriggered: {
+            if (runtime._shouldRunHidWorker()) worker.running = true
+        }
     }
 
     // Periodic lightweight sync for PipeWire mute state, live clocks & countdown timers
