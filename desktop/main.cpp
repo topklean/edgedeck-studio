@@ -1,14 +1,16 @@
+#include "QuickshellNative.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QGuiApplication>
-#include <QProcess>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQmlEngine>
 #include <QUrl>
 
-// EdgeDeck Studio (Jalon 5) — Cross-platform native Qt 6 / QML host without Quickshell.
-// Launches the unified Tenor `edgedeck-core` daemon and loads QML views natively on
-// Linux, Windows, and macOS.
+// EdgeDeck Studio (Jalon 5) — Full native Qt 6 / QML host without Quickshell.
+// Registers the native Qt 6 compatibility layer for Quickshell / Quickshell.Io / Wayland / Mpris
+// and loads `shell.qml` directly with all menus, pages, widgets, Studio & Tenor Core daemon.
 int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("EdgeDeck Studio"));
@@ -16,43 +18,31 @@ int main(int argc, char *argv[]) {
 
     const QString rootDir = qEnvironmentVariableIsSet("EDGEDECK_ROOT")
         ? qEnvironmentVariable("EDGEDECK_ROOT")
-        : QDir(QCoreApplication::applicationDirPath() + QStringLiteral("/..")).absolutePath();
+        : QDir(QCoreApplication::applicationDirPath() + QStringLiteral("/../..")).absolutePath();
 
-#ifdef Q_OS_WIN
-    const QString coreBin = rootDir + QStringLiteral("/core/bin/edgedeck-core.exe");
-#else
-    const QString coreBin = rootDir + QStringLiteral("/core/bin/edgedeck-core");
-#endif
-
-    QProcess coreDaemon;
-    if (QFileInfo::exists(coreBin)) {
-        coreDaemon.setProgram(coreBin);
-        coreDaemon.setArguments({
-            QStringLiteral("--host"), QStringLiteral("127.0.0.1"),
-            QStringLiteral("--port"), QStringLiteral("47620"),
-            QStringLiteral("--plugins-dir"), rootDir + QStringLiteral("/core/edgedeck-core/plugins"),
-            QStringLiteral("--cache-dir"), rootDir + QStringLiteral("/.cache/edgedeck-core-plugins")
-        });
-        coreDaemon.start();
+    if (!qEnvironmentVariableIsSet("EDGE_STUDIO_OPEN")) {
+        qputenv("EDGE_STUDIO_OPEN", "1");
     }
 
+    auto *qsSingleton = new QuickshellSingleton(rootDir, &app);
+    qmlRegisterSingletonInstance("Quickshell", 1, 0, "Quickshell", qsSingleton);
+    qmlRegisterType<NativeProcess>("Quickshell.Io", 1, 0, "Process");
+    qmlRegisterType<NativeFileView>("Quickshell.Io", 1, 0, "FileView");
+    qmlRegisterType<NativeSplitParser>("Quickshell.Io", 1, 0, "SplitParser");
+    qmlRegisterType<NativeStdioCollector>("Quickshell.Io", 1, 0, "StdioCollector");
+    qmlRegisterUncreatableType<NativeWlrLayershell>("Quickshell.Wayland", 1, 0, "WlrLayershell", QStringLiteral("Attached only"));
+
     QQmlApplicationEngine engine;
-    engine.rootContext()->setContextProperty(QStringLiteral("edgeDeckRootDir"), rootDir);
-    engine.rootContext()->setContextProperty(QStringLiteral("edgeDeckWsUrl"), QStringLiteral("ws://127.0.0.1:47620/ws"));
+    engine.addImportPath(rootDir + QStringLiteral("/desktop/qml"));
+    engine.addImportPath(rootDir);
 
     const QString qmlEntry = qEnvironmentVariableIsSet("EDGEDECK_QML_ENTRY")
         ? qEnvironmentVariable("EDGEDECK_QML_ENTRY")
-        : (rootDir + QStringLiteral("/desktop/DesktopHost.qml"));
+        : (rootDir + QStringLiteral("/shell.qml"));
+
     engine.load(QUrl::fromLocalFile(qmlEntry));
     if (engine.rootObjects().isEmpty()) {
-        if (coreDaemon.state() == QProcess::Running) coreDaemon.terminate();
         return -1;
     }
-
-    const int rc = app.exec();
-    if (coreDaemon.state() == QProcess::Running) {
-        coreDaemon.terminate();
-        coreDaemon.waitForFinished(1500);
-    }
-    return rc;
+    return app.exec();
 }

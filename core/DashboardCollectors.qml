@@ -7,6 +7,7 @@ QtObject {
     required property bool needsSystem
     required property bool needsTwitch
     required property bool needsObs
+    property var coreDaemon: null
     property var i18n: null
     function tr(key, fallbackText) {
         if (typeof i18n !== "undefined" && i18n && typeof i18n.t === "function") return i18n.t(key, null, fallbackText)
@@ -302,6 +303,31 @@ QtObject {
         if (needsTwitch && !twitchProc.running) twitchProc.running = true
         if (needsObs && !obsProc.running) obsProc.running = true
     }
+    readonly property Timer coreHalTimer: Timer {
+        interval: 1500
+        repeat: true
+        running: collectors.needsSystem && !!(collectors.coreDaemon && collectors.coreDaemon.ready)
+        onTriggered: {
+            if (!collectors.coreDaemon || !collectors.coreDaemon.ready) return
+            collectors.coreDaemon.rpcCall("hal.metrics", {}, function(resp) {
+                if (!resp || !resp.ok || !resp.result) return
+                const r = resp.result
+                const prev = collectors.metrics && typeof collectors.metrics === "object" ? collectors.metrics : ({})
+                const merged = Object.assign({}, prev, {
+                    cpu: typeof r.cpuPercent === "number" ? Math.round(r.cpuPercent * 10) / 10 : prev.cpu,
+                    ram_pct: typeof r.memPercent === "number" ? Math.round(r.memPercent * 10) / 10 : prev.ram_pct,
+                    ram_used_gb: typeof r.memUsedMb === "number" ? Math.round((r.memUsedMb / 1024.0) * 10) / 10 : prev.ram_used_gb,
+                    ram_total_gb: typeof r.memTotalMb === "number" ? Math.round((r.memTotalMb / 1024.0) * 10) / 10 : prev.ram_total_gb,
+                    uptime_sec: typeof r.uptimeSec === "number" ? r.uptimeSec : prev.uptime_sec
+                })
+                if (typeof r.cpuTempC === "number" && r.cpuTempC > 0) merged.cpu_temp = Math.round(r.cpuTempC * 10) / 10
+                collectors.metrics = merged
+                if (typeof merged.cpu === "number")
+                    collectors.cpuHistory = collectors.cpuHistory.concat([merged.cpu]).slice(-60)
+            })
+        }
+    }
+
     readonly property Timer watchdog: Timer {
         interval: 5000
         repeat: true

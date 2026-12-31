@@ -583,6 +583,7 @@ ShellRoot {
     DashboardCollectors {
         id: collectors
         i18n: i18nService
+        coreDaemon: coreDaemonClient
         needsSystem: root.needsSystem
         needsTwitch: root.needsTwitch
         needsObs: root.obsActive

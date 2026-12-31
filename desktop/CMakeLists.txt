@@ -9,6 +9,8 @@ find_package(Qt6 REQUIRED COMPONENTS Gui Quick Qml QuickControls2)
 
 qt_add_executable(edgedeck-desktop
     main.cpp
+    QuickshellNative.h
+    QuickshellNative.cpp
 )
 
 target_link_libraries(edgedeck-desktop PRIVATE
