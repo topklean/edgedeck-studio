@@ -33,4 +33,10 @@ fi
     "core/edgedeck-core/src"
 
 chmod +x "$OUT"
-ls -lh "$OUT"
+for candidate in "$SDK/bin/tenor-stdlib.folio" "$SDK/lib/tenor-stdlib.folio"; do
+    if [[ -f "$candidate" ]]; then
+        cp -f "$candidate" "$(dirname "$OUT")/tenor-stdlib.folio"
+        break
+    fi
+done
+ls -lh "$OUT" "$(dirname "$OUT")/tenor-stdlib.folio" 2>/dev/null || ls -lh "$OUT"

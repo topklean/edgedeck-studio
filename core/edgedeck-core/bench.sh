@@ -4,10 +4,20 @@ cd "$(dirname "$0")/../.."
 
 BIN="core/bin/edgedeck-core"
 PORT="${1:-47629}"
+SDK="${TENOR_SDK:-tenor}"
 
 if [[ ! -x "$BIN" ]]; then
     echo "Building edgedeck-core first..."
     ./core/edgedeck-core/build.sh
+fi
+
+if [[ -z "${TENOR_STDLIB:-}" ]]; then
+    for candidate in "core/bin/tenor-stdlib.folio" "$SDK/bin/tenor-stdlib.folio" "$SDK/lib/tenor-stdlib.folio"; do
+        if [[ -f "$candidate" ]]; then
+            export TENOR_STDLIB="$PWD/$candidate"
+            break
+        fi
+    done
 fi
 
 echo "=== 1. One-shot CLI test (core.ping + plugin.list + plugin.call) ==="
