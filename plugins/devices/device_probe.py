@@ -436,14 +436,18 @@ def read_display(run, env):
         return backend, 'error', []
 
 
-def probe(run=read_command, drm=Path('/sys/class/drm'), env=None, qt_edge=None, read_features=True):
+def probe(run=read_command, drm=Path('/sys/class/drm'), env=None, qt_edge=None, read_features=True, skip_ddc=False):
     backend, display_state, displays = read_display(run, os.environ if env is None else env)
     edids = read_edids(drm)
     edid_state = 'ok' if edids else 'unavailable'
-    ddc_state, raw = run(['ddcutil', 'detect'], 12)
-    ddcs = parse_detect(raw) if ddc_state in ('ok', 'error') else []
-    if ddcs and ddc_state == 'error':
-        ddc_state = 'partial'
+    if skip_ddc:
+        ddc_state, raw = 'skipped', ''
+        ddcs = []
+    else:
+        ddc_state, raw = run(['ddcutil', 'detect'], 12)
+        ddcs = parse_detect(raw) if ddc_state in ('ok', 'error') else []
+        if ddcs and ddc_state == 'error':
+            ddc_state = 'partial'
     # More than one product, duplicate connectors or conflicting serials: never guess.
     sources = {'display': display_state, 'niri': display_state if backend == 'Niri' else 'unsupported', 'edid': edid_state, 'ddc': ddc_state}
     groups = [displays, edids, ddcs]
@@ -506,9 +510,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--request', type=int, default=0)
     parser.add_argument('--qt-edge', default='')
+    parser.add_argument('--skip-ddc', action='store_true', default=False)
     args = parser.parse_args()
     if not 0 <= args.request <= 2**31-1:
         parser.error('invalid request')
     if args.qt_edge and not CONNECTOR.fullmatch(args.qt_edge):
         parser.error('invalid Qt connector')
-    print(json.dumps({**probe(qt_edge=args.qt_edge), 'request': args.request}, ensure_ascii=True, allow_nan=False, separators=(',', ':')))
+    print(json.dumps({**probe(qt_edge=args.qt_edge, skip_ddc=args.skip_ddc), 'request': args.request}, ensure_ascii=True, allow_nan=False, separators=(',', ':')))

@@ -80,7 +80,9 @@ QtObject {
         }
     }
     readonly property Process worker: Process {
-        command: ["python3", "-B", Quickshell.shellDir + "/plugins/devices/device_probe.py", "--request", String(adapter.requestToken), "--qt-edge", adapter.qtEdgeName]
+        command: Quickshell.env("EDGE_PROBE_DDC") === "1"
+            ? ["python3", "-B", Quickshell.shellDir + "/plugins/devices/device_probe.py", "--request", String(adapter.requestToken), "--qt-edge", adapter.qtEdgeName]
+            : ["python3", "-B", Quickshell.shellDir + "/plugins/devices/device_probe.py", "--request", String(adapter.requestToken), "--qt-edge", adapter.qtEdgeName, "--skip-ddc"]
         stdout: SplitParser {
             onRead: line => {
                 if (!adapter.accepting || !adapter.active || adapter.requestedKey !== adapter.sourceKey) return
