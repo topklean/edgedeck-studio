@@ -555,6 +555,11 @@ Rectangle {
         }
         StudioTab {
             header: studioHeader
+            tabId: "macros"
+            text: studioHeader.tr("studio.tabs.macros", null, "Macros")
+        }
+        StudioTab {
+            header: studioHeader
             tabId: "drawer"
             text: studioHeader.tr("studio.tabs.drawer", null, "Tiroir")
         }

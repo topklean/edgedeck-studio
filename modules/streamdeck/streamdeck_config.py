@@ -292,7 +292,23 @@ def _normalize_macro_steps(raw_steps: object) -> list[dict]:
             delay_ms = max(0, min(60000, int(round(float(item.get("delayMs", 0))))))
         except (TypeError, ValueError):
             delay_ms = 0
-        out.append({"actionType": act, "params": params, "delayMs": delay_ms})
+        enabled = item.get("enabled", True) is not False
+        note = str(item.get("note") or "").strip()[:120]
+        step_obj = {"actionType": act, "params": params, "delayMs": delay_ms, "enabled": enabled}
+        nid = str(item.get("nid") or "").strip()[:48]
+        if nid:
+            step_obj["nid"] = nid
+        if note:
+            step_obj["note"] = note
+        raw_ui = item.get("ui")
+        if isinstance(raw_ui, dict) and "x" in raw_ui and "y" in raw_ui:
+            try:
+                ux = max(-4000, min(12000, int(round(float(raw_ui["x"])))))
+                uy = max(-4000, min(12000, int(round(float(raw_ui["y"])))))
+                step_obj["ui"] = {"x": ux, "y": uy}
+            except (TypeError, ValueError):
+                pass
+        out.append(step_obj)
     return out
 
 
@@ -309,15 +325,24 @@ def normalize_macros(data: object) -> dict:
             continue
         seen.add(mid)
         mode = "switch" if m.get("mode") == "switch" else "sequence"
-        out.append({
+        entry = {
             "id": mid,
             "name": (str(m.get("name") or f"Macro {idx}").strip()[:64]) or f"Macro {idx}",
             "mode": mode,
             "labelA": str(m.get("labelA") or "").strip()[:32],
             "labelB": str(m.get("labelB") or "").strip()[:32],
+            "icon": str(m.get("icon") or "").strip()[:160],
+            "color": str(m.get("color") or "").strip()[:16],
+            "category": str(m.get("category") or "").strip()[:40],
+            "description": str(m.get("description") or "").strip()[:180],
             "steps": _normalize_macro_steps(m.get("steps")),
             "stepsB": _normalize_macro_steps(m.get("stepsB")) if mode == "switch" else [],
-        })
+        }
+        if isinstance(m.get("graph"), dict) and isinstance(m["graph"].get("nodes"), list):
+            entry["graph"] = m["graph"]
+        if mode == "switch" and isinstance(m.get("graphB"), dict) and isinstance(m["graphB"].get("nodes"), list):
+            entry["graphB"] = m["graphB"]
+        out.append(entry)
     return {"schemaVersion": SCHEMA_VERSION, "macros": out}
 
 

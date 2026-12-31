@@ -43,6 +43,11 @@ FloatingWindow {
     function openProfileTransfer(preset) {
         if (profileTransferDialog) profileTransferDialog.openTransfer(preset || ({}))
     }
+    function openMacroEditor(macroId) {
+        studioHeader.selectTabById("macros")
+        if (macrosTabView && typeof macrosTabView.openMacroById === "function")
+            macrosTabView.openMacroById(macroId || "")
+    }
     StudioPreferences {
         id: studioPrefs
         configPath: win.store.configPath
@@ -92,6 +97,7 @@ FloatingWindow {
     function changeZoom(percent) { studioZoom.changeZoom(percent) }
     function changeZoomModifier(value) { studioZoom.changeZoomModifier(value) }
     readonly property bool pagesTab: studioHeader.currentId === "pages"
+    readonly property bool macrosTab: studioHeader.currentId === "macros"
     readonly property bool globalTab: studioHeader.currentId === "global"
     readonly property bool drawerTab: studioHeader.currentId === "drawer"
     readonly property bool accountsTab: studioHeader.currentId === "accounts"
@@ -265,6 +271,12 @@ FloatingWindow {
                     viewportHeight: zoomedUi.height
                     onDeletePageRequested: win.requestDeletion("page", win.store.currentPage)
                     onResetRequested: resetDialog.open()
+                }
+                StudioMacrosTab {
+                    id: macrosTabView
+                    anchors.fill: parent; anchors.margins: 12
+                    visible: win.macrosTab
+                    win: studioRoot.windowContext
                 }
             }
         }

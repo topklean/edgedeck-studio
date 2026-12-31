@@ -476,6 +476,7 @@ ShellRoot {
     function applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad) {
         weatherSvc.profileDir = profileDir || ""
         fileBrowserService.profileDir = profileDir || ""
+        if (streamDeckRuntime) streamDeckRuntime.profileDir = profileDir || ""
         dashboard.allowEmptyPages = false
         dashboard.reloadFromPath(dashboardPath)
         if (profileManager.lastMessage) dashboard.status = profileManager.lastMessage

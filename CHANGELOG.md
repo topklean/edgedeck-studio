@@ -2,6 +2,21 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.26` (2026-12-31)
+
+### Éditeur de macros nodal 3 colonnes & backend natif Tenor (`StudioMacrosTab`, `StudioMacroNodeCanvas`, `MacroWorker.tenor`)
+- **Backend natif Tenor (`core/tenor-macro/MacroWorker.tenor`, `core/build-tenor.sh`, `modules/streamdeck/runtime/StreamDeckRuntime.qml`)** :
+  - Worker JSON-lines persistant compilé en `core/bin/macro_worker` (auto-compilé à la demande, fallback transparent JS/Python) assurant le chargement/sauvegarde atomique de `profiles/<id>/macros.json` et le séquenceur multi-thread natif avec temporisation interruptible par tranches de 50 ms (`ping`, `load`, `save`, `run`, `cancel` + événements live `macro_started` / `macro_step` / `macro_wait` / `macro_done`).
+  - Vrai modèle de graphe rétro-compatible (`graph` / `graphB` : `nodes[]` + `edges[]`) dans `core/MacroRegistry.js` compilant automatiquement le chemin relié depuis `▶ Départ` vers `steps[]` tout en préservant les cartes non reliées et leurs positions `ui.x`/`ui.y`.
+- **Nouvel onglet dédié `Macros` dans Studio (`studio/StudioMacrosTab.qml`, `studio/StudioMacroNodeCanvas.qml`, `studio/StudioHeader.qml`, `studio/StudioWindow.qml`)** :
+  - **Colonne gauche (Bibliothèque)** : création `+ Séquence` / `+ Bascule A/B`, recherche, filtres de mode, pastilles couleur, compteur d'utilisation (`×N` sur touches Stream Deck et widgets Deck), duplication, confirmation avant suppression si utilisée, et badge moteur `Tenor`.
+  - **Colonne centrale (Canvas nodal interactif & Test live)** : grille de points GPU tuilée + unique `Canvas` viewport-only pour tous les câbles Bézier cubiques fléchés (trait continu & pointillé fiables, zéro flèche fantôme), nœud fixe `▶ Départ` (`État A`/`État B`), clic partout sur une carte pour sélectionner, déplacement uniquement via la barre de titre (solo ou sélection multiple), sélection multiple par rectangle (clic gauche sur le fond) + `Ctrl+Clic`, bouton **`⛓ Relier (L)`** et raccourci `L`, coupure de lien par clic câble (`×` / `Suppr`) ou clic droit sur port, panoramique clic droit/milieu/`Espace`, zoom molette centré sur le curseur, boutons **▶ Tester / ■ Arrêter** avec surbrillance verte en temps réel, et raccourcis (`Suppr`, `Ctrl+A`, `Ctrl+D`, `L`, `F`, `Esc`).
+  - **Colonne droite (Catalogue d'actions & Propriétés d'étape)** : catalogue catégorisé avec recherche instantanée, inspecteur complet d'étape, bouton **Parcourir…** relié au `FileBrowserService` Tenor (`sys_open` / `sys_command`), temporisation post-étape et note.
+- **Rappels contextuels & conversion OBS (`studio/StudioMacroEditor.qml`, `studio/StudioObsMacroProperties.qml`, `studio/StudioPluginActionProperties.qml`, `modules/streamdeck/StreamDeckPagesEditor.qml`)** :
+  - Bouton **« Ouvrir dans l'éditeur de macros ↗ »** depuis l'inspecteur des touches Stream Deck et widgets Deck `Macro` / `Macro bascule`.
+  - Bouton **« Convertir en macro partagée ↗ »** sur les widgets `Macro OBS` hérités (conversion non destructive de toutes les étapes OBS).
+- **Localisation & validation** : EN/FR complets (`i18n/en.js`, `i18n/fr.js`), `tests/test_macro_editor.js` (`9` tests), `tests/test_streamdeck.js` (`140`), `tests/test_i18n.js`, `scripts/test-qml.py lint` et `tenorc --fast --emit-ll-only core/tenor-macro` **PASS** ; règles permanentes `AGENTS.md` actualisées (`git worktree` + suivi orthographe).
+
 ## `0.8.25` (2026-12-30)
 
 ### Explorateur de fichiers / dossiers Core natif Tenor (`FileBrowserService` + `FileBrowserOverlay`)

@@ -1,7 +1,7 @@
 // Consume only the validated M01 registry. No service is exposed by this host.
 function contributions(registry) {
     if (!registry || registry.apiVersion !== 1 || !Array.isArray(registry.plugins)) return []
-    const ids = ["pages", "global", "drawer", "accounts"]
+    const ids = ["pages", "macros", "global", "drawer", "accounts"]
     const validId = value => typeof value === "string" && /^[a-z][a-z0-9_-]{0,63}$/.test(value)
     const result = []
     for (const plugin of registry.plugins) {
