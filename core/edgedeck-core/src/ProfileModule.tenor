@@ -9,9 +9,10 @@ import tenor.json.JSONObject;
 /**
  * EdgeDeck Core (Jalon 1) — Native Profile & Schema 1 Dashboard persistence authority.
  *
- * Strictly preserves the existing `~/.config/edge-deck-studio/` layout:
- *   - `profiles.json` (`active`, `profiles[]`)
- *   - `profiles/<id>/dashboard.json` (Schema 1, zero destructive migration)
+ * Strictly preserves the real EdgeDeck Studio `~/.config/edge-deck-studio/` layout:
+ *   - `profiles.json`: `{"schemaVersion": 1, "activeProfileId": "principal", "profiles": ["principal", ...]}`
+ *   - `profiles/<id>/profile.json`: `{"id": "...", "name": "..."}`
+ *   - `profiles/<id>/dashboard.json`: Schema 1 dashboard (zero destructive migration)
  */
 public final class ProfileModule {
     public interface ProfileEventSink {
@@ -34,28 +35,32 @@ public final class ProfileModule {
     public JSONObject listProfiles() {
         synchronized (this.lock) {
             JSONObject idx = loadIndexLocked();
+            String activeId = readActiveId(idx);
+            JSONArray ids = extractProfileIds(idx);
+            JSONArray detailed = new JSONArray();
+            for (uint64 i = 0; i < ids.size(); i = i + 1) {
+                String pid = ids.optString(i, "");
+                if (pid.isEmpty()) {
+                    continue;
+                }
+                String name = readProfileNameLocked(pid);
+                detailed.add(new JSONObject()
+                        .put("id", pid)
+                        .put("name", name)
+                        .put("active", pid.equals(activeId)));
+            }
             return new JSONObject()
                     .put("configDir", getConfigDirString())
-                    .put("active", idx.optString("active", "default"))
-                    .put("profiles", idx.optJSONArray("profiles") != None ? idx.optJSONArray("profiles") : new JSONArray());
+                    .put("activeProfileId", activeId)
+                    .put("profiles", detailed);
         }
     }
 
     public JSONObject activeProfileInfo() {
         synchronized (this.lock) {
             JSONObject idx = loadIndexLocked();
-            String activeId = idx.optString("active", "default");
-            String activeName = "Principal";
-            JSONArray list = idx.optJSONArray("profiles");
-            if (list != None) {
-                for (uint64 i = 0; i < list.size(); i = i + 1) {
-                    JSONObject p = list.optJSONObject(i);
-                    if (p != None and p.optString("id", "").equals(activeId)) {
-                        activeName = p.optString("name", activeId);
-                        break;
-                    }
-                }
-            }
+            String activeId = readActiveId(idx);
+            String activeName = readProfileNameLocked(activeId);
             Path pDir = profileDirFor(activeId);
             Path dashPath = pDir.resolve("dashboard.json");
             return new JSONObject()
@@ -75,21 +80,18 @@ public final class ProfileModule {
         JSONObject info;
         synchronized (this.lock) {
             JSONObject idx = loadIndexLocked();
-            JSONArray list = idx.optJSONArray("profiles");
+            JSONArray ids = extractProfileIds(idx);
             boolean found = false;
-            if (list != None) {
-                for (uint64 i = 0; i < list.size(); i = i + 1) {
-                    JSONObject p = list.optJSONObject(i);
-                    if (p != None and p.optString("id", "").equals(targetId)) {
-                        found = true;
-                        break;
-                    }
+            for (uint64 i = 0; i < ids.size(); i = i + 1) {
+                if (ids.optString(i, "").equals(targetId)) {
+                    found = true;
+                    break;
                 }
             }
             if (not found) {
                 return new JSONObject().put("ok", false).put("error", "profile_not_found: " + targetId);
             }
-            idx.put("active", targetId);
+            idx.put("activeProfileId", targetId);
             try {
                 writeJsonAtomic(this.configDir.resolve("profiles.json"), idx);
             } catch (Exception e) {
@@ -107,7 +109,7 @@ public final class ProfileModule {
         synchronized (this.lock) {
             String pid = sanitizeId(rawProfileId);
             if (pid.isEmpty()) {
-                pid = loadIndexLocked().optString("active", "default");
+                pid = readActiveId(loadIndexLocked());
             }
             Path dashPath = profileDirFor(pid).resolve("dashboard.json");
             if (not Files.exists(dashPath)) {
@@ -143,7 +145,7 @@ public final class ProfileModule {
         synchronized (this.lock) {
             pid = sanitizeId(rawProfileId);
             if (pid.isEmpty()) {
-                pid = loadIndexLocked().optString("active", "default");
+                pid = readActiveId(loadIndexLocked());
             }
             dashPath = profileDirFor(pid).resolve("dashboard.json");
             try {
@@ -165,6 +167,83 @@ public final class ProfileModule {
         return this.configDir.resolve("profiles").resolve(profileId);
     }
 
+    private String readProfileNameLocked(String profileId) {
+        Path metaPath = profileDirFor(profileId).resolve("profile.json");
+        if (Files.exists(metaPath)) {
+            try {
+                uint8[] bytes = Files.readAllBytes(metaPath);
+                String text = new String(bytes, StandardCharsets.UTF_8);
+                JSONObject meta = JSON.parse(text).asObject();
+                String nm = meta.optString("name", "").trim();
+                if (not nm.isEmpty()) {
+                    return nm;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return profileId.equals("principal") ? "Principal" : profileId;
+    }
+
+    private static String readActiveId(JSONObject idx) {
+        if (idx == None) {
+            return "principal";
+        }
+        try {
+            String a = idx.optString("activeProfileId", "").trim();
+            if (not a.isEmpty()) {
+                return a;
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            String b = idx.optString("active", "").trim();
+            if (not b.isEmpty()) {
+                return b;
+            }
+        } catch (Exception ignored2) {
+        }
+        return "principal";
+    }
+
+    private static JSONArray extractProfileIds(JSONObject idx) {
+        JSONArray out = new JSONArray();
+        if (idx == None) {
+            out.add("principal");
+            return out;
+        }
+        JSONArray raw = None;
+        try {
+            raw = idx.optJSONArray("profiles");
+        } catch (Exception ignored) {
+        }
+        if (raw != None) {
+            for (uint64 i = 0; i < raw.size(); i = i + 1) {
+                try {
+                    String s = raw.optString(i, "").trim();
+                    if (not s.isEmpty()) {
+                        out.add(s);
+                        continue;
+                    }
+                } catch (Exception ignoredStr) {
+                }
+                try {
+                    JSONObject o = raw.optJSONObject(i);
+                    if (o != None) {
+                        String oid = o.optString("id", "").trim();
+                        if (not oid.isEmpty()) {
+                            out.add(oid);
+                        }
+                    }
+                } catch (Exception ignoredObj) {
+                }
+            }
+        }
+        if (out.size() == 0) {
+            out.add("principal");
+        }
+        return out;
+    }
+
     private JSONObject loadIndexLocked() {
         Path idxPath = this.configDir.resolve("profiles.json");
         if (Files.exists(idxPath)) {
@@ -172,16 +251,17 @@ public final class ProfileModule {
                 uint8[] bytes = Files.readAllBytes(idxPath);
                 String text = new String(bytes, StandardCharsets.UTF_8);
                 JSONObject parsed = JSON.parse(text).asObject();
-                if (parsed.optJSONArray("profiles") != None) {
+                if (parsed.has("profiles")) {
                     return parsed;
                 }
             } catch (Exception ignored) {
             }
         }
         JSONArray defList = new JSONArray();
-        defList.add(new JSONObject().put("id", "default").put("name", "Principal"));
+        defList.add("principal");
         return new JSONObject()
-                .put("active", "default")
+                .put("schemaVersion", 1)
+                .put("activeProfileId", "principal")
                 .put("profiles", defList);
     }
 

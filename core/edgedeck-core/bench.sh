@@ -33,9 +33,10 @@ rm -rf "$TMP_CFG"
 echo ""
 echo "=== 2. Daemon startup, RAM (VmRSS / RssAnon) & WebSocket JSON-RPC benchmark ==="
 LOG_FILE="$(mktemp)"
-"$BIN" --host 127.0.0.1 --port "$PORT" > "$LOG_FILE" 2>&1 &
+TMP_DAEMON_CFG="$(mktemp -d)"
+"$BIN" --host 127.0.0.1 --port "$PORT" --config-dir "$TMP_DAEMON_CFG" > "$LOG_FILE" 2>&1 &
 PID=$!
-trap 'kill "$PID" 2>/dev/null || true; rm -f "$LOG_FILE"' EXIT
+trap 'kill "$PID" 2>/dev/null || true; rm -rf "$LOG_FILE" "$TMP_DAEMON_CFG"' EXIT
 
 for _ in $(seq 1 50); do
     if grep -q '"core.ready"' "$LOG_FILE" 2>/dev/null; then
