@@ -22,6 +22,8 @@ Rectangle {
     property var allCandidates: []
     property var selectedNodeIds: []
     property string selectedEdgeId: ""
+    property bool canPaste: false
+    property bool showMinimap: true
     property bool isSwitchMode: false
     property bool editingStateB: false
     property bool activeMacroRunning: false
@@ -39,6 +41,12 @@ Rectangle {
     signal disconnectEdgeRequested(string edgeId)
     signal removeNodesRequested(var nodeIds)
     signal duplicateNodesRequested(var nodeIds)
+    signal copyNodesRequested(var nodeIds)
+    signal pasteNodesRequested(real worldX, real worldY)
+    signal addNodeAtRequested(string actionType, var paramsObj, real worldX, real worldY)
+    signal createFrameRequested(var nodeIds, real worldX, real worldY)
+    signal updateFrameRequested(string frameId, var patchObj)
+    signal removeFrameRequested(string frameId)
     signal toggleNodesEnabledRequested(var nodeIds, bool enabled)
     signal updateNodeParamsRequested(string nodeId, var paramsObj)
     signal autoLayoutRequested()
@@ -56,6 +64,7 @@ Rectangle {
 
     readonly property var nodesList: (graph && Array.isArray(graph.nodes)) ? graph.nodes : []
     readonly property var edgesList: (graph && Array.isArray(graph.edges)) ? graph.edges : []
+    readonly property var framesList: (graph && Array.isArray(graph.frames)) ? graph.frames : []
     readonly property var nodeById: {
         const map = Object.create(null)
         for (let i = 0; i < nodesList.length; ++i) {
@@ -78,11 +87,22 @@ Rectangle {
     property real canvasZoom: 1.0
     property bool spacePressed: false
 
-    // Smooth GPU live drag delta for single or multi-selected nodes
+    // Smooth GPU live drag delta for single or multi-selected nodes (and frame dragging)
     property var liveDragMap: ({})     // { [nodeId]: true }
     property real liveDragDeltaX: 0
     property real liveDragDeltaY: 0
     property bool isDraggingNodes: false
+    property string draggingFrameId: ""
+    property real draggingFrameDX: 0
+    property real draggingFrameDY: 0
+    property string resizingFrameId: ""
+    property real resizingFrameDW: 0
+    property real resizingFrameDH: 0
+    property string editingFrameTitleId: ""
+
+    // Context menu world coordinates
+    property real ctxWorldX: 240
+    property real ctxWorldY: 120
 
     // Interactive cable linking state
     property bool linkingActive: false
@@ -104,6 +124,7 @@ Rectangle {
 
     function repaintCables() {
         if (cablesViewportCanvas) cablesViewportCanvas.requestPaint()
+        if (minimapCanvas && showMinimap) minimapCanvas.requestPaint()
     }
 
     onGraphChanged: repaintCables()
@@ -295,6 +316,16 @@ Rectangle {
                 duplicateNodesRequested(selectedNodeIds.slice())
                 event.accepted = true
             }
+        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_C) {
+            if (Array.isArray(selectedNodeIds) && selectedNodeIds.length > 0) {
+                copyNodesRequested(selectedNodeIds.slice())
+                event.accepted = true
+            }
+        } else if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_V) {
+            if (canPaste) {
+                pasteNodesRequested(NaN, NaN)
+                event.accepted = true
+            }
         } else if (event.key === Qt.Key_F && !(event.modifiers & Qt.ControlModifier)) {
             frameAll()
             event.accepted = true
@@ -406,6 +437,12 @@ Rectangle {
                 const hitEdge = canvasRoot.findEdgeAtWorldPoint(wx, wy)
                 if (hitEdge) canvasRoot.selectionChangedRequested([], hitEdge)
                 else canvasRoot.selectionChangedRequested([], "")
+            } else if (!moved && mouse.button === Qt.RightButton) {
+                canvasRoot.ctxWorldX = Math.max(0, (mouse.x - canvasRoot.panX) / canvasRoot.canvasZoom)
+                canvasRoot.ctxWorldY = Math.max(0, (mouse.y - canvasRoot.panY) / canvasRoot.canvasZoom)
+                contextMenuPopup.x = Math.min(canvasRoot.width - contextMenuPopup.width - 8, Math.max(8, mouse.x))
+                contextMenuPopup.y = Math.min(canvasRoot.height - contextMenuPopup.height - 8, Math.max(8, mouse.y))
+                contextMenuPopup.open()
             }
             panning = false
             canvasRoot.boxSelecting = false
@@ -423,6 +460,248 @@ Rectangle {
         onWheel: event => {
             const delta = event.angleDelta.y > 0 ? 0.1 : -0.1
             canvasRoot.setZoomAt(canvasRoot.canvasZoom + delta, event.x, event.y)
+        }
+    }
+
+    // Visual Comment / Grouping Frames layer (behind cables & cards, z: 2)
+    Item {
+        id: framesLayer
+        x: canvasRoot.panX
+        y: canvasRoot.panY
+        width: 1
+        height: 1
+        z: 2
+        scale: canvasRoot.canvasZoom
+        transformOrigin: Item.TopLeft
+
+        Repeater {
+            model: canvasRoot.framesList
+            delegate: Rectangle {
+                id: frameRect
+                required property var modelData
+                objectName: "macroNodeFrame-" + modelData.id
+                readonly property string fid: modelData.id
+                readonly property color fCol: modelData.color || "#6366f1"
+                readonly property bool isDraggingThis: canvasRoot.draggingFrameId === fid
+                readonly property bool isResizingThis: canvasRoot.resizingFrameId === fid
+
+                x: modelData.x + (isDraggingThis ? canvasRoot.draggingFrameDX : 0)
+                y: modelData.y + (isDraggingThis ? canvasRoot.draggingFrameDY : 0)
+                width: Math.max(200, modelData.width + (isResizingThis ? canvasRoot.resizingFrameDW : 0))
+                height: Math.max(140, modelData.height + (isResizingThis ? canvasRoot.resizingFrameDH : 0))
+                radius: 10
+                color: Qt.rgba(fCol.r, fCol.g, fCol.b, 0.08)
+                border.width: 1.5
+                border.color: Qt.rgba(fCol.r, fCol.g, fCol.b, 0.45)
+
+                // Frame header bar (drag moves frame + all cards inside!)
+                Rectangle {
+                    id: frameHeader
+                    anchors { left: parent.left; right: parent.right; top: parent.top }
+                    height: 30
+                    radius: 9
+                    color: Qt.rgba(frameRect.fCol.r, frameRect.fCol.g, frameRect.fCol.b, 0.22)
+                    Rectangle {
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                        height: 8
+                        color: parent.color
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        property real startWX: 0
+                        property real startWY: 0
+                        property bool moved: false
+                        property var containedIds: []
+
+                        onDoubleClicked: {
+                            canvasRoot.editingFrameTitleId = frameRect.fid
+                        }
+                        onPressed: mouse => {
+                            canvasRoot.forceActiveFocus()
+                            const pt = mapToItem(framesLayer, mouse.x, mouse.y)
+                            startWX = pt.x
+                            startWY = pt.y
+                            moved = false
+                            // Collect nodes whose center lies inside this frame
+                            const inside = []
+                            const fx1 = frameRect.modelData.x
+                            const fy1 = frameRect.modelData.y
+                            const fx2 = fx1 + frameRect.modelData.width
+                            const fy2 = fy1 + frameRect.modelData.height
+                            for (let i = 0; i < canvasRoot.nodesList.length; ++i) {
+                                const n = canvasRoot.nodesList[i]
+                                const cx = canvasRoot.nodeVisualX(n.id) + canvasRoot.nodeWidth * 0.5
+                                const cy = canvasRoot.nodeVisualY(n.id) + canvasRoot.nodeHeight(n.id) * 0.5
+                                if (cx >= fx1 && cx <= fx2 && cy >= fy1 && cy <= fy2) inside.push(n.id)
+                            }
+                            containedIds = inside
+                        }
+                        onPositionChanged: mouse => {
+                            if (!pressed) return
+                            const pt = mapToItem(framesLayer, mouse.x, mouse.y)
+                            const dx = pt.x - startWX
+                            const dy = pt.y - startWY
+                            if (!moved && (Math.abs(dx) > 3 || Math.abs(dy) > 3)) {
+                                moved = true
+                                canvasRoot.draggingFrameId = frameRect.fid
+                                if (containedIds.length > 0) {
+                                    const dmap = Object.create(null)
+                                    for (let i = 0; i < containedIds.length; ++i) dmap[containedIds[i]] = true
+                                    canvasRoot.liveDragMap = dmap
+                                    canvasRoot.isDraggingNodes = true
+                                }
+                            }
+                            if (moved) {
+                                canvasRoot.draggingFrameDX = dx
+                                canvasRoot.draggingFrameDY = dy
+                                if (containedIds.length > 0) {
+                                    canvasRoot.liveDragDeltaX = dx
+                                    canvasRoot.liveDragDeltaY = dy
+                                }
+                            }
+                        }
+                        onReleased: {
+                            if (moved) {
+                                const nx = Math.max(0, Math.round((frameRect.modelData.x + canvasRoot.draggingFrameDX) / 16) * 16)
+                                const ny = Math.max(0, Math.round((frameRect.modelData.y + canvasRoot.draggingFrameDY) / 16) * 16)
+                                const posMap = Object.create(null)
+                                for (let i = 0; i < containedIds.length; ++i) {
+                                    const id = containedIds[i]
+                                    const n = canvasRoot.nodeById[id]
+                                    const bx = (n && n.ui) ? n.ui.x : 224
+                                    const by = (n && n.ui) ? n.ui.y : 72
+                                    posMap[id] = {
+                                        x: Math.max(0, Math.round((bx + canvasRoot.draggingFrameDX) / 16) * 16),
+                                        y: Math.max(0, Math.round((by + canvasRoot.draggingFrameDY) / 16) * 16)
+                                    }
+                                }
+                                canvasRoot.draggingFrameId = ""
+                                canvasRoot.draggingFrameDX = 0
+                                canvasRoot.draggingFrameDY = 0
+                                canvasRoot.isDraggingNodes = false
+                                canvasRoot.liveDragMap = ({})
+                                canvasRoot.liveDragDeltaX = 0
+                                canvasRoot.liveDragDeltaY = 0
+                                canvasRoot.updateFrameRequested(frameRect.fid, { x: nx, y: ny })
+                                if (containedIds.length > 0) canvasRoot.moveNodesRequested(posMap)
+                            }
+                            containedIds = []
+                        }
+                        onCanceled: {
+                            canvasRoot.draggingFrameId = ""
+                            canvasRoot.draggingFrameDX = 0
+                            canvasRoot.draggingFrameDY = 0
+                            canvasRoot.isDraggingNodes = false
+                            canvasRoot.liveDragMap = ({})
+                            canvasRoot.liveDragDeltaX = 0
+                            canvasRoot.liveDragDeltaY = 0
+                            containedIds = []
+                        }
+                    }
+
+                    RowLayout {
+                        anchors { fill: parent; leftMargin: 8; rightMargin: 6 }
+                        spacing: 6
+
+                        // Color cycler dot
+                        Rectangle {
+                            width: 12; height: 12; radius: 6
+                            color: frameRect.fCol
+                            border.width: 1; border.color: "#ffffff"
+                            MouseArea {
+                                anchors.fill: parent
+                                anchors.margins: -3
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    const pal = MacroReg.DEFAULT_MACRO_COLORS
+                                    const curIdx = pal.indexOf(frameRect.modelData.color)
+                                    const nextCol = pal[(curIdx + 1) % pal.length]
+                                    canvasRoot.updateFrameRequested(frameRect.fid, { color: nextCol })
+                                }
+                            }
+                        }
+
+                        Text {
+                            visible: canvasRoot.editingFrameTitleId !== frameRect.fid
+                            Layout.fillWidth: true
+                            text: frameRect.modelData.title
+                            color: canvasRoot.colors.text
+                            font.pixelSize: 12
+                            font.bold: true
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+
+                        TextField {
+                            visible: canvasRoot.editingFrameTitleId === frameRect.fid
+                            Layout.fillWidth: true
+                            implicitHeight: 22; font.pixelSize: 11
+                            color: canvasRoot.colors.text
+                            text: frameRect.modelData.title
+                            background: StudioControlBackground { owner: parent; ink: canvasRoot.colors; down: false; focused: parent.activeFocus; radius: 4 }
+                            onVisibleChanged: if (visible) { forceActiveFocus(); selectAll() }
+                            onEditingFinished: {
+                                const t = text.trim()
+                                if (t && t !== frameRect.modelData.title)
+                                    canvasRoot.updateFrameRequested(frameRect.fid, { title: t })
+                                canvasRoot.editingFrameTitleId = ""
+                            }
+                        }
+
+                        StudioButton {
+                            implicitWidth: 20; implicitHeight: 20; font.pixelSize: 11
+                            leftPadding: 0; rightPadding: 0
+                            text: "×"
+                            onClicked: canvasRoot.removeFrameRequested(frameRect.fid)
+                        }
+                    }
+                }
+
+                // Bottom-right resize handle
+                Rectangle {
+                    width: 14; height: 14; radius: 3
+                    anchors { right: parent.right; bottom: parent.bottom; margins: 2 }
+                    color: resizeMouse.containsMouse ? frameRect.fCol : Qt.rgba(frameRect.fCol.r, frameRect.fCol.g, frameRect.fCol.b, 0.4)
+                    MouseArea {
+                        id: resizeMouse
+                        anchors.fill: parent
+                        anchors.margins: -4
+                        hoverEnabled: true
+                        cursorShape: Qt.SizeFDiagCursor
+                        property real startWX: 0
+                        property real startWY: 0
+                        onPressed: mouse => {
+                            const pt = mapToItem(framesLayer, mouse.x, mouse.y)
+                            startWX = pt.x
+                            startWY = pt.y
+                            canvasRoot.resizingFrameId = frameRect.fid
+                            canvasRoot.resizingFrameDW = 0
+                            canvasRoot.resizingFrameDH = 0
+                        }
+                        onPositionChanged: mouse => {
+                            if (!pressed) return
+                            const pt = mapToItem(framesLayer, mouse.x, mouse.y)
+                            canvasRoot.resizingFrameDW = pt.x - startWX
+                            canvasRoot.resizingFrameDH = pt.y - startWY
+                        }
+                        onReleased: {
+                            const nw = Math.max(200, Math.round((frameRect.modelData.width + canvasRoot.resizingFrameDW) / 16) * 16)
+                            const nh = Math.max(140, Math.round((frameRect.modelData.height + canvasRoot.resizingFrameDH) / 16) * 16)
+                            canvasRoot.resizingFrameId = ""
+                            canvasRoot.resizingFrameDW = 0
+                            canvasRoot.resizingFrameDH = 0
+                            canvasRoot.updateFrameRequested(frameRect.fid, { width: nw, height: nh })
+                        }
+                        onCanceled: {
+                            canvasRoot.resizingFrameId = ""
+                            canvasRoot.resizingFrameDW = 0
+                            canvasRoot.resizingFrameDH = 0
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -1152,6 +1431,17 @@ Rectangle {
                 onClicked: canvasRoot.connectSelectedNodesRequested(canvasRoot.selectedNodeIds.slice())
             }
             StudioButton {
+                objectName: "macroNodeGroupSelectedBtn"
+                implicitHeight: 24; font.pixelSize: 11
+                text: "▢ " + canvasRoot.tr("macroEditor.node.groupSelected", null, "Grouper")
+                onClicked: canvasRoot.createFrameRequested(canvasRoot.selectedNodeIds.slice(), NaN, NaN)
+            }
+            StudioButton {
+                implicitHeight: 24; font.pixelSize: 11
+                text: "⎘ " + canvasRoot.tr("macroEditor.node.copy", null, "Copier")
+                onClicked: canvasRoot.copyNodesRequested(canvasRoot.selectedNodeIds.slice())
+            }
+            StudioButton {
                 implicitHeight: 24; font.pixelSize: 11
                 text: "⧉ " + canvasRoot.tr("macroEditor.duplicateMacro", null, "Dupliquer")
                 onClicked: canvasRoot.duplicateNodesRequested(canvasRoot.selectedNodeIds.slice())
@@ -1211,6 +1501,234 @@ Rectangle {
                 implicitHeight: 24; font.pixelSize: 11
                 text: canvasRoot.tr("macroEditor.node.resetView", null, "Centrer")
                 onClicked: canvasRoot.frameAll()
+            }
+            StudioButton {
+                objectName: "macroNodeToggleMinimapBtn"
+                implicitHeight: 24; font.pixelSize: 11
+                highlighted: canvasRoot.showMinimap
+                text: canvasRoot.tr("macroEditor.node.minimapBtn", null, "Carte")
+                onClicked: canvasRoot.showMinimap = !canvasRoot.showMinimap
+            }
+        }
+    }
+
+    // Interactive Minimap (bottom-right)
+    Rectangle {
+        id: minimapContainer
+        objectName: "macroNodeMinimap"
+        visible: canvasRoot.showMinimap && canvasRoot.nodesList.length > 0
+        anchors { right: parent.right; bottom: parent.bottom; margins: 10 }
+        width: 184
+        height: 116
+        radius: 8
+        z: 30
+        color: Qt.rgba(canvasRoot.colors.panel.r, canvasRoot.colors.panel.g, canvasRoot.colors.panel.b, 0.90)
+        border.width: 1
+        border.color: canvasRoot.colors.border
+        clip: true
+
+        function computeBounds() {
+            let minX = canvasRoot.startNodeX - 40
+            let minY = canvasRoot.startNodeY - 40
+            let maxX = canvasRoot.startNodeX + canvasRoot.startNodeWidth + 40
+            let maxY = canvasRoot.startNodeY + canvasRoot.startNodeHeight + 40
+            for (let i = 0; i < canvasRoot.nodesList.length; ++i) {
+                const n = canvasRoot.nodesList[i]
+                const nx = canvasRoot.nodeVisualX(n.id)
+                const ny = canvasRoot.nodeVisualY(n.id)
+                const nh = canvasRoot.nodeHeight(n.id)
+                if (nx - 40 < minX) minX = nx - 40
+                if (ny - 40 < minY) minY = ny - 40
+                if (nx + canvasRoot.nodeWidth + 40 > maxX) maxX = nx + canvasRoot.nodeWidth + 40
+                if (ny + nh + 40 > maxY) maxY = ny + nh + 40
+            }
+            for (let j = 0; j < canvasRoot.framesList.length; ++j) {
+                const f = canvasRoot.framesList[j]
+                if (f.x - 20 < minX) minX = f.x - 20
+                if (f.y - 20 < minY) minY = f.y - 20
+                if (f.x + f.width + 20 > maxX) maxX = f.x + f.width + 20
+                if (f.y + f.height + 20 > maxY) maxY = f.y + f.height + 20
+            }
+            const spanW = Math.max(480, maxX - minX)
+            const spanH = Math.max(300, maxY - minY)
+            const scale = Math.min((width - 12) / spanW, (height - 12) / spanH)
+            const offX = (width - spanW * scale) * 0.5 - minX * scale
+            const offY = (height - spanH * scale) * 0.5 - minY * scale
+            return { scale: scale, offX: offX, offY: offY }
+        }
+
+        function panToMinimapPoint(mx, my) {
+            const b = computeBounds()
+            const worldX = (mx - b.offX) / b.scale
+            const worldY = (my - b.offY) / b.scale
+            canvasRoot.panX = canvasRoot.width * 0.5 - worldX * canvasRoot.canvasZoom
+            canvasRoot.panY = canvasRoot.height * 0.5 - worldY * canvasRoot.canvasZoom
+        }
+
+        Canvas {
+            id: minimapCanvas
+            anchors.fill: parent
+            onPaint: {
+                const ctx = getContext("2d")
+                ctx.clearRect(0, 0, width, height)
+                const b = minimapContainer.computeBounds()
+
+                // Frames
+                for (let f = 0; f < canvasRoot.framesList.length; ++f) {
+                    const fr = canvasRoot.framesList[f]
+                    ctx.fillStyle = Qt.rgba(0.39, 0.40, 0.95, 0.16)
+                    ctx.strokeStyle = fr.color || "#6366f1"
+                    ctx.lineWidth = 1
+                    ctx.fillRect(b.offX + fr.x * b.scale, b.offY + fr.y * b.scale, fr.width * b.scale, fr.height * b.scale)
+                    ctx.strokeRect(b.offX + fr.x * b.scale, b.offY + fr.y * b.scale, fr.width * b.scale, fr.height * b.scale)
+                }
+
+                // Start node
+                ctx.fillStyle = String(canvasRoot.colors.accent)
+                ctx.fillRect(
+                    b.offX + canvasRoot.startNodeX * b.scale,
+                    b.offY + canvasRoot.startNodeY * b.scale,
+                    Math.max(6, canvasRoot.startNodeWidth * b.scale),
+                    Math.max(4, canvasRoot.startNodeHeight * b.scale)
+                )
+
+                // Step nodes
+                for (let i = 0; i < canvasRoot.nodesList.length; ++i) {
+                    const n = canvasRoot.nodesList[i]
+                    const nx = canvasRoot.nodeVisualX(n.id)
+                    const ny = canvasRoot.nodeVisualY(n.id)
+                    const nh = canvasRoot.nodeHeight(n.id)
+                    const catId = typeof canvasRoot.categoryForActionFn === "function" ? canvasRoot.categoryForActionFn(n.actionType) : "system"
+                    const catCol = typeof canvasRoot.categoryColorFn === "function" ? canvasRoot.categoryColorFn(catId) : canvasRoot.colors.accent
+                    const isSel = canvasRoot.isNodeSelected(n.id)
+                    const isLive = canvasRoot.isLiveBranch && canvasRoot.runningNodeId === n.id
+                    ctx.fillStyle = isLive ? "#22c55e" : String(catCol)
+                    const rx = b.offX + nx * b.scale
+                    const ry = b.offY + ny * b.scale
+                    const rw = Math.max(8, canvasRoot.nodeWidth * b.scale)
+                    const rh = Math.max(5, nh * b.scale)
+                    ctx.fillRect(rx, ry, rw, rh)
+                    if (isSel) {
+                        ctx.strokeStyle = "#ffffff"
+                        ctx.lineWidth = 1.2
+                        ctx.strokeRect(rx, ry, rw, rh)
+                    }
+                }
+
+                // Current viewport rectangle
+                const vpWorldX = -canvasRoot.panX / canvasRoot.canvasZoom
+                const vpWorldY = -canvasRoot.panY / canvasRoot.canvasZoom
+                const vpWorldW = canvasRoot.width / canvasRoot.canvasZoom
+                const vpWorldH = canvasRoot.height / canvasRoot.canvasZoom
+                ctx.strokeStyle = String(canvasRoot.colors.accent)
+                ctx.fillStyle = Qt.rgba(canvasRoot.colors.accent.r, canvasRoot.colors.accent.g, canvasRoot.colors.accent.b, 0.12)
+                ctx.lineWidth = 1.2
+                const vx = b.offX + vpWorldX * b.scale
+                const vy = b.offY + vpWorldY * b.scale
+                const vw = vpWorldW * b.scale
+                const vh = vpWorldH * b.scale
+                ctx.fillRect(vx, vy, vw, vh)
+                ctx.strokeRect(vx, vy, vw, vh)
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onPressed: mouse => minimapContainer.panToMinimapPoint(mouse.x, mouse.y)
+            onPositionChanged: mouse => { if (pressed) minimapContainer.panToMinimapPoint(mouse.x, mouse.y) }
+        }
+    }
+
+    // Right-click canvas context menu
+    Popup {
+        id: contextMenuPopup
+        objectName: "macroNodeContextMenu"
+        width: 224
+        padding: 6
+        modal: false
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        background: Rectangle {
+            radius: 9
+            color: canvasRoot.colors.panel
+            border.width: 1.5
+            border.color: canvasRoot.colors.accent
+        }
+        contentItem: ColumnLayout {
+            spacing: 4
+            StudioButton {
+                Layout.fillWidth: true; implicitHeight: 28; font.pixelSize: 12
+                enabled: canvasRoot.nodesList.length < MacroReg.MAX_STEPS
+                text: "+ " + canvasRoot.tr("macroEditor.node.ctxAddDelay", null, "Pause (1 s) ici")
+                onClicked: {
+                    contextMenuPopup.close()
+                    canvasRoot.addNodeAtRequested("macro_delay", { ms: 1000 }, canvasRoot.ctxWorldX, canvasRoot.ctxWorldY)
+                }
+            }
+            StudioButton {
+                Layout.fillWidth: true; implicitHeight: 28; font.pixelSize: 12
+                enabled: canvasRoot.nodesList.length < MacroReg.MAX_STEPS
+                text: "+ " + canvasRoot.tr("macroEditor.node.ctxAddPulse", null, "Aller-retour OBS ici")
+                onClicked: {
+                    contextMenuPopup.close()
+                    canvasRoot.addNodeAtRequested("obs_source_pulse", { ms: 2000 }, canvasRoot.ctxWorldX, canvasRoot.ctxWorldY)
+                }
+            }
+            StudioButton {
+                Layout.fillWidth: true; implicitHeight: 28; font.pixelSize: 12
+                text: "+ " + canvasRoot.tr("macroEditor.node.ctxOpenCatalog", null, "Ouvrir le catalogue…")
+                onClicked: {
+                    contextMenuPopup.close()
+                    canvasRoot.openCatalogRequested()
+                }
+            }
+            StudioButton {
+                visible: canvasRoot.canPaste
+                Layout.fillWidth: true; implicitHeight: 28; font.pixelSize: 12
+                highlighted: true
+                text: "📋 " + canvasRoot.tr("macroEditor.node.ctxPasteHere", null, "Coller ici (Ctrl+V)")
+                onClicked: {
+                    contextMenuPopup.close()
+                    canvasRoot.pasteNodesRequested(canvasRoot.ctxWorldX, canvasRoot.ctxWorldY)
+                }
+            }
+            StudioButton {
+                Layout.fillWidth: true; implicitHeight: 28; font.pixelSize: 12
+                text: "▢ " + (canvasRoot.selectedNodeIds.length > 0
+                    ? canvasRoot.tr("macroEditor.node.ctxGroupSelection", null, "Grouper la sélection")
+                    : canvasRoot.tr("macroEditor.node.ctxAddFrame", null, "Nouveau groupe ici"))
+                onClicked: {
+                    contextMenuPopup.close()
+                    canvasRoot.createFrameRequested(canvasRoot.selectedNodeIds.slice(), canvasRoot.ctxWorldX, canvasRoot.ctxWorldY)
+                }
+            }
+            Rectangle { Layout.fillWidth: true; height: 1; color: canvasRoot.colors.border }
+            StudioButton {
+                Layout.fillWidth: true; implicitHeight: 26; font.pixelSize: 11
+                text: canvasRoot.tr("macroEditor.node.ctxSelectAll", null, "Tout sélectionner (Ctrl+A)")
+                enabled: canvasRoot.nodesList.length > 0
+                onClicked: {
+                    contextMenuPopup.close()
+                    canvasRoot.selectionChangedRequested(canvasRoot.nodesList.map(n => n.id), "")
+                }
+            }
+            StudioButton {
+                Layout.fillWidth: true; implicitHeight: 26; font.pixelSize: 11
+                text: canvasRoot.tr("macroEditor.node.autoLayout", null, "Aligner")
+                enabled: canvasRoot.nodesList.length > 0
+                onClicked: {
+                    contextMenuPopup.close()
+                    canvasRoot.autoLayoutRequested()
+                }
+            }
+            StudioButton {
+                Layout.fillWidth: true; implicitHeight: 26; font.pixelSize: 11
+                text: canvasRoot.tr("macroEditor.node.resetView", null, "Centrer")
+                onClicked: {
+                    contextMenuPopup.close()
+                    canvasRoot.frameAll()
+                }
             }
         }
     }

@@ -3046,5 +3046,16 @@ var data = {
   "macroEditor.node.dragTip": "Titre = déplacer · Fond gauche = sélection multiple · Clic droit/milieu = panoramique · Clic câble = couper",
   "macroEditor.node.unlinkedTag": "Non reliée",
   "macroEditor.node.multiSelected": "{count} cartes",
-  "macroEditor.node.connectSelected": "Relier (L)"
+  "macroEditor.node.connectSelected": "Relier (L)",
+  "macroEditor.node.groupSelected": "Grouper",
+  "macroEditor.node.copy": "Copier",
+  "macroEditor.node.minimapBtn": "Carte",
+  "macroEditor.node.defaultFrameTitle": "Groupe {index}",
+  "macroEditor.node.ctxAddDelay": "Pause (1 s) ici",
+  "macroEditor.node.ctxAddPulse": "Aller-retour OBS ici",
+  "macroEditor.node.ctxOpenCatalog": "Ouvrir le catalogue…",
+  "macroEditor.node.ctxPasteHere": "Coller ici (Ctrl+V)",
+  "macroEditor.node.ctxGroupSelection": "Grouper la sélection",
+  "macroEditor.node.ctxAddFrame": "Nouveau groupe ici",
+  "macroEditor.node.ctxSelectAll": "Tout sélectionner (Ctrl+A)"
 }

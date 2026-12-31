@@ -2,6 +2,17 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.27` (2026-12-31)
+
+### Éditeur de macros nodal — Lot B (Menu contextuel, Copier/Coller, Minimap, Groupes visuels)
+- **Canvas nodal (`studio/StudioMacroNodeCanvas.qml`, `studio/StudioMacrosTab.qml`, `core/MacroRegistry.js`)** :
+  - **Menu contextuel clic droit** sur le fond du canvas (*+ Pause (1 s) ici*, *+ Aller-retour OBS ici*, *+ Ouvrir le catalogue…*, *Coller ici*, *Grouper la sélection / Nouveau groupe ici*, *Tout sélectionner*, *Aligner*, *Centrer*) sans interférer avec le panoramique clic droit glissé.
+  - **Copier / Coller (`Ctrl+C` / `Ctrl+V`)** de cartes avec préservation des liens internes, y compris entre macros ou entre État A et État B.
+  - **Mini-carte (*Minimap*) interactive** (`184×116 px`, affichable/masquable via le bouton `Carte`) avec aperçu live des groupes, cartes et rectangle viewport, cliquable/glissable pour déplacer la caméra.
+  - **Cadres visuels de regroupement (`graph.frames[]`)** : création via **`▢ Grouper`** ou clic droit, déplacement d'un groupe emmenant automatiquement les cartes à l'intérieur, renommage par double-clic, changement de couleur, redimensionnement et persistance rétro-compatible dans `macros.json`.
+  - Ajout de `/.worktrees/` au `.gitignore` pour le workflow `git worktree`.
+- **Localisation & validation** : EN/FR complets (`i18n/en.js`, `i18n/fr.js`), `tests/test_macro_editor.js` (`10` tests), `tests/test_streamdeck.js` (`140`), `tests/test_i18n.js` et `qmllint` **PASS**.
+
 ## `0.8.26` (2026-12-31)
 
 ### Éditeur de macros nodal 3 colonnes & backend natif Tenor (`StudioMacrosTab`, `StudioMacroNodeCanvas`, `MacroWorker.tenor`)
