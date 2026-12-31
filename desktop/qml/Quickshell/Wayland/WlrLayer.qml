@@ -2,8 +2,10 @@ pragma Singleton
 import QtQml
 
 QtObject {
-    readonly property int Background: 0
-    readonly property int Bottom: 1
-    readonly property int Top: 2
-    readonly property int Overlay: 3
+    enum Value {
+        Background = 0,
+        Bottom = 1,
+        Top = 2,
+        Overlay = 3
+    }
 }

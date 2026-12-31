@@ -2,7 +2,9 @@ pragma Singleton
 import QtQml
 
 QtObject {
-    readonly property int Mono: 0
-    readonly property int FrontLeft: 1
-    readonly property int FrontRight: 2
+    enum Value {
+        Mono = 0,
+        FrontLeft = 1,
+        FrontRight = 2
+    }
 }
