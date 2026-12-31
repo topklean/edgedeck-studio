@@ -1,7 +1,7 @@
 # Module `studio`
 
 ## Points d’entrée
-`StudioWindow.qml`, `StudioHeader.qml`, `StudioProfileDialog.qml`, `StudioProfileTransferDialog.qml`, `StudioPages.qml`, `StudioPageList.qml`, `StudioPageIconDialog.qml`, `StudioIconThemes.qml`, `StudioIconThemeSettings.qml`, `PageIconLogic.js`, `StudioCanvasCatalog.qml`, `StudioCatalog.js`, `StudioWidgetProperties.qml`, `StudioFold.qml`, `StudioComboBox.qml`, `StudioZoomController.qml`, `StudioPreferences.qml`, `StudioPalette.js`, `GlobalSettings.qml`, `AppearanceSettings.qml`, `DrawerSettings.qml`, `AccountSettings.qml`, `StudioTabHost.qml`.
+`StudioWindow.qml`, `StudioHeader.qml`, `StudioMacrosTab.qml`, `StudioMacroNodeCanvas.qml`, `StudioMacroEditor.qml`, `StudioProfileDialog.qml`, `StudioProfileTransferDialog.qml`, `StudioPages.qml`, `StudioPageList.qml`, `StudioPageIconDialog.qml`, `StudioIconThemes.qml`, `StudioIconThemeSettings.qml`, `PageIconLogic.js`, `StudioCanvasCatalog.qml`, `StudioCatalog.js`, `StudioWidgetProperties.qml`, `StudioFold.qml`, `StudioComboBox.qml`, `StudioZoomController.qml`, `StudioPreferences.qml`, `StudioPalette.js`, `GlobalSettings.qml`, `AppearanceSettings.qml`, `DrawerSettings.qml`, `AccountSettings.qml`, `StudioTabHost.qml`.
 
 ## État & invariants
 - **Profils (H2 / B1 / T1)** : sélecteur actif `studioProfileSelector` remplaçant le titre statique (compact `< 1050 px`), menu déroulant avec compteurs temps réel, bascule en 1 clic, `StudioProfileDialog` (créer, cloner sélectif, renommer, supprimer) et `StudioProfileTransferDialog` (copier/déplacer pages, widgets, comptes, playlists, réglages + raccourcis sur lignes de pages `pageRowTransfer_*` et inspecteur `transferWidgetButton`).
