@@ -47,15 +47,16 @@ StudioSection {
     function virtualDecksForPage(pid) {
         if (win && win.store) win.store.revision
         if (sdRuntime) sdRuntime.configRevision
-        if (!pid || !win || !win.store || !win.store.items) return []
-        const items = win.store.items(pid)
-        if (!Array.isArray(items) || items.length === 0) return []
+        if (!pid || !win || !win.store || !win.store.widgets) return []
+        const widgetsModel = win.store.widgets
+        const count = widgetsModel.count || 0
+        if (count === 0) return []
         const cfg = sdRuntime && sdRuntime.config && sdRuntime.config.devices ? sdRuntime.config.devices : null
         const serials = cfg ? Object.keys(cfg) : []
         const out = []
-        for (let i = 0; i < items.length; ++i) {
-            const it = items[i]
-            if (!it || it.kind !== "streamdeck_pad") continue
+        for (let i = 0; i < count; ++i) {
+            const it = widgetsModel.get(i)
+            if (!it || String(it.pid || "") !== String(pid) || it.kind !== "streamdeck_pad") continue
             let wanted = ""
             try {
                 const prefs = JSON.parse(StreamDeckPad.effective(win.store, it.wid))
@@ -1088,8 +1089,6 @@ StudioSection {
                 if (!moved) {
                     resetDragState()
                     if (commit && pid && win.store.choosePage) {
-                        if (win && typeof win.closeInlineStreamDeck === "function")
-                            win.closeInlineStreamDeck()
                         win.store.choosePage(pid)
                         win.store.selectedWidget = ""
                     }
@@ -1290,7 +1289,11 @@ StudioSection {
                         return listPanel.resolvePageIcon(pageRow.pageIconKey)
                     }
                     readonly property bool hasPageIcon: !!(resolvedIcon && resolvedIcon.found && resolvedIcon.source)
-                    readonly property var virtualDecks: listPanel.virtualDecksForPage(pid)
+                    readonly property var virtualDecks: {
+                        if (win && win.store) win.store.revision
+                        if (listPanel.sdRuntime) listPanel.sdRuntime.configRevision
+                        return listPanel.virtualDecksForPage(pid)
+                    }
                     readonly property int subDecksHeight: virtualDecks.length > 0
                         ? (listPanel.subSectionTopGap + virtualDecks.length * listPanel.subRowHeight + (virtualDecks.length - 1) * listPanel.subRowSpacing)
                         : 0
@@ -1374,7 +1377,7 @@ StudioSection {
                             leftPadding: 26
                             rightPadding: pageRow.hasPageIcon ? 50 : 28
                             text: pageRow.name
-                            selected: pageRow.isSelected && !(listPanel.win && listPanel.win.inlineStreamDeckSerial && listPanel.win.inlineStreamDeckSerial.length > 0)
+                            selected: pageRow.isSelected
                             background: Rectangle {
                                 radius: 10
                                 color: pageRow.isDragged
@@ -1470,8 +1473,6 @@ StudioSection {
                             onClicked: {
                                 listPanel.editingPid = ""
                                 listPanel.clearQuickHoverActions()
-                                if (listPanel.win && typeof listPanel.win.closeInlineStreamDeck === "function")
-                                    listPanel.win.closeInlineStreamDeck()
                                 win.store.choosePage(pageRow.pid)
                                 win.store.selectedWidget = ""
                                 forceActiveFocus()
@@ -1750,12 +1751,6 @@ StudioSection {
                                     required property int index
                                     width: subDecksCol.width
                                     height: listPanel.subRowHeight
-                                    readonly property bool isInlineActive: !!(
-                                        listPanel.win
-                                        && listPanel.win.inlineStreamDeckSerial
-                                        && listPanel.win.inlineStreamDeckSerial.length > 0
-                                        && listPanel.win.inlineStreamDeckWidgetId === modelData.wid
-                                    )
 
                                     // Tree connector lines anchoring this sub-button visually to its parent page
                                     Rectangle {
@@ -1764,16 +1759,16 @@ StudioSection {
                                         width: 1.5
                                         height: (subDeckWrap.index === 0 ? listPanel.subSectionTopGap : listPanel.subRowSpacing)
                                             + (subDeckWrap.index < pageRow.virtualDecks.length - 1 ? subDeckWrap.height : Math.round(subDeckWrap.height * 0.5))
-                                        color: subDeckWrap.isInlineActive ? listPanel.editorColors.accent : listPanel.editorColors.border
-                                        opacity: subDeckWrap.isInlineActive ? 0.9 : 0.65
+                                        color: subDeckBtn.hovered ? listPanel.editorColors.accent : listPanel.editorColors.border
+                                        opacity: subDeckBtn.hovered ? 0.9 : 0.65
                                     }
                                     Rectangle {
                                         x: 11
                                         y: Math.round(subDeckWrap.height * 0.5)
                                         width: 8
                                         height: 1.5
-                                        color: subDeckWrap.isInlineActive ? listPanel.editorColors.accent : listPanel.editorColors.border
-                                        opacity: subDeckWrap.isInlineActive ? 0.9 : 0.65
+                                        color: subDeckBtn.hovered ? listPanel.editorColors.accent : listPanel.editorColors.border
+                                        opacity: subDeckBtn.hovered ? 0.9 : 0.65
                                     }
 
                                     Button {
@@ -1792,23 +1787,20 @@ StudioSection {
                                         onClicked: {
                                             listPanel.editingPid = ""
                                             listPanel.clearQuickHoverActions()
-                                            if (listPanel.win && typeof listPanel.win.openInlineStreamDeck === "function") {
-                                                listPanel.win.openInlineStreamDeck(
-                                                    subDeckWrap.modelData.pid,
-                                                    subDeckWrap.modelData.wid,
-                                                    subDeckWrap.modelData.serial
+                                            if (listPanel.win && typeof listPanel.win.openStreamDeckEditorFromDeck === "function") {
+                                                listPanel.win.openStreamDeckEditorFromDeck(
+                                                    subDeckWrap.modelData.serial,
+                                                    subDeckWrap.modelData.pid
                                                 )
                                             }
                                         }
                                         background: Rectangle {
                                             radius: 8
-                                            color: subDeckWrap.isInlineActive ? listPanel.editorColors.selected
-                                                : subDeckBtn.down ? listPanel.editorColors.pressed
+                                            color: subDeckBtn.down ? listPanel.editorColors.pressed
                                                 : subDeckBtn.hovered ? listPanel.editorColors.hover
                                                 : listPanel.editorColors.surface
                                             border.width: 1
-                                            border.color: subDeckWrap.isInlineActive ? listPanel.editorColors.accent
-                                                : subDeckBtn.hovered ? listPanel.editorColors.border : "transparent"
+                                            border.color: subDeckBtn.hovered ? listPanel.editorColors.accent : listPanel.editorColors.border
                                             Behavior on color { ColorAnimation { duration: 110 } }
                                             Behavior on border.color { ColorAnimation { duration: 110 } }
                                         }
@@ -1824,7 +1816,7 @@ StudioSection {
                                                 layer.enabled: subDeckBtn.visible
                                                 layer.effect: MultiEffect {
                                                     colorization: 1
-                                                    colorizationColor: subDeckWrap.isInlineActive
+                                                    colorizationColor: subDeckBtn.hovered
                                                         ? listPanel.editorColors.accentText
                                                         : listPanel.editorColors.muted
                                                     autoPaddingEnabled: false
@@ -1834,8 +1826,7 @@ StudioSection {
                                                 Layout.fillWidth: true
                                                 text: subDeckWrap.modelData.name
                                                 font.pixelSize: 12
-                                                font.bold: subDeckWrap.isInlineActive
-                                                color: subDeckWrap.isInlineActive ? listPanel.editorColors.text : listPanel.editorColors.text
+                                                color: listPanel.editorColors.text
                                                 elide: Text.ElideRight
                                                 textFormat: Text.PlainText
                                             }
@@ -1846,14 +1837,14 @@ StudioSection {
                                                 implicitHeight: 17
                                                 color: listPanel.editorColors.bg
                                                 border.width: 1
-                                                border.color: subDeckWrap.isInlineActive ? listPanel.editorColors.accent : listPanel.editorColors.border
+                                                border.color: subDeckBtn.hovered ? listPanel.editorColors.accent : listPanel.editorColors.border
                                                 Text {
                                                     id: subGridTxt
                                                     anchors.centerIn: parent
                                                     text: subDeckWrap.modelData.gridLabel
                                                     font.pixelSize: 10
                                                     font.bold: true
-                                                    color: subDeckWrap.isInlineActive ? listPanel.editorColors.accentText : listPanel.editorColors.muted
+                                                    color: subDeckBtn.hovered ? listPanel.editorColors.accentText : listPanel.editorColors.muted
                                                     textFormat: Text.PlainText
                                                 }
                                             }
@@ -1863,7 +1854,7 @@ StudioSection {
                                             uiScale: listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1
                                             visible: subDeckBtn.hovered
                                             delay: 350
-                                            text: listPanel.tr("studio.pages.editVirtualDeckTip", null, "Éditer ce Stream Deck virtuel directement dans la page")
+                                            text: listPanel.tr("studio.pages.editVirtualDeckTip", null, "Ouvrir la configuration de ce Stream Deck virtuel")
                                         }
                                     }
                                 }

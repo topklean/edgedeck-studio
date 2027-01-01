@@ -981,9 +981,7 @@ ColumnLayout {
                         }
                     }
 
-                    Item { Layout.fillWidth: true }
-
-                    // Dedicated quick-nav pill: Configure selected virtual Stream Deck (before History pill).
+                    // Dedicated quick-nav pill: Open selected virtual Stream Deck (placed right next to page title).
                     Rectangle {
                         objectName: "canvasStreamDeckNavPill"
                         visible: !!(win.selected && win.selected.kind === "streamdeck_pad" && win.store.ready)
@@ -1006,12 +1004,14 @@ ColumnLayout {
                                 enabled: !!(win.selected && win.selected.kind === "streamdeck_pad" && win.store.ready)
                                 tip: canvasPanel.tr("studio.catalog.configureStreamDeck", null, "Configurer les touches du Stream Deck virtuel")
                                 onClicked: {
-                                    if (win && typeof win.openInlineStreamDeckForWidget === "function" && win.selected)
-                                        win.openInlineStreamDeckForWidget(win.store.currentPage, win.selected.wid)
+                                    if (win && typeof win.openStreamDeckEditorForWidget === "function" && win.selected)
+                                        win.openStreamDeckEditorForWidget(win.store.currentPage, win.selected.wid)
                                 }
                             }
                         }
                     }
+
+                    Item { Layout.fillWidth: true }
 
                     // Pill group: Undo / Redo / Delete.
                     Rectangle {

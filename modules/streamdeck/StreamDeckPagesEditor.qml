@@ -24,7 +24,6 @@ SplitView {
     // Unified device switcher props (same list as StudioPageList / StudioHeader)
     property var deckDisplays: []
     property bool hideDeviceSelector: false
-    property bool inlineEmbedded: false
     property string editedDeckDisplay: ""
     property bool showBackToDeck: false
     signal selectDeviceRequested(var entry)
@@ -1039,7 +1038,7 @@ SplitView {
     readonly property var accentSwatches: SD.ACCENT_SWATCHES
 
     handle: Rectangle {
-        readonly property bool isPagesHandle: !editor.inlineEmbedded && x <= pagesPane.x + pagesPane.width + 14
+        readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 14
         readonly property bool lockHandle: editor.canvasMaximized || ((editor.pagesCollapsed || editor.pagesAnimating) && isPagesHandle)
         readonly property bool activeHandle: !lockHandle && (SplitHandle.pressed || SplitHandle.hovered)
         implicitWidth: 12
@@ -1169,7 +1168,7 @@ SplitView {
     Studio.StudioSection {
         id: pagesPane
         theme: editor.colors
-        visible: !editor.inlineEmbedded && !editor.canvasMaximized
+        visible: !editor.canvasMaximized
         clip: true
         SplitView.preferredWidth: editor.animatedPagesWidth
         SplitView.minimumWidth: (editor.pagesCollapsed || editor.pagesAnimating) ? editor.collapsedPagesWidth : 224
@@ -2143,6 +2142,25 @@ SplitView {
                             Layout.fillWidth: true
                             spacing: 6
 
+                            // Dedicated quick-nav pill: Return to Deck page (placed right next to the Stream Deck page title)
+                            Rectangle {
+                                objectName: "sdBackToDeckPill"
+                                visible: editor.showBackToDeck
+                                Layout.preferredHeight: 34; implicitWidth: sdBackRow.implicitWidth + 8
+                                radius: 9; color: editor.colors.surface; border.width: 1; border.color: editor.colors.accent
+                                RowLayout {
+                                    id: sdBackRow
+                                    anchors.centerIn: parent; spacing: 4
+                                    ActionToolButton {
+                                        objectName: "sdBackToDeckBtn"
+                                        iconFile: "arrow-left.svg"
+                                        active: true
+                                        tip: editor.tr("streamdeck.backToDeckTip", null, "Retourner sur la page du Deck")
+                                        onClicked: editor.backToDeckRequested()
+                                    }
+                                }
+                            }
+
                             // Inline-editable page title (StudioHeading + edit.svg + TextField + check.svg)
                             RowLayout {
                                 spacing: 4
@@ -2232,83 +2250,7 @@ SplitView {
                                 }
                             }
 
-                            // Compact Stream Deck page pills when embedded inline inside Deck Pages view
-                            Row {
-                                visible: editor.inlineEmbedded && editor.pagesList.length > 0
-                                spacing: 4
-                                Repeater {
-                                    model: editor.inlineEmbedded ? editor.pagesList : []
-                                    delegate: Button {
-                                        id: inlineSdPagePill
-                                        required property var modelData
-                                        required property int index
-                                        readonly property bool isCurrent: !!(editor.activePageObj && editor.activePageObj.id === modelData.id)
-                                        implicitHeight: 24
-                                        leftPadding: 8; rightPadding: 8
-                                        hoverEnabled: true; focusPolicy: Qt.NoFocus
-                                        onClicked: if (editor.serial && typeof editor.setDevicePageReal === "function") editor.setDevicePageReal(editor.serial, modelData.id)
-                                        background: Rectangle {
-                                            radius: 6
-                                            color: inlineSdPagePill.isCurrent ? editor.colors.selected
-                                                : inlineSdPagePill.hovered ? editor.colors.hover : editor.colors.surface
-                                            border.width: 1
-                                            border.color: inlineSdPagePill.isCurrent ? editor.colors.accent : editor.colors.border
-                                        }
-                                        contentItem: Text {
-                                            text: String(inlineSdPagePill.modelData.name || ("P" + (inlineSdPagePill.index + 1)))
-                                            color: inlineSdPagePill.isCurrent ? editor.colors.accentText : editor.colors.muted
-                                            font.pixelSize: 11
-                                            font.bold: inlineSdPagePill.isCurrent
-                                            verticalAlignment: Text.AlignVCenter
-                                            horizontalAlignment: Text.AlignHCenter
-                                            textFormat: Text.PlainText
-                                        }
-                                    }
-                                }
-                                Button {
-                                    id: inlineSdAddPageBtn
-                                    visible: editor.inlineEmbedded && editor.pagesList.length < 32 && typeof editor.addPageReal === "function"
-                                    width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
-                                    onClicked: if (editor.serial && typeof editor.addPageReal === "function") editor.addPageReal(editor.serial, "")
-                                    background: Rectangle {
-                                        radius: 6
-                                        color: inlineSdAddPageBtn.hovered ? editor.colors.hover : editor.colors.surface
-                                        border.width: 1; border.color: editor.colors.border
-                                    }
-                                    contentItem: Text {
-                                        text: "+"; font.pixelSize: 13; font.bold: true
-                                        color: inlineSdAddPageBtn.hovered ? editor.colors.accent : editor.colors.muted
-                                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                                    }
-                                    Design.EdgeToolTip {
-                                        palette: editor.colors
-                                        uiScale: editor.win && editor.win.uiScale ? editor.win.uiScale : 1
-                                        visible: inlineSdAddPageBtn.hovered; delay: 300
-                                        text: editor.tr("studio.pages.newPage", null, "Nouvelle page")
-                                    }
-                                }
-                            }
-
                             Item { Layout.fillWidth: true }
-
-                            // Dedicated quick-nav pill: Return to Deck page (placed just before Undo/Redo/Delete)
-                            Rectangle {
-                                objectName: "sdBackToDeckPill"
-                                visible: editor.showBackToDeck
-                                Layout.preferredHeight: 34; implicitWidth: sdBackRow.implicitWidth + 8
-                                radius: 9; color: editor.colors.surface; border.width: 1; border.color: editor.colors.accent
-                                RowLayout {
-                                    id: sdBackRow
-                                    anchors.centerIn: parent; spacing: 4
-                                    ActionToolButton {
-                                        objectName: "sdBackToDeckBtn"
-                                        iconFile: "arrow-left.svg"
-                                        active: true
-                                        tip: editor.tr("streamdeck.backToDeckTip", null, "Retourner sur la page du Deck")
-                                        onClicked: editor.backToDeckRequested()
-                                    }
-                                }
-                            }
 
                             // Pill 1: Undo / Redo | Delete (matches Deck history pill)
                             Rectangle {

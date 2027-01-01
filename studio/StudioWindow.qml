@@ -54,9 +54,6 @@ FloatingWindow {
     }
     property string returnDeckDisplay: ""
     property string returnDeckPageId: ""
-    property string inlineStreamDeckSerial: ""
-    property string inlineStreamDeckWidgetId: ""
-    property string inlineStreamDeckPageId: ""
     function resolveStreamDeckSerialForWidget(wid) {
         const sdRuntime = win.service ? win.service.streamDeckRuntime : null
         if (!sdRuntime || !sdRuntime.config || !sdRuntime.config.devices) return ""
@@ -80,35 +77,20 @@ FloatingWindow {
         }
         return serials.length > 0 ? serials[0] : ""
     }
-    function openInlineStreamDeck(pid, wid, serial) {
-        const ser = String(serial || "").trim() || resolveStreamDeckSerialForWidget(wid)
+    function openStreamDeckEditorForWidget(pid, wid) {
+        const ser = resolveStreamDeckSerialForWidget(wid)
         if (!ser) return
-        if (pid && win.store && typeof win.store.choosePage === "function" && win.store.pageIndex(pid) >= 0) {
-            if (win.store.currentPage !== pid) win.store.choosePage(pid, 0)
-        }
-        if (wid && win.store) win.store.selectedWidget = wid
-        inlineStreamDeckPageId = String(pid || (win.store ? win.store.currentPage : ""))
-        inlineStreamDeckWidgetId = String(wid || "")
-        inlineStreamDeckSerial = ser
-        studioHeader.selectTabById("pages")
+        openStreamDeckEditorFromDeck(ser, pid)
     }
-    function openInlineStreamDeckForWidget(pid, wid) {
-        openInlineStreamDeck(pid, wid, resolveStreamDeckSerialForWidget(wid))
-    }
-    function closeInlineStreamDeck() {
-        inlineStreamDeckSerial = ""
-        inlineStreamDeckWidgetId = ""
-        inlineStreamDeckPageId = ""
-    }
-    function openStreamDeckEditorFromDeck(serial) {
+    function openStreamDeckEditorFromDeck(serial, sourcePageId) {
         const ser = String(serial || "").trim()
         if (!ser) return
         if (win.service && typeof win.service.editingDisplay === "function") {
             const cur = String(win.service.editingDisplay() || "")
             if (cur && !cur.startsWith("sd:")) returnDeckDisplay = cur
         }
-        if (win.store && win.store.currentPage)
-            returnDeckPageId = String(win.store.currentPage)
+        const pid = String(sourcePageId || (win.store && win.store.currentPage ? win.store.currentPage : ""))
+        if (pid) returnDeckPageId = pid
         if (win.service && typeof win.service.editDisplayInStudio === "function")
             win.service.editDisplayInStudio("sd:" + ser, 5, 3)
         studioHeader.selectTabById("pages")
@@ -176,7 +158,6 @@ FloatingWindow {
     readonly property string effectiveCanvasGridSize: (canvasGridSize === "normal" || canvasGridSize === "double") ? canvasGridSize : "half"
     readonly property string effectiveHeaderTabStyle: (headerTabStyle === "icon" || headerTabStyle === "both") ? headerTabStyle : "label"
     onStoreChanged: {
-        closeInlineStreamDeck()
         if (store) {
             store.editSnapStep = effectiveSnapStep
             store.clearTwitchToolbarPreview()
@@ -254,7 +235,6 @@ FloatingWindow {
         if (profileTransferDialog) profileTransferDialog.close()
     }
     onPagesTabChanged: if (!pagesTab) {
-        closeInlineStreamDeck()
         if (canvasMaximized) canvasMaximized = false
         if (store) {
             store.clearTwitchToolbarPreview()
@@ -754,7 +734,7 @@ FloatingWindow {
         return false
     }
     readonly property bool textInputFocused: !!(activeFocusItem && typeof activeFocusItem.selectAll === "function")
-    readonly property bool editingStreamDeck: !!(service && typeof service.editingStreamDeckSerial === "function" && String(service.editingStreamDeckSerial() || "").length > 0) || inlineStreamDeckSerial.length > 0
+    readonly property bool editingStreamDeck: !!(service && typeof service.editingStreamDeckSerial === "function" && String(service.editingStreamDeckSerial() || "").length > 0)
     Shortcut {
         sequence: "Ctrl+Z"
         enabled: win.visible && win.pagesTab && !win.editingStreamDeck && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible && !profileTransferDialog.visible
