@@ -553,6 +553,90 @@ class StreamDeckTests(unittest.TestCase):
             self.assertTrue(msg_clr["ok"])
             self.assertNotIn("sd:XL-1", msg_clr["artworks"])
 
+    def test_sysaction_niri_focus_non_deck_before_launch(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            "streamdeck_sysaction", ROOT / "modules" / "streamdeck" / "streamdeck_sysaction.py"
+        )
+        sd_sysaction = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sd_sysaction)
+        events = []
+
+        def fake_which(name):
+            if name in ("niri", "bash", "sh", "xdg-open"):
+                return f"/usr/bin/{name}"
+            return None
+
+        def fake_run(cmd, **kwargs):
+            events.append(("run", cmd))
+            if cmd[-1] == "focused-output":
+                return subprocess.CompletedProcess(cmd, 0, stdout='{"name":"DP-3"}', stderr="")
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+        def fake_popen(cmd, **kwargs):
+            events.append(("popen", cmd))
+            return None
+
+        old_sock = os.environ.get("NIRI_SOCKET")
+        try:
+            os.environ["NIRI_SOCKET"] = "/run/user/1000/niri.sock"
+            res = sd_sysaction.run_sys_action(
+                {
+                    "kind": "command",
+                    "params": {
+                        "command": "firefox",
+                        "avoidOutputs": ["DP-3"],
+                        "fallbackOutput": "DP-1",
+                    },
+                },
+                which=fake_which,
+                popen=fake_popen,
+                run=fake_run,
+            )
+            self.assertTrue(res["ok"])
+            self.assertEqual(
+                events,
+                [
+                    ("run", ["/usr/bin/niri", "msg", "-j", "focused-output"]),
+                    ("run", ["/usr/bin/niri", "msg", "action", "focus-monitor", "DP-1"]),
+                    ("popen", ["/usr/bin/bash", "-c", "firefox"]),
+                ],
+            )
+
+            # When focused output is NOT a Deck output, do NOT switch monitor.
+            events.clear()
+
+            def fake_run_non_deck(cmd, **kwargs):
+                events.append(("run", cmd))
+                return subprocess.CompletedProcess(cmd, 0, stdout='{"name":"DP-2"}', stderr="")
+
+            res2 = sd_sysaction.run_sys_action(
+                {
+                    "kind": "command",
+                    "params": {
+                        "command": "firefox",
+                        "avoidOutputs": ["DP-3"],
+                        "fallbackOutput": "DP-1",
+                    },
+                },
+                which=fake_which,
+                popen=fake_popen,
+                run=fake_run_non_deck,
+            )
+            self.assertTrue(res2["ok"])
+            self.assertEqual(
+                events,
+                [
+                    ("run", ["/usr/bin/niri", "msg", "-j", "focused-output"]),
+                    ("popen", ["/usr/bin/bash", "-c", "firefox"]),
+                ],
+            )
+        finally:
+            if old_sock is None:
+                os.environ.pop("NIRI_SOCKET", None)
+            else:
+                os.environ["NIRI_SOCKET"] = old_sock
+
 
 if __name__ == "__main__":
     unittest.main()

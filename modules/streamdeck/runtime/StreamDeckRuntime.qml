@@ -1495,8 +1495,19 @@ Singleton {
 
     function _enqueueSysAction(kind, params) {
         if (lab) return false
+        const payloadParams = Object.assign({}, params || {})
+        if ((kind === "command" || kind === "shell" || kind === "open" || kind === "url") && host) {
+            if (typeof host.fullscreenDeckOutputs === "function") {
+                const avoid = host.fullscreenDeckOutputs()
+                if (Array.isArray(avoid) && avoid.length > 0) payloadParams.avoidOutputs = avoid
+            }
+            if (typeof host.preferredLaunchOutput === "function") {
+                const fb = host.preferredLaunchOutput()
+                if (fb) payloadParams.fallbackOutput = fb
+            }
+        }
         const q = _sysQueue.slice()
-        q.push({ kind: kind, params: params })
+        q.push({ kind: kind, params: payloadParams })
         _sysQueue = q
         if (!sysActionRunner.running) _drainSysQueue()
         return true

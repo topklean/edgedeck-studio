@@ -400,6 +400,28 @@ ShellRoot {
             || (typeof root.isDeckOutputEnabled === "function" && root.isDeckOutputEnabled(name) && typeof root.isDisplayFullscreen === "function" && root.isDisplayFullscreen(name))
         let fallback=null;for(let s of Quickshell.screens){if(blocksStudio(s.name))continue;if(s.name===root.studioOutput)return s;if(!fallback)fallback=s}return fallback
     }
+    function fullscreenDeckOutputs() {
+        const out = []
+        const seen = {}
+        for (let s of Quickshell.screens) {
+            if (!s || !s.name || seen[s.name]) continue
+            const isDeckFs = (s.name === root.outputName && isDisplayFullscreen(s.name))
+                || (isDeckOutputEnabled(s.name) && isDisplayFullscreen(s.name))
+            if (isDeckFs) {
+                seen[s.name] = true
+                out.push(s.name)
+            }
+        }
+        return out
+    }
+    function preferredLaunchOutput() {
+        if (editorScreen && editorScreen.name) return editorScreen.name
+        const avoid = fullscreenDeckOutputs()
+        for (let s of Quickshell.screens) {
+            if (s && s.name && avoid.indexOf(s.name) === -1) return s.name
+        }
+        return ""
+    }
     // Compatibility facade: consumers keep the same node objects and key function.
     Audio.AudioService { id: audioService }
     property alias audioNodes: audioService.audioNodes

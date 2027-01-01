@@ -6,7 +6,9 @@ import tenor.json.JSON;
 import tenor.json.JSONArray;
 import tenor.json.JSONObject;
 import tenor.lang.ProcessBuilder;
+import tenor.lang.ProcessOutput;
 import tenor.security.MessageDigest;
+import tenor.time.Duration;
 
 /**
  * EdgeDeck Core (Jalon 3) — Native Stream Deck SVG LCD renderer & multi-OS Actions HAL.
@@ -185,10 +187,12 @@ public final class StreamDeckModule {
         JSONObject p = params != None ? params : new JSONObject();
         String platform = detectPlatform(System.getProperty("os.name", "Linux"));
         if (kind.equals("url")) {
+            focusNonDeckOutputIfNeeded(p, platform);
             return openTarget(p.optString("url", ""));
         }
         if (kind.equals("open")) {
             String t = p.optString("target", p.optString("path", p.optString("app", "")));
+            focusNonDeckOutputIfNeeded(p, platform);
             return openTarget(t);
         }
         if (kind.equals("command") or kind.equals("shell")) {
@@ -196,6 +200,7 @@ public final class StreamDeckModule {
             if (cmdStr.isEmpty()) {
                 return new JSONObject().put("ok", false).put("error", "missing_command");
             }
+            focusNonDeckOutputIfNeeded(p, platform);
             String[] cmd = platform.equals("windows")
                     ? new String[] ["cmd", "/c", cmdStr]
                     : new String[] ["sh", "-c", cmdStr];
@@ -256,6 +261,50 @@ public final class StreamDeckModule {
             return new JSONObject().put("ok", true).put("platform", platform).put("target", target);
         } catch (Exception e) {
             return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    private static void focusNonDeckOutputIfNeeded(JSONObject p, String platform) {
+        if (p == None or (not platform.equals("linux"))) {
+            return;
+        }
+        String niriSock = System.getenv("NIRI_SOCKET");
+        if (niriSock == None or niriSock.trim().isEmpty()) {
+            return;
+        }
+        String fallback = p.optString("fallbackOutput", "").trim();
+        JSONArray avoid = p.optJSONArray("avoidOutputs");
+        if (fallback.isEmpty() or avoid == None or avoid.size() == 0) {
+            return;
+        }
+        try {
+            ProcessOutput po = new ProcessBuilder(new String[] ["niri", "msg", "-j", "focused-output"])
+                    .run(Duration.ofSeconds(1));
+            if (po.getStatus() != 0) {
+                return;
+            }
+            String raw = po.getOutput();
+            if (raw == None or raw.trim().isEmpty()) {
+                return;
+            }
+            JSONObject focusedObj = JSON.parse(raw).asObject();
+            String focused = focusedObj != None ? focusedObj.optString("name", "").trim() : "";
+            if (focused.isEmpty() or focused.equals(fallback)) {
+                return;
+            }
+            boolean isAvoided = false;
+            for (uint64 i = 0; i < avoid.size(); i = i + 1) {
+                String name = avoid.optString(i, "").trim();
+                if ((not name.isEmpty()) and name.equals(focused)) {
+                    isAvoided = true;
+                    break;
+                }
+            }
+            if (isAvoided) {
+                new ProcessBuilder(new String[] ["niri", "msg", "action", "focus-monitor", fallback])
+                        .run(Duration.ofSeconds(1));
+            }
+        } catch (Exception ignored) {
         }
     }
 

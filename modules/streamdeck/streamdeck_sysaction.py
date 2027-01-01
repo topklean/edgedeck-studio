@@ -94,7 +94,36 @@ def build_text_cmd(text: str, press_enter: bool = False, which=shutil.which) -> 
     return None
 
 
-def run_sys_action(payload: dict, which=shutil.which, popen=subprocess.Popen) -> dict:
+def _focus_non_deck_output_if_needed(params: dict, which=shutil.which, run=subprocess.run) -> bool:
+    if not isinstance(params, dict):
+        return False
+    if not str(os.environ.get("NIRI_SOCKET") or "").strip():
+        return False
+    fallback = str(params.get("fallbackOutput") or "").strip()
+    avoid_raw = params.get("avoidOutputs")
+    if not fallback or not isinstance(avoid_raw, list) or not avoid_raw:
+        return False
+    avoid = {str(x).strip() for x in avoid_raw if str(x or "").strip()}
+    if not avoid:
+        return False
+    niri = which("niri")
+    if not niri:
+        return False
+    try:
+        res = run([niri, "msg", "-j", "focused-output"], capture_output=True, text=True, timeout=1.0)
+        if res.returncode != 0 or not (res.stdout or "").strip():
+            return False
+        parsed = json.loads(res.stdout)
+        focused = str(parsed.get("name") or "").strip() if isinstance(parsed, dict) else ""
+        if not focused or focused == fallback or focused not in avoid:
+            return False
+        run([niri, "msg", "action", "focus-monitor", fallback], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=1.0)
+        return True
+    except Exception:
+        return False
+
+
+def run_sys_action(payload: dict, which=shutil.which, popen=subprocess.Popen, run=subprocess.run) -> dict:
     kind = str(payload.get("kind") or "").strip().lower()
     params = payload.get("params") if isinstance(payload.get("params"), dict) else {}
 
@@ -123,6 +152,7 @@ def run_sys_action(payload: dict, which=shutil.which, popen=subprocess.Popen) ->
         opener = which("xdg-open") or which("gio")
         if not opener:
             return {"ok": False, "error": "opener_unavailable"}
+        _focus_non_deck_output_if_needed(params, which=which, run=run)
         cmd = [opener, "open", url] if Path(opener).name == "gio" else [opener, url]
         popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         return {"ok": True, "kind": kind}
@@ -134,11 +164,13 @@ def run_sys_action(payload: dict, which=shutil.which, popen=subprocess.Popen) ->
         expanded = os.path.expanduser(target)
         if os.path.exists(expanded):
             if os.access(expanded, os.X_OK) and os.path.isfile(expanded):
+                _focus_non_deck_output_if_needed(params, which=which, run=run)
                 popen([expanded], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
                 return {"ok": True, "kind": kind}
             opener = which("xdg-open") or which("gio")
             if not opener:
                 return {"ok": False, "error": "opener_unavailable"}
+            _focus_non_deck_output_if_needed(params, which=which, run=run)
             cmd = [opener, "open", expanded] if Path(opener).name == "gio" else [opener, expanded]
             popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             return {"ok": True, "kind": kind}
@@ -148,6 +180,7 @@ def run_sys_action(payload: dict, which=shutil.which, popen=subprocess.Popen) ->
             return {"ok": False, "error": "invalid_target"}
         if not parts or not which(parts[0]):
             return {"ok": False, "error": "target_not_found"}
+        _focus_non_deck_output_if_needed(params, which=which, run=run)
         popen(parts, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         return {"ok": True, "kind": kind}
 
@@ -156,6 +189,7 @@ def run_sys_action(payload: dict, which=shutil.which, popen=subprocess.Popen) ->
         if not command:
             return {"ok": False, "error": "empty_command"}
         shell = which("bash") or which("sh") or "/bin/sh"
+        _focus_non_deck_output_if_needed(params, which=which, run=run)
         popen([shell, "-c", command], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         return {"ok": True, "kind": kind}
 
