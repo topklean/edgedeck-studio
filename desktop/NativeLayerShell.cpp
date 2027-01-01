@@ -3,13 +3,17 @@
 #include <QDebug>
 #include <QGuiApplication>
 #include <QMargins>
+#include <QRegion>
 #include <QSize>
+#include <cstdio>
 
 #ifdef EDGEDECK_HAS_WLR_LAYER_SHELL
 
 #define namespace wl_namespace
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #undef namespace
+
+#include <qpa/qwindowsysteminterface.h>
 
 extern "C" {
 // Referenced by the generated zwlr_layer_surface_v1_requests table for get_popup (unused here).
@@ -89,6 +93,9 @@ public:
             kbMode = ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND;
         }
         zwlr_layer_surface_v1_set_keyboard_interactivity(m_surface, kbMode);
+
+        // Mandatory per wlr-layer-shell spec: initial bufferless commit so the compositor sends configure().
+        wl_surface_commit(window->wlSurface());
     }
 
     ~EdgeLayerShellSurface() override {
@@ -106,6 +113,12 @@ public:
         if (m_pendingSize.isValid() && !m_pendingSize.isEmpty()) {
             resizeFromApplyConfigure(m_pendingSize);
         }
+        if (window() && window()->window() && m_pendingSize.isValid() && !m_pendingSize.isEmpty()) {
+            QWindowSystemInterface::handleExposeEvent(
+                window()->window(),
+                QRegion(QRect(QPoint(0, 0), m_pendingSize))
+            );
+        }
     }
 
 private:
@@ -118,9 +131,14 @@ private:
         } else if (self->window() && self->window()->screen()) {
             self->m_pendingSize = self->window()->screen()->geometry().size();
         }
+        const bool firstConfigure = !self->m_configured;
         self->m_configured = true;
         if (self->window()) {
-            self->window()->applyConfigureWhenPossible();
+            if (firstConfigure) {
+                self->applyConfigure();
+            } else {
+                self->window()->applyConfigureWhenPossible();
+            }
         }
     }
 
@@ -252,8 +270,9 @@ bool attachFullscreenDeckWindow(
     }
     wWin->setShellIntegration(integration);
     win->setGeometry(screen->geometry());
-    qInfo() << "[EdgeDeck Wayland] wlr-layer-shell actif sur" << screen->name()
-            << "layer=" << layer << "keyboardFocus=" << keyboardFocus << "exclusiveZone=" << exclusiveZone;
+    std::fprintf(stderr, "[EdgeDeck Wayland] wlr-layer-shell actif sur %s (layer=%d keyboardFocus=%d exclusiveZone=%d)\n",
+        screen->name().toUtf8().constData(), layer, keyboardFocus, exclusiveZone);
+    std::fflush(stderr);
     return true;
 }
 
