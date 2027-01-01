@@ -1480,86 +1480,64 @@ StudioSection {
                                         elide: Text.ElideRight
                                         textFormat: Text.PlainText
                                     }
-                                    RowLayout {
+                                    Item {
+                                        id: subDecksSubtitleRow
+                                        objectName: "pageSubDecksToggle_" + pageRow.pid
                                         Layout.fillWidth: true
-                                        spacing: 6
-                                        Rectangle {
-                                            id: subDecksTogglePill
-                                            objectName: "pageSubDecksToggle_" + pageRow.pid
-                                            visible: pageRow.virtualDecks.length > 0
-                                            Layout.alignment: Qt.AlignVCenter
-                                            implicitWidth: sdPillRow.implicitWidth + 10
-                                            implicitHeight: 17
-                                            radius: 5
-                                            color: subToggleMouse.containsMouse
-                                                ? listPanel.editorColors.hover
-                                                : pageRow.subDecksCollapsed
-                                                    ? listPanel.editorColors.surface
-                                                    : Qt.alpha(listPanel.editorColors.accent, 0.14)
-                                            border.width: 1
-                                            border.color: (subToggleMouse.containsMouse || !pageRow.subDecksCollapsed)
-                                                ? listPanel.editorColors.accent
-                                                : listPanel.editorColors.border
-                                            Behavior on color { ColorAnimation { duration: 110 } }
-                                            Behavior on border.color { ColorAnimation { duration: 110 } }
+                                        implicitHeight: Math.max(16, subtitleInnerRow.implicitHeight)
+                                        readonly property bool hasDecks: pageRow.virtualDecks.length > 0
 
-                                            Row {
-                                                id: sdPillRow
-                                                anchors.centerIn: parent
-                                                spacing: 3
-                                                Text {
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    text: pageRow.subDecksCollapsed ? "▸" : "▾"
-                                                    font.pixelSize: 10
-                                                    font.bold: true
-                                                    color: (pageRow.subDecksCollapsed && !subToggleMouse.containsMouse)
-                                                        ? listPanel.editorColors.muted
-                                                        : listPanel.editorColors.accentText
-                                                    textFormat: Text.PlainText
-                                                }
-                                                Text {
-                                                    anchors.verticalCenter: parent.verticalCenter
-                                                    text: pageRow.virtualDecks.length + " SD"
-                                                    font.pixelSize: 10
-                                                    font.bold: true
-                                                    color: (pageRow.subDecksCollapsed && !subToggleMouse.containsMouse)
-                                                        ? listPanel.editorColors.muted
-                                                        : listPanel.editorColors.accentText
-                                                    textFormat: Text.PlainText
-                                                }
+                                        RowLayout {
+                                            id: subtitleInnerRow
+                                            anchors.fill: parent
+                                            spacing: 4
+                                            Text {
+                                                visible: subDecksSubtitleRow.hasDecks
+                                                text: pageRow.subDecksCollapsed ? "▸" : "▾"
+                                                font.pixelSize: 11
+                                                font.bold: true
+                                                color: (subToggleMouse.containsMouse || !pageRow.subDecksCollapsed)
+                                                    ? listPanel.editorColors.accentText
+                                                    : listPanel.editorColors.muted
+                                                textFormat: Text.PlainText
                                             }
-
-                                            MouseArea {
-                                                id: subToggleMouse
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                acceptedButtons: Qt.LeftButton
-                                                preventStealing: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onPressed: mouse => { mouse.accepted = true }
-                                                onClicked: mouse => {
-                                                    mouse.accepted = true
-                                                    listPanel.toggleSubDecksCollapsed(pageRow.pid)
-                                                }
-                                            }
-
-                                            Design.EdgeToolTip {
-                                                palette: listPanel.editorColors
-                                                uiScale: listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1
-                                                visible: subToggleMouse.containsMouse
-                                                delay: 300
-                                                text: pageRow.subDecksCollapsed
-                                                    ? listPanel.tr("studio.pages.showVirtualDecks", null, "Afficher les Stream Decks virtuels")
-                                                    : listPanel.tr("studio.pages.hideVirtualDecks", null, "Masquer les Stream Decks virtuels")
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: subDecksSubtitleRow.hasDecks
+                                                    ? (pageRow.virtualDecks.length + " SD · " + listPanel.trn("studio.pages.widgetCount", pageRow.widgetCount, null, pageRow.widgetCount + " widget", pageRow.widgetCount + " widgets"))
+                                                    : listPanel.trn("studio.pages.widgetCount", pageRow.widgetCount, null, pageRow.widgetCount + " widget", pageRow.widgetCount + " widgets")
+                                                font.pixelSize: 11
+                                                color: subDecksSubtitleRow.hasDecks && subToggleMouse.containsMouse
+                                                    ? listPanel.editorColors.accentText
+                                                    : (pageButton.selected ? listPanel.editorColors.accentText : listPanel.editorColors.muted)
+                                                elide: Text.ElideRight
+                                                textFormat: Text.PlainText
                                             }
                                         }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: listPanel.trn("studio.pages.widgetCount", pageRow.widgetCount, null, pageRow.widgetCount + " widget", pageRow.widgetCount + " widgets")
-                                            font.pixelSize: 11
-                                            color: pageButton.selected ? listPanel.editorColors.accentText : listPanel.editorColors.muted
-                                            elide: Text.ElideRight
-                                            textFormat: Text.PlainText
+
+                                        MouseArea {
+                                            id: subToggleMouse
+                                            anchors.fill: parent
+                                            enabled: subDecksSubtitleRow.hasDecks
+                                            hoverEnabled: subDecksSubtitleRow.hasDecks
+                                            acceptedButtons: Qt.LeftButton
+                                            preventStealing: true
+                                            cursorShape: subDecksSubtitleRow.hasDecks ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                            onPressed: mouse => { mouse.accepted = true }
+                                            onClicked: mouse => {
+                                                mouse.accepted = true
+                                                listPanel.toggleSubDecksCollapsed(pageRow.pid)
+                                            }
+                                        }
+
+                                        Design.EdgeToolTip {
+                                            palette: listPanel.editorColors
+                                            uiScale: listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1
+                                            visible: subDecksSubtitleRow.hasDecks && subToggleMouse.containsMouse
+                                            delay: 300
+                                            text: pageRow.subDecksCollapsed
+                                                ? listPanel.tr("studio.pages.showVirtualDecks", null, "Afficher les Stream Decks virtuels")
+                                                : listPanel.tr("studio.pages.hideVirtualDecks", null, "Masquer les Stream Decks virtuels")
                                         }
                                     }
                                 }
