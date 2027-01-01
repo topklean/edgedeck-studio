@@ -60,7 +60,32 @@ Rectangle {
             }
         }
         ChatGesture { id: chatGestures; i18n: page ? page.i18n : null; replyEnabled: composer.available; onReplyRequested: (id, sender, snapshot, reaction) => composer.openFor(id, sender, snapshot, reaction); view: chatList; navigation: page.navigation; panelColor: page.shade("#121c2c","panel"); textColor: page.shade("#e2edf9","text"); accentColor: page.shade("#63e6e2","accent"); borderColor: page.shade("#26364d","border") }
-        Text { anchors.centerIn: chatList; width: Math.max(0, chatList.width - 16); visible: chatList.visible && chatList.count === 0; text: (page && typeof page.tr === "function") ? page.tr("twitch.chat.empty", null, "Les nouveaux messages apparaîtront ici.\nAppui long sur un message pour répondre.") : "Les nouveaux messages apparaîtront ici.\nAppui long sur un message pour répondre."; color: page.shade("#8193ad","muted"); font.pixelSize: 13; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter }
+        Column {
+            anchors.centerIn: chatList
+            width: Math.max(0, chatList.width - 16)
+            visible: chatList.visible && chatList.count === 0
+            spacing: 6
+            Text {
+                width: parent.width
+                text: (page && typeof page.tr === "function") ? page.tr("twitch.chat.empty", null, "Les nouveaux messages apparaîtront ici.\nAppui long sur un message pour répondre.") : "Les nouveaux messages apparaîtront ici.\nAppui long sur un message pour répondre."
+                color: page.shade("#8193ad","muted")
+                font.pixelSize: 13
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
+            }
+            Text {
+                width: parent.width
+                readonly property string statusLine: page ? (page.ownChannel ? (page.ownChatStatus || "") : (page.chatStatus || "")) : ""
+                visible: statusLine.length > 0
+                text: statusLine
+                color: page.shade("#8193ad","muted")
+                opacity: 0.8
+                font.pixelSize: 11
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
+            }
+        }
     }
     ChatComposer {
         id: composer; page: chatPane.page

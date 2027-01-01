@@ -142,9 +142,10 @@ QtObject {
             }
             if (ev !== "twitch.chat.message") return
             if (!controller.chatFor || String(data.channel || "").toLowerCase() !== controller.chatFor.toLowerCase()) return
-            const now = new Date()
-            const hh = String(now.getHours()).padStart(2, "0")
-            const mm = String(now.getMinutes()).padStart(2, "0")
+            const tsVal = Number(data.ts)
+            const msgDate = (Number.isFinite(tsVal) && tsVal > 1000000000000) ? new Date(tsVal) : new Date()
+            const hh = String(msgDate.getHours()).padStart(2, "0")
+            const mm = String(msgDate.getMinutes()).padStart(2, "0")
             messages.append({
                 messageId: String(data.messageId || ""),
                 replySender: String(data.replySender || ""),

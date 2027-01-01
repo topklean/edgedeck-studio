@@ -33,6 +33,7 @@ public final class TwitchChatModule {
     private static final String HELIX = "https://api.twitch.tv/helix/";
     private static final String OAUTH_VALIDATE = "https://id.twitch.tv/oauth2/validate";
     private static final String OAUTH_TOKEN = "https://id.twitch.tv/oauth2/token";
+    private static final String RECENT_MESSAGES_API = "https://recent-messages.robotty.de/api/v2/recent-messages/";
     private static final String EMOTE_CDN = "https://static-cdn.jtvnw.net/emoticons/v2/";
     private static final String BADGE_CDN = "https://static-cdn.jtvnw.net/badges/v1/";
 
@@ -133,6 +134,9 @@ public final class TwitchChatModule {
             SubWorkerThread sw = new SubWorkerThread(this, ch, activeSessionId);
             sw.setDaemon(true);
             sw.start();
+            HistoryWorkerThread hw = new HistoryWorkerThread(this, ch);
+            hw.setDaemon(true);
+            hw.start();
             return new JSONObject().put("ok", true).put("connected", true).put("channel", ch);
         }
 
@@ -141,6 +145,9 @@ public final class TwitchChatModule {
             t.setDaemon(true);
             t.start();
         }
+        HistoryWorkerThread hw = new HistoryWorkerThread(this, ch);
+        hw.setDaemon(true);
+        hw.start();
         return new JSONObject().put("ok", true).put("connecting", true).put("channel", ch);
     }
 
@@ -625,13 +632,154 @@ public final class TwitchChatModule {
                         this.channelSubIds.put(ch, subId);
                         this.lastError = "";
                     }
+                    System.err.println("[EdgeDeck TwitchChat] subscribed #" + ch + " subId=" + subId);
                     return;
                 }
             }
         }
         synchronized (this.lock) {
-            this.lastError = "subscription_failed:" + ch;
+            if (this.lastError.isEmpty()) {
+                this.lastError = "subscription_failed:" + ch;
+            }
         }
+        System.err.println("[EdgeDeck TwitchChat] subscribe FAILED #" + ch + " err=" + this.lastError);
+    }
+
+    public void fetchRecentHistoryAsync(String ch) {
+        if (ch.isEmpty()) {
+            return;
+        }
+        try {
+            Request req = Request.get(RECENT_MESSAGES_API + ch + "?limit=30");
+            req.setTimeout(Duration.ofSeconds(6));
+            Response resp = this.http.send(req);
+            if (resp.getStatus().getCode() != 200) {
+                return;
+            }
+            JSONObject obj = JSON.parse(resp.getBody().getText()).asObject();
+            JSONArray rawMsgs = obj.optJSONArray("messages");
+            if (rawMsgs == None or rawMsgs.size() == 0) {
+                return;
+            }
+            for (uint64 i = 0; i < rawMsgs.size(); i = i + 1) {
+                String line = rawMsgs.optString(i, "");
+                if (line.isEmpty()) {
+                    continue;
+                }
+                emitHistoricalIrcLine(ch, line);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void emitHistoricalIrcLine(String expectedCh, String line) {
+        (boolean privFound, uint64 privIdx) = line.indexOf(" PRIVMSG #");
+        if (not privFound) {
+            return;
+        }
+        String tags = line.startsWith("@") ? extractPrefixTags(line) : "";
+        String msgId = extractTag(tags, "id");
+        if ((not msgId.isEmpty()) and isDuplicateMessage(msgId)) {
+            return;
+        }
+        String displayName = extractTag(tags, "display-name");
+        String color = extractTag(tags, "color");
+        String replySender = extractTag(tags, "reply-parent-display-name");
+        String tsStr = extractTag(tags, "tmi-sent-ts");
+        if (tsStr.isEmpty()) {
+            tsStr = extractTag(tags, "rm-received-ts");
+        }
+        String rest = line.substring(privIdx + 10, line.length());
+        (boolean msgFound, uint64 msgIdx) = rest.indexOf(" :");
+        if (not msgFound) {
+            return;
+        }
+        String msgCh = rest.substring(0, msgIdx).trim().toLowerCase();
+        if (msgCh.isEmpty()) {
+            msgCh = expectedCh;
+        }
+        String text = rest.substring(msgIdx + 2, rest.length());
+        if (displayName.isEmpty()) {
+            displayName = extractPrefixLogin(line, privIdx);
+        }
+        if (displayName.isEmpty()) {
+            displayName = "viewer";
+        }
+        int64 tsMs = parseInt64(tsStr, System.currentTimeMillis());
+        JSONArray frags = new JSONArray();
+        frags.put(0, new JSONObject().put("text", text));
+        if (this.sink != None) {
+            this.sink.onChatEvent("twitch.chat.message", new JSONObject()
+                    .put("channel", msgCh)
+                    .put("user", displayName)
+                    .put("color", color)
+                    .put("text", text)
+                    .put("messageId", msgId)
+                    .put("replySender", replySender)
+                    .put("fragments", frags)
+                    .put("badges", new JSONArray())
+                    .put("historical", true)
+                    .put("ts", tsMs));
+        }
+    }
+
+    private static String extractPrefixTags(String line) {
+        (boolean spFound, uint64 spIdx) = line.indexOf(" ");
+        return spFound ? line.substring(1, spIdx) : "";
+    }
+
+    private static String extractPrefixLogin(String line, uint64 privIdx) {
+        String head = line.substring(0, privIdx);
+        (boolean bangFound, uint64 bangIdx) = head.indexOf("!");
+        if (not bangFound) {
+            return "";
+        }
+        String beforeBang = head.substring(0, bangIdx);
+        uint64 i = beforeBang.length();
+        while (i > 0) {
+            i = i - 1;
+            if (beforeBang.charAt(i) == ':') {
+                return beforeBang.substring(i + 1, beforeBang.length()).trim();
+            }
+        }
+        return "";
+    }
+
+    private static String extractTag(String tags, String key) {
+        if (tags.isEmpty()) {
+            return "";
+        }
+        String needle = key + "=";
+        uint64 pos = 0;
+        uint64 len = tags.length();
+        while (pos < len) {
+            uint64 end = pos;
+            while (end < len and tags.charAt(end) != ';') {
+                end = end + 1;
+            }
+            String part = tags.substring(pos, end);
+            if (part.startsWith(needle)) {
+                return part.substring(needle.length(), part.length());
+            }
+            pos = end + 1;
+        }
+        return "";
+    }
+
+    private static int64 parseInt64(String raw, int64 fallback) {
+        if (raw == None or raw.trim().isEmpty()) {
+            return fallback;
+        }
+        String s = raw.trim();
+        int64 val = 0;
+        for (uint64 i = 0; i < s.length(); i = i + 1) {
+            char c = s.charAt(i);
+            if (c < '0' or c > '9') {
+                return fallback;
+            }
+            val = val * 10 + (((int64) c) - 48);
+        }
+        return val;
     }
 
     private String resolveBroadcasterId(String ch) {
@@ -877,8 +1025,16 @@ public final class TwitchChatModule {
                 if (code >= 200 and code < 300) {
                     return JSON.parse(resp.getBody().getText()).asObject();
                 }
+                synchronized (this.lock) {
+                    this.lastError = "helix_get_http_" + code;
+                }
+                System.err.println("[EdgeDeck TwitchChat] GET " + pathAndQuery + " -> HTTP " + code);
                 return None;
             } catch (Exception e) {
+                synchronized (this.lock) {
+                    this.lastError = "helix_get_err:" + safeMsg(e);
+                }
+                System.err.println("[EdgeDeck TwitchChat] GET " + pathAndQuery + " -> " + safeMsg(e));
                 return None;
             }
         }
@@ -903,8 +1059,17 @@ public final class TwitchChatModule {
                     }
                     return new JSONObject().put("ok", true);
                 }
+                String errBody = resp.getBody().getText();
+                synchronized (this.lock) {
+                    this.lastError = "helix_post_http_" + code;
+                }
+                System.err.println("[EdgeDeck TwitchChat] POST " + pathAndQuery + " -> HTTP " + code + " " + (errBody != None ? errBody : ""));
                 return None;
             } catch (Exception e) {
+                synchronized (this.lock) {
+                    this.lastError = "helix_post_err:" + safeMsg(e);
+                }
+                System.err.println("[EdgeDeck TwitchChat] POST " + pathAndQuery + " -> " + safeMsg(e));
                 return None;
             }
         }
@@ -1079,5 +1244,19 @@ class UnsubWorkerThread extends Thread {
 
     public void run() {
         this.owner.deleteSubAsync(this.subId);
+    }
+}
+
+class HistoryWorkerThread extends Thread {
+    private final TwitchChatModule owner;
+    private final String ch;
+
+    HistoryWorkerThread(TwitchChatModule owner, String ch) {
+        this.owner = owner;
+        this.ch = ch;
+    }
+
+    public void run() {
+        this.owner.fetchRecentHistoryAsync(this.ch);
     }
 }
