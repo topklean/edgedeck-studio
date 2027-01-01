@@ -762,7 +762,10 @@ public final class LinuxMonitorProvider {
                 if (not dn.startsWith("intel-rapl:")) { continue; }
                 Path ej = ep.resolve("energy_uj");
                 if (not Files.exists(ej)) { continue; }
-                int64 uj = parseNumbersFromLine(readSmallFile(ej), 1)[0];
+                String rawUj = readSmallFile(ej).trim();
+                if (rawUj.isEmpty()) { continue; }
+                int64 uj = parseNumbersFromLine(rawUj, 1)[0];
+                if (uj <= 0) { continue; }
                 String label = readSmallFile(ep.resolve("name")).trim();
                 if (label.isEmpty()) { label = dn; }
                 if (dtSec > 0.05 and this.prevRaplUj.containsKey(dn)) {
@@ -805,8 +808,10 @@ public final class LinuxMonitorProvider {
                 List<Path> hms = Files.list(hwRoot);
                 for (uint64 i = 0; i < hms.size(); i = i + 1) {
                     Path hm = hms.get(i);
+                    Path hmFn = hm.getFileName();
+                    String hmDir = hmFn != None ? hmFn.toString() : ("hwmon" + i);
                     String chip = readSmallFile(hm.resolve("name")).trim();
-                    if (chip.isEmpty()) { chip = "hwmon" + i; }
+                    if (chip.isEmpty()) { chip = hmDir; }
                     String chipLow = chip.toLowerCase();
                     boolean isCpuChip = chipLow.contains("k10temp") or chipLow.contains("coretemp") or chipLow.contains("zenpower") or chipLow.contains("cpu");
                     boolean isNvmeChip = chipLow.contains("nvme") or chipLow.contains("drivetemp");
@@ -821,8 +826,9 @@ public final class LinuxMonitorProvider {
                         if (milli <= 0 or milli > 150000) { continue; }
                         fp64 degC = (fp64) milli / 1000.0;
                         String lbl = readSmallFile(hm.resolve("temp" + t + "_label")).trim();
-                        String id = chip + ":temp" + t;
-                        String name = lbl.isEmpty() ? (chip + " Temp " + t) : (chip + " · " + lbl);
+                        String id = hmDir + ":" + chip + ":temp" + t;
+                        String chipTag = isNvmeChip ? (chip + " (" + hmDir + ")") : chip;
+                        String name = lbl.isEmpty() ? (chipTag + " Temp " + t) : (chipTag + " · " + lbl);
                         String lblLow = lbl.toLowerCase();
 
                         MonitorHalTypes.addNum(mon, "sensor_temp", id, name, degC, 100.0, "", stamp);
@@ -852,7 +858,7 @@ public final class LinuxMonitorProvider {
                         int64 rpm = parseNumbersFromLine(readSmallFile(fp), 1)[0];
                         if (rpm < 0) { continue; }
                         String lbl = readSmallFile(hm.resolve("fan" + f + "_label")).trim();
-                        String id = chip + ":fan" + f;
+                        String id = hmDir + ":" + chip + ":fan" + f;
                         String name = lbl.isEmpty() ? (chip + " Fan " + f) : (chip + " · " + lbl);
                         String lblLow = lbl.toLowerCase();
                         MonitorHalTypes.addNum(mon, "fan_rpm", id, name, (fp64) rpm, -1.0, "", stamp);
@@ -873,7 +879,7 @@ public final class LinuxMonitorProvider {
                         if (uw <= 0) { continue; }
                         fp64 watts = (fp64) uw / 1000000.0;
                         String lbl = readSmallFile(hm.resolve("power" + pw + "_label")).trim();
-                        String id = chip + ":power" + pw;
+                        String id = hmDir + ":" + chip + ":power" + pw;
                         String name = lbl.isEmpty() ? (chip + " Power " + pw) : (chip + " · " + lbl);
                         MonitorHalTypes.addNum(mon, "sensor_power", id, name, watts, -1.0, "", stamp);
                         if (isCpuChip) {
@@ -891,7 +897,7 @@ public final class LinuxMonitorProvider {
                         int64 mv = parseNumbersFromLine(readSmallFile(vp), 1)[0];
                         if (mv < 0) { continue; }
                         String lbl = readSmallFile(hm.resolve("in" + v + "_label")).trim();
-                        String id = chip + ":in" + v;
+                        String id = hmDir + ":" + chip + ":in" + v;
                         String name = lbl.isEmpty() ? (chip + " V" + v) : (chip + " · " + lbl);
                         MonitorHalTypes.addNum(mon, "sensor_voltage", id, name, (fp64) mv / 1000.0, -1.0, "", stamp);
                     }
@@ -903,7 +909,7 @@ public final class LinuxMonitorProvider {
                         int64 ma = parseNumbersFromLine(readSmallFile(cp), 1)[0];
                         if (ma < 0) { continue; }
                         String lbl = readSmallFile(hm.resolve("curr" + cr + "_label")).trim();
-                        String id = chip + ":curr" + cr;
+                        String id = hmDir + ":" + chip + ":curr" + cr;
                         String name = lbl.isEmpty() ? (chip + " I" + cr) : (chip + " · " + lbl);
                         MonitorHalTypes.addNum(mon, "sensor_current", id, name, (fp64) ma / 1000.0, -1.0, "", stamp);
                     }
