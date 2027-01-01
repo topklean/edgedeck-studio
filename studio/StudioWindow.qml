@@ -6,6 +6,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../widgets" as Widgets
+import "../widgets/StreamDeckPad.js" as StreamDeckPad
 
 FloatingWindow {
     id: win
@@ -53,6 +54,52 @@ FloatingWindow {
     }
     property string returnDeckDisplay: ""
     property string returnDeckPageId: ""
+    property string inlineStreamDeckSerial: ""
+    property string inlineStreamDeckWidgetId: ""
+    property string inlineStreamDeckPageId: ""
+    function resolveStreamDeckSerialForWidget(wid) {
+        const sdRuntime = win.service ? win.service.streamDeckRuntime : null
+        if (!sdRuntime || !sdRuntime.config || !sdRuntime.config.devices) return ""
+        const devices = sdRuntime.config.devices
+        let wanted = ""
+        if (wid && win.store) {
+            try {
+                const prefs = JSON.parse(StreamDeckPad.effective(win.store, wid))
+                wanted = String(prefs.deviceSerial || "").trim()
+            } catch (e) {}
+        }
+        if (wanted && devices[wanted]) return wanted
+        const serials = Object.keys(devices)
+        for (let i = 0; i < serials.length; ++i) {
+            const d = devices[serials[i]]
+            if (d && d.enabled !== false && d.virtual === true) return serials[i]
+        }
+        for (let i = 0; i < serials.length; ++i) {
+            const d = devices[serials[i]]
+            if (d && d.enabled !== false) return serials[i]
+        }
+        return serials.length > 0 ? serials[0] : ""
+    }
+    function openInlineStreamDeck(pid, wid, serial) {
+        const ser = String(serial || "").trim() || resolveStreamDeckSerialForWidget(wid)
+        if (!ser) return
+        if (pid && win.store && typeof win.store.choosePage === "function" && win.store.pageIndex(pid) >= 0) {
+            if (win.store.currentPage !== pid) win.store.choosePage(pid, 0)
+        }
+        if (wid && win.store) win.store.selectedWidget = wid
+        inlineStreamDeckPageId = String(pid || (win.store ? win.store.currentPage : ""))
+        inlineStreamDeckWidgetId = String(wid || "")
+        inlineStreamDeckSerial = ser
+        studioHeader.selectTabById("pages")
+    }
+    function openInlineStreamDeckForWidget(pid, wid) {
+        openInlineStreamDeck(pid, wid, resolveStreamDeckSerialForWidget(wid))
+    }
+    function closeInlineStreamDeck() {
+        inlineStreamDeckSerial = ""
+        inlineStreamDeckWidgetId = ""
+        inlineStreamDeckPageId = ""
+    }
     function openStreamDeckEditorFromDeck(serial) {
         const ser = String(serial || "").trim()
         if (!ser) return
@@ -129,6 +176,7 @@ FloatingWindow {
     readonly property string effectiveCanvasGridSize: (canvasGridSize === "normal" || canvasGridSize === "double") ? canvasGridSize : "half"
     readonly property string effectiveHeaderTabStyle: (headerTabStyle === "icon" || headerTabStyle === "both") ? headerTabStyle : "label"
     onStoreChanged: {
+        closeInlineStreamDeck()
         if (store) {
             store.editSnapStep = effectiveSnapStep
             store.clearTwitchToolbarPreview()
@@ -206,6 +254,7 @@ FloatingWindow {
         if (profileTransferDialog) profileTransferDialog.close()
     }
     onPagesTabChanged: if (!pagesTab) {
+        closeInlineStreamDeck()
         if (canvasMaximized) canvasMaximized = false
         if (store) {
             store.clearTwitchToolbarPreview()
@@ -705,7 +754,7 @@ FloatingWindow {
         return false
     }
     readonly property bool textInputFocused: !!(activeFocusItem && typeof activeFocusItem.selectAll === "function")
-    readonly property bool editingStreamDeck: !!(service && typeof service.editingStreamDeckSerial === "function" && String(service.editingStreamDeckSerial() || "").length > 0)
+    readonly property bool editingStreamDeck: !!(service && typeof service.editingStreamDeckSerial === "function" && String(service.editingStreamDeckSerial() || "").length > 0) || inlineStreamDeckSerial.length > 0
     Shortcut {
         sequence: "Ctrl+Z"
         enabled: win.visible && win.pagesTab && !win.editingStreamDeck && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible && !profileTransferDialog.visible
@@ -717,7 +766,7 @@ FloatingWindow {
         onActivated: win.redoAction()
     }
     function clipboardKey(event) {
-        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible || pageIconDialog.visible || profileDialog.visible || profileTransferDialog.visible) return false
+        if (!visible || !pagesTab || !store.ready || editingStreamDeck || resetDialog.visible || deletion.visible || pageIconDialog.visible || profileDialog.visible || profileTransferDialog.visible) return false
         if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier) {
             if (store.selectedWidgets.length > 0) {
                 event.accepted = true
@@ -762,7 +811,7 @@ FloatingWindow {
         return false
     }
     function nudgeKey(event) {
-        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible || pageIconDialog.visible || profileDialog.visible || profileTransferDialog.visible) return false
+        if (!visible || !pagesTab || !store.ready || editingStreamDeck || resetDialog.visible || deletion.visible || pageIconDialog.visible || profileDialog.visible || profileTransferDialog.visible) return false
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) return false
         const ids = store.selectedWidgets.length > 0 ? store.selectedWidgets : (store.selectedWidget ? [store.selectedWidget] : [])
         if (ids.length === 0) return false

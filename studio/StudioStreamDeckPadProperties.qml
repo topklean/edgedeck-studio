@@ -131,18 +131,6 @@ ColumnLayout {
         }
 
         StudioButton {
-            objectName: "streamDeckPadConfigureKeysButton"
-            Layout.fillWidth: true
-            highlighted: true
-            text: panel.tr("studio.streamDeckPad.configureKeys", null, "Configurer les touches ↗")
-            enabled: panel.editable && panel.resolvedTargetSerial.length > 0
-            onClicked: {
-                if (panel.resolvedTargetSerial && panel.win && typeof panel.win.openStreamDeckEditorFromDeck === "function")
-                    panel.win.openStreamDeckEditorFromDeck(panel.resolvedTargetSerial)
-            }
-        }
-
-        StudioButton {
             objectName: "streamDeckPadFillPageButton"
             Layout.fillWidth: true
             text: panel.tr("studio.streamDeckPad.fillPage", null, "Remplir toute la page (plein écran)")

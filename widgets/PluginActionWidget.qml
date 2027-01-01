@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
+import "../core/Swipe.js" as SwipeLogic
 import "../design" as Design
 import "../design/Tokens.js" as Tokens
 import "../modules/streamdeck/StreamDeck.js" as SD
@@ -16,7 +17,10 @@ Button {
     property string widgetId: ""
     property string title: ""
     property bool preview: false
+    property var navigation: null
     property var i18n: null
+
+    readonly property var drawerCtrl: navigation && navigation.drawerController ? navigation.drawerController : null
 
     readonly property var sdRuntime: service && service.streamDeckRuntime ? service.streamDeckRuntime : null
     readonly property var prefs: {
@@ -57,14 +61,16 @@ Button {
         return typeof relPath === "string" && relPath.toLowerCase().endsWith(".svg")
     }
 
-    hoverEnabled: !preview
-    focusPolicy: preview ? Qt.NoFocus : Qt.StrongFocus
-    padding: 0
-    onClicked: {
+    function triggerNow() {
         if (preview) return
         if (sdRuntime && typeof sdRuntime.triggerAction === "function" && prefs.actionId)
             sdRuntime.triggerAction(prefs.actionId, actionParams, { widgetId: widgetId })
     }
+
+    hoverEnabled: !preview
+    focusPolicy: preview ? Qt.NoFocus : Qt.StrongFocus
+    padding: 0
+    onClicked: triggerNow()
 
     background: Design.EdgeButtonFace {
         appearance: control.theme
@@ -72,7 +78,7 @@ Button {
         normalColor: control.vis.bg
         filledColor: control.vis.bg
         pressedColor: control.theme.border
-        pressed: !control.preview && control.down
+        pressed: !control.preview && ((actionGesture.pressed && actionGesture.axis === 0) || control.down)
         focused: !control.preview && control.activeFocus
         strokeColor: control.vis.active ? control.vis.accent : (control.activeFocus ? control.theme.accent : control.theme.border)
         outlineColor: control.theme.border
@@ -162,6 +168,61 @@ Button {
             color: control.vis.fg
             text: control.vis.label || (control.i18n ? control.i18n.t("widget.pluginAction.unconfigured", null, "Choisir un widget") : "Choisir un widget")
             textFormat: Text.PlainText
+        }
+    }
+
+    MouseArea {
+        id: actionGesture
+        anchors.fill: parent
+        z: 10
+        enabled: !control.preview
+        acceptedButtons: Qt.LeftButton
+        preventStealing: false
+        scrollGestureEnabled: false
+        cursorShape: control.preview ? Qt.ArrowCursor : Qt.PointingHandCursor
+        property point origin
+        property int axis: 0
+        property bool ownsSwipe: false
+        property bool ownsDrawer: false
+        function mapped(mouse) { return mapToItem(control.navigation || actionGesture, mouse.x, mouse.y) }
+        function update(mouse) {
+            const p = mapped(mouse)
+            const dx = p.x - origin.x
+            const dy = p.y - origin.y
+            const old = axis
+            axis = SwipeLogic.lockedAxis(axis, dx, dy)
+            if (old === 0 && axis === 1 && control.navigation) {
+                ownsSwipe = control.navigation.beginSwipe(origin)
+            } else if (old === 0 && axis === -1 && dy > 0 && control.drawerCtrl && control.drawerCtrl.available && !control.drawerCtrl.opened) {
+                control.drawerCtrl.beginDrag(false)
+                ownsDrawer = true
+            }
+            if (ownsSwipe && control.navigation) control.navigation.moveSwipe(p)
+            else if (ownsDrawer && control.drawerCtrl) control.drawerCtrl.moveDrag(dy)
+        }
+        onPressed: mouse => { origin = mapped(mouse); axis = 0; ownsSwipe = false; ownsDrawer = false }
+        onPositionChanged: mouse => { if (pressed) update(mouse) }
+        onReleased: mouse => {
+            update(mouse)
+            const p = mapped(mouse)
+            const swipe = ownsSwipe
+            const drawerDrag = ownsDrawer
+            const tap = axis === 0 && mouse.x >= 0 && mouse.x <= width && mouse.y >= 0 && mouse.y <= height
+            ownsSwipe = false; ownsDrawer = false; axis = 0
+            if (swipe && control.navigation) control.navigation.endSwipe()
+            else if (drawerDrag && control.drawerCtrl) control.drawerCtrl.finishDrag(p.y - origin.y)
+            else if (tap) control.triggerNow()
+        }
+        onCanceled: {
+            const swipe = ownsSwipe
+            const drawerDrag = ownsDrawer
+            ownsSwipe = false; ownsDrawer = false; axis = 0
+            if (swipe && control.navigation) control.navigation.cancelSwipe()
+            else if (drawerDrag && control.drawerCtrl) control.drawerCtrl.cancelDrag()
+        }
+        Component.onDestruction: {
+            if (ownsSwipe && control.navigation) control.navigation.cancelSwipe()
+            else if (ownsDrawer && control.drawerCtrl) control.drawerCtrl.cancelDrag()
         }
     }
 }

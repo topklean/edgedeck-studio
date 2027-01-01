@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
+import "../core/Swipe.js" as SwipeLogic
 import "../design" as Design
 import "../design/Tokens.js" as Tokens
 import "../modules/streamdeck/StreamDeck.js" as SD
@@ -17,6 +18,7 @@ Rectangle {
     property string widgetId: ""
     property string title: ""
     property bool preview: false
+    property var navigation: null
     property var i18n: null
 
     function tr(key, params, fallbackText) {
@@ -115,6 +117,60 @@ Rectangle {
     radius: isFrameless ? 0 : Tokens.familyRadius(theme, "widgetShape", Tokens.widgetRadius, width, height)
     clip: true
 
+    readonly property var drawerCtrl: navigation && navigation.drawerController ? navigation.drawerController : null
+
+    // Background swipe/drawer gesture handler on margins and gaps between keys
+    MouseArea {
+        id: padBgGesture
+        anchors.fill: parent
+        enabled: !pad.preview && !!pad.navigation
+        acceptedButtons: Qt.LeftButton
+        preventStealing: false
+        scrollGestureEnabled: false
+        property point origin
+        property int axis: 0
+        property bool ownsSwipe: false
+        property bool ownsDrawer: false
+        function mapped(mouse) { return mapToItem(pad.navigation || padBgGesture, mouse.x, mouse.y) }
+        function update(mouse) {
+            const p = mapped(mouse)
+            const dx = p.x - origin.x
+            const dy = p.y - origin.y
+            const old = axis
+            axis = SwipeLogic.lockedAxis(axis, dx, dy)
+            if (old === 0 && axis === 1 && pad.navigation) {
+                ownsSwipe = pad.navigation.beginSwipe(origin)
+            } else if (old === 0 && axis === -1 && dy > 0 && pad.drawerCtrl && pad.drawerCtrl.available && !pad.drawerCtrl.opened) {
+                pad.drawerCtrl.beginDrag(false)
+                ownsDrawer = true
+            }
+            if (ownsSwipe && pad.navigation) pad.navigation.moveSwipe(p)
+            else if (ownsDrawer && pad.drawerCtrl) pad.drawerCtrl.moveDrag(dy)
+        }
+        onPressed: mouse => { origin = mapped(mouse); axis = 0; ownsSwipe = false; ownsDrawer = false }
+        onPositionChanged: mouse => { if (pressed) update(mouse) }
+        onReleased: mouse => {
+            update(mouse)
+            const p = mapped(mouse)
+            const swipe = ownsSwipe
+            const drawerDrag = ownsDrawer
+            ownsSwipe = false; ownsDrawer = false; axis = 0
+            if (swipe && pad.navigation) pad.navigation.endSwipe()
+            else if (drawerDrag && pad.drawerCtrl) pad.drawerCtrl.finishDrag(p.y - origin.y)
+        }
+        onCanceled: {
+            const swipe = ownsSwipe
+            const drawerDrag = ownsDrawer
+            ownsSwipe = false; ownsDrawer = false; axis = 0
+            if (swipe && pad.navigation) pad.navigation.cancelSwipe()
+            else if (drawerDrag && pad.drawerCtrl) pad.drawerCtrl.cancelDrag()
+        }
+        Component.onDestruction: {
+            if (ownsSwipe && pad.navigation) pad.navigation.cancelSwipe()
+            else if (ownsDrawer && pad.drawerCtrl) pad.drawerCtrl.cancelDrag()
+        }
+    }
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: pad.isFrameless ? 4 : 8
@@ -184,13 +240,58 @@ Rectangle {
                             textFormat: Text.PlainText
                         }
                         MouseArea {
+                            id: pillGesture
                             anchors.fill: parent
                             enabled: !pad.preview
+                            acceptedButtons: Qt.LeftButton
+                            preventStealing: false
+                            scrollGestureEnabled: false
                             cursorShape: pad.preview ? Qt.ArrowCursor : Qt.PointingHandCursor
-                            onClicked: {
-                                if (!pad.preview && pad.sdRuntime && pad.targetSerial) {
+                            property point origin
+                            property int axis: 0
+                            property bool ownsSwipe: false
+                            property bool ownsDrawer: false
+                            function mapped(mouse) { return mapToItem(pad.navigation || pillGesture, mouse.x, mouse.y) }
+                            function update(mouse) {
+                                const p = mapped(mouse)
+                                const dx = p.x - origin.x
+                                const dy = p.y - origin.y
+                                const old = axis
+                                axis = SwipeLogic.lockedAxis(axis, dx, dy)
+                                if (old === 0 && axis === 1 && pad.navigation) {
+                                    ownsSwipe = pad.navigation.beginSwipe(origin)
+                                } else if (old === 0 && axis === -1 && dy > 0 && pad.drawerCtrl && pad.drawerCtrl.available && !pad.drawerCtrl.opened) {
+                                    pad.drawerCtrl.beginDrag(false)
+                                    ownsDrawer = true
+                                }
+                                if (ownsSwipe && pad.navigation) pad.navigation.moveSwipe(p)
+                                else if (ownsDrawer && pad.drawerCtrl) pad.drawerCtrl.moveDrag(dy)
+                            }
+                            onPressed: mouse => { origin = mapped(mouse); axis = 0; ownsSwipe = false; ownsDrawer = false }
+                            onPositionChanged: mouse => { if (pressed) update(mouse) }
+                            onReleased: mouse => {
+                                update(mouse)
+                                const p = mapped(mouse)
+                                const swipe = ownsSwipe
+                                const drawerDrag = ownsDrawer
+                                const tap = axis === 0 && mouse.x >= 0 && mouse.x <= width && mouse.y >= 0 && mouse.y <= height
+                                ownsSwipe = false; ownsDrawer = false; axis = 0
+                                if (swipe && pad.navigation) pad.navigation.endSwipe()
+                                else if (drawerDrag && pad.drawerCtrl) pad.drawerCtrl.finishDrag(p.y - origin.y)
+                                else if (tap && !pad.preview && pad.sdRuntime && pad.targetSerial) {
                                     pad.sdRuntime.setDevicePage(pad.targetSerial, pagePill.modelData.id, false)
                                 }
+                            }
+                            onCanceled: {
+                                const swipe = ownsSwipe
+                                const drawerDrag = ownsDrawer
+                                ownsSwipe = false; ownsDrawer = false; axis = 0
+                                if (swipe && pad.navigation) pad.navigation.cancelSwipe()
+                                else if (drawerDrag && pad.drawerCtrl) pad.drawerCtrl.cancelDrag()
+                            }
+                            Component.onDestruction: {
+                                if (ownsSwipe && pad.navigation) pad.navigation.cancelSwipe()
+                                else if (ownsDrawer && pad.drawerCtrl) pad.drawerCtrl.cancelDrag()
                             }
                         }
                     }
@@ -283,7 +384,7 @@ Rectangle {
                             color: keyCell.vis.bg
                             border.width: keyCell.vis.active ? 2 : 1
                             border.color: keyCell.vis.active ? keyCell.vis.accent : pad.theme.border
-                            scale: (!pad.preview && keyMouse.pressed) ? 0.95 : 1.0
+                            scale: (!pad.preview && keyMouse.pressed && keyMouse.axis === 0 && keyCell.keyCfg.actionType !== "none") ? 0.95 : 1.0
                             clip: true
                             Behavior on scale { NumberAnimation { duration: 70 } }
 
@@ -375,12 +476,56 @@ Rectangle {
                             MouseArea {
                                 id: keyMouse
                                 anchors.fill: parent
-                                enabled: !pad.preview && keyCell.keyCfg.actionType !== "none"
-                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                onClicked: {
-                                    if (!pad.preview && pad.sdRuntime && pad.targetSerial) {
+                                enabled: !pad.preview
+                                acceptedButtons: Qt.LeftButton
+                                preventStealing: false
+                                scrollGestureEnabled: false
+                                cursorShape: (!pad.preview && keyCell.keyCfg.actionType !== "none") ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                property point origin
+                                property int axis: 0
+                                property bool ownsSwipe: false
+                                property bool ownsDrawer: false
+                                function mapped(mouse) { return mapToItem(pad.navigation || keyMouse, mouse.x, mouse.y) }
+                                function update(mouse) {
+                                    const p = mapped(mouse)
+                                    const dx = p.x - origin.x
+                                    const dy = p.y - origin.y
+                                    const old = axis
+                                    axis = SwipeLogic.lockedAxis(axis, dx, dy)
+                                    if (old === 0 && axis === 1 && pad.navigation) {
+                                        ownsSwipe = pad.navigation.beginSwipe(origin)
+                                    } else if (old === 0 && axis === -1 && dy > 0 && pad.drawerCtrl && pad.drawerCtrl.available && !pad.drawerCtrl.opened) {
+                                        pad.drawerCtrl.beginDrag(false)
+                                        ownsDrawer = true
+                                    }
+                                    if (ownsSwipe && pad.navigation) pad.navigation.moveSwipe(p)
+                                    else if (ownsDrawer && pad.drawerCtrl) pad.drawerCtrl.moveDrag(dy)
+                                }
+                                onPressed: mouse => { origin = mapped(mouse); axis = 0; ownsSwipe = false; ownsDrawer = false }
+                                onPositionChanged: mouse => { if (pressed) update(mouse) }
+                                onReleased: mouse => {
+                                    update(mouse)
+                                    const p = mapped(mouse)
+                                    const swipe = ownsSwipe
+                                    const drawerDrag = ownsDrawer
+                                    const tap = axis === 0 && mouse.x >= 0 && mouse.x <= width && mouse.y >= 0 && mouse.y <= height
+                                    ownsSwipe = false; ownsDrawer = false; axis = 0
+                                    if (swipe && pad.navigation) pad.navigation.endSwipe()
+                                    else if (drawerDrag && pad.drawerCtrl) pad.drawerCtrl.finishDrag(p.y - origin.y)
+                                    else if (tap && !pad.preview && keyCell.keyCfg.actionType !== "none" && pad.sdRuntime && pad.targetSerial) {
                                         pad.sdRuntime.triggerKey(pad.targetSerial, keyCell.index)
                                     }
+                                }
+                                onCanceled: {
+                                    const swipe = ownsSwipe
+                                    const drawerDrag = ownsDrawer
+                                    ownsSwipe = false; ownsDrawer = false; axis = 0
+                                    if (swipe && pad.navigation) pad.navigation.cancelSwipe()
+                                    else if (drawerDrag && pad.drawerCtrl) pad.drawerCtrl.cancelDrag()
+                                }
+                                Component.onDestruction: {
+                                    if (ownsSwipe && pad.navigation) pad.navigation.cancelSwipe()
+                                    else if (ownsDrawer && pad.drawerCtrl) pad.drawerCtrl.cancelDrag()
                                 }
                             }
                         }
@@ -476,10 +621,34 @@ Rectangle {
                                 border.width: 1; border.color: pad.theme.border
                                 Text { anchors.centerIn: parent; text: "−"; color: pad.theme.text; font.pixelSize: 13; font.bold: true }
                                 MouseArea {
+                                    id: dialDecGesture
                                     anchors.fill: parent
                                     enabled: !pad.preview
+                                    acceptedButtons: Qt.LeftButton
+                                    preventStealing: false
+                                    scrollGestureEnabled: false
                                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    onClicked: if (!pad.preview && pad.sdRuntime && pad.targetSerial) pad.sdRuntime.triggerDialTurn(pad.targetSerial, dialZone.index, -1)
+                                    property point origin; property int axis: 0; property bool ownsSwipe: false; property bool ownsDrawer: false
+                                    function mapped(mouse) { return mapToItem(pad.navigation || dialDecGesture, mouse.x, mouse.y) }
+                                    function update(mouse) {
+                                        const p = mapped(mouse); const dx = p.x - origin.x; const dy = p.y - origin.y; const old = axis
+                                        axis = SwipeLogic.lockedAxis(axis, dx, dy)
+                                        if (old === 0 && axis === 1 && pad.navigation) ownsSwipe = pad.navigation.beginSwipe(origin)
+                                        else if (old === 0 && axis === -1 && dy > 0 && pad.drawerCtrl && pad.drawerCtrl.available && !pad.drawerCtrl.opened) { pad.drawerCtrl.beginDrag(false); ownsDrawer = true }
+                                        if (ownsSwipe && pad.navigation) pad.navigation.moveSwipe(p)
+                                        else if (ownsDrawer && pad.drawerCtrl) pad.drawerCtrl.moveDrag(dy)
+                                    }
+                                    onPressed: mouse => { origin = mapped(mouse); axis = 0; ownsSwipe = false; ownsDrawer = false }
+                                    onPositionChanged: mouse => { if (pressed) update(mouse) }
+                                    onReleased: mouse => {
+                                        update(mouse); const p = mapped(mouse); const swipe = ownsSwipe; const drawerDrag = ownsDrawer
+                                        const tap = axis === 0 && mouse.x >= 0 && mouse.x <= width && mouse.y >= 0 && mouse.y <= height
+                                        ownsSwipe = false; ownsDrawer = false; axis = 0
+                                        if (swipe && pad.navigation) pad.navigation.endSwipe()
+                                        else if (drawerDrag && pad.drawerCtrl) pad.drawerCtrl.finishDrag(p.y - origin.y)
+                                        else if (tap && !pad.preview && pad.sdRuntime && pad.targetSerial) pad.sdRuntime.triggerDialTurn(pad.targetSerial, dialZone.index, -1)
+                                    }
+                                    onCanceled: { const swipe = ownsSwipe; const drawerDrag = ownsDrawer; ownsSwipe = false; ownsDrawer = false; axis = 0; if (swipe && pad.navigation) pad.navigation.cancelSwipe(); else if (drawerDrag && pad.drawerCtrl) pad.drawerCtrl.cancelDrag() }
                                 }
                             }
                             Rectangle {
@@ -490,10 +659,34 @@ Rectangle {
                                 border.width: 1; border.color: pad.theme.border
                                 Text { anchors.centerIn: parent; text: "●"; color: dialZone.dialVis.muted ? "#090e18" : pad.theme.text; font.pixelSize: 10 }
                                 MouseArea {
+                                    id: dialPressGesture
                                     anchors.fill: parent
                                     enabled: !pad.preview
+                                    acceptedButtons: Qt.LeftButton
+                                    preventStealing: false
+                                    scrollGestureEnabled: false
                                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    onClicked: if (!pad.preview && pad.sdRuntime && pad.targetSerial) pad.sdRuntime.triggerDialPress(pad.targetSerial, dialZone.index)
+                                    property point origin; property int axis: 0; property bool ownsSwipe: false; property bool ownsDrawer: false
+                                    function mapped(mouse) { return mapToItem(pad.navigation || dialPressGesture, mouse.x, mouse.y) }
+                                    function update(mouse) {
+                                        const p = mapped(mouse); const dx = p.x - origin.x; const dy = p.y - origin.y; const old = axis
+                                        axis = SwipeLogic.lockedAxis(axis, dx, dy)
+                                        if (old === 0 && axis === 1 && pad.navigation) ownsSwipe = pad.navigation.beginSwipe(origin)
+                                        else if (old === 0 && axis === -1 && dy > 0 && pad.drawerCtrl && pad.drawerCtrl.available && !pad.drawerCtrl.opened) { pad.drawerCtrl.beginDrag(false); ownsDrawer = true }
+                                        if (ownsSwipe && pad.navigation) pad.navigation.moveSwipe(p)
+                                        else if (ownsDrawer && pad.drawerCtrl) pad.drawerCtrl.moveDrag(dy)
+                                    }
+                                    onPressed: mouse => { origin = mapped(mouse); axis = 0; ownsSwipe = false; ownsDrawer = false }
+                                    onPositionChanged: mouse => { if (pressed) update(mouse) }
+                                    onReleased: mouse => {
+                                        update(mouse); const p = mapped(mouse); const swipe = ownsSwipe; const drawerDrag = ownsDrawer
+                                        const tap = axis === 0 && mouse.x >= 0 && mouse.x <= width && mouse.y >= 0 && mouse.y <= height
+                                        ownsSwipe = false; ownsDrawer = false; axis = 0
+                                        if (swipe && pad.navigation) pad.navigation.endSwipe()
+                                        else if (drawerDrag && pad.drawerCtrl) pad.drawerCtrl.finishDrag(p.y - origin.y)
+                                        else if (tap && !pad.preview && pad.sdRuntime && pad.targetSerial) pad.sdRuntime.triggerDialPress(pad.targetSerial, dialZone.index)
+                                    }
+                                    onCanceled: { const swipe = ownsSwipe; const drawerDrag = ownsDrawer; ownsSwipe = false; ownsDrawer = false; axis = 0; if (swipe && pad.navigation) pad.navigation.cancelSwipe(); else if (drawerDrag && pad.drawerCtrl) pad.drawerCtrl.cancelDrag() }
                                 }
                             }
                             Rectangle {
@@ -504,10 +697,34 @@ Rectangle {
                                 border.width: 1; border.color: pad.theme.border
                                 Text { anchors.centerIn: parent; text: "+"; color: pad.theme.text; font.pixelSize: 13; font.bold: true }
                                 MouseArea {
+                                    id: dialIncGesture
                                     anchors.fill: parent
                                     enabled: !pad.preview
+                                    acceptedButtons: Qt.LeftButton
+                                    preventStealing: false
+                                    scrollGestureEnabled: false
                                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    onClicked: if (!pad.preview && pad.sdRuntime && pad.targetSerial) pad.sdRuntime.triggerDialTurn(pad.targetSerial, dialZone.index, 1)
+                                    property point origin; property int axis: 0; property bool ownsSwipe: false; property bool ownsDrawer: false
+                                    function mapped(mouse) { return mapToItem(pad.navigation || dialIncGesture, mouse.x, mouse.y) }
+                                    function update(mouse) {
+                                        const p = mapped(mouse); const dx = p.x - origin.x; const dy = p.y - origin.y; const old = axis
+                                        axis = SwipeLogic.lockedAxis(axis, dx, dy)
+                                        if (old === 0 && axis === 1 && pad.navigation) ownsSwipe = pad.navigation.beginSwipe(origin)
+                                        else if (old === 0 && axis === -1 && dy > 0 && pad.drawerCtrl && pad.drawerCtrl.available && !pad.drawerCtrl.opened) { pad.drawerCtrl.beginDrag(false); ownsDrawer = true }
+                                        if (ownsSwipe && pad.navigation) pad.navigation.moveSwipe(p)
+                                        else if (ownsDrawer && pad.drawerCtrl) pad.drawerCtrl.moveDrag(dy)
+                                    }
+                                    onPressed: mouse => { origin = mapped(mouse); axis = 0; ownsSwipe = false; ownsDrawer = false }
+                                    onPositionChanged: mouse => { if (pressed) update(mouse) }
+                                    onReleased: mouse => {
+                                        update(mouse); const p = mapped(mouse); const swipe = ownsSwipe; const drawerDrag = ownsDrawer
+                                        const tap = axis === 0 && mouse.x >= 0 && mouse.x <= width && mouse.y >= 0 && mouse.y <= height
+                                        ownsSwipe = false; ownsDrawer = false; axis = 0
+                                        if (swipe && pad.navigation) pad.navigation.endSwipe()
+                                        else if (drawerDrag && pad.drawerCtrl) pad.drawerCtrl.finishDrag(p.y - origin.y)
+                                        else if (tap && !pad.preview && pad.sdRuntime && pad.targetSerial) pad.sdRuntime.triggerDialTurn(pad.targetSerial, dialZone.index, 1)
+                                    }
+                                    onCanceled: { const swipe = ownsSwipe; const drawerDrag = ownsDrawer; ownsSwipe = false; ownsDrawer = false; axis = 0; if (swipe && pad.navigation) pad.navigation.cancelSwipe(); else if (drawerDrag && pad.drawerCtrl) pad.drawerCtrl.cancelDrag() }
                                 }
                             }
                         }

@@ -117,6 +117,7 @@ Item {
             }
         }
         readonly property real topGestureStripHeight: DrawerLogic.edgeHeight(canvasRoot.deckStore.globalSettings.gestureStripHeight,drawer.available)
+        readonly property alias drawerController: drawer
         property int dockRevision: 0
         readonly property var topDockRects: {
             canvasRoot.deckStore.revision; dockRevision

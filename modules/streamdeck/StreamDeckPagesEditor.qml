@@ -24,6 +24,7 @@ SplitView {
     // Unified device switcher props (same list as StudioPageList / StudioHeader)
     property var deckDisplays: []
     property bool hideDeviceSelector: false
+    property bool inlineEmbedded: false
     property string editedDeckDisplay: ""
     property bool showBackToDeck: false
     signal selectDeviceRequested(var entry)
@@ -134,8 +135,9 @@ SplitView {
     property string pageSearchQuery: ""
     property string pageHoverActionsPid: ""
 
-    // Quick toolbar clipboard
-    property var clipboardKey: null
+    // Quick toolbar clipboard (multi-key with relative grid offsets)
+    property var clipboardKeys: []
+    readonly property bool hasClipboardKeys: Array.isArray(clipboardKeys) && clipboardKeys.length > 0
 
     // Action catalog state
     property string activeCategory: "all"
@@ -377,12 +379,12 @@ SplitView {
     }
     Shortcut {
         sequences: [StandardKey.Copy]
-        enabled: editor.visible && !editor.isTextEditing() && editor.hasSelectedKeyContent
+        enabled: editor.visible && !editor.isTextEditing() && editor.hasAnySelectedKeyContent
         onActivated: editor.copySelectedKey()
     }
     Shortcut {
         sequences: [StandardKey.Paste]
-        enabled: editor.visible && !editor.isTextEditing() && editor.clipboardKey !== null && editor.hasSelection
+        enabled: editor.visible && !editor.isTextEditing() && editor.hasClipboardKeys && editor.hasSelection
         onActivated: editor.pasteToSelectedKey()
     }
     Shortcut {
@@ -705,23 +707,107 @@ SplitView {
     }
 
     function copySelectedKey() {
-        if (!hasSelectedKeyContent) return false
-        clipboardKey = JSON.parse(JSON.stringify(activeKeyCfg))
+        if (!deviceCfg || !activePageObj || !hasAnySelectedKeyContent) return false
+        const meta = SD.deviceModelInfo(deviceCfg)
+        const cols = Math.max(1, meta.cols)
+        const sorted = selectedKeyIndices.slice().sort((a, b) => a - b)
+        const raw = []
+        let minCol = 1e9
+        let minRow = 1e9
+        for (let i = 0; i < sorted.length; ++i) {
+            const idx = sorted[i]
+            const cfg = SD.getKeyConfig(deviceCfg, activePageObj.id, idx)
+            if (SD.isKeyEmpty(cfg)) continue
+            const c = idx % cols
+            const r = Math.floor(idx / cols)
+            if (c < minCol) minCol = c
+            if (r < minRow) minRow = r
+            raw.push({ col: c, row: r, key: JSON.parse(JSON.stringify(cfg)) })
+        }
+        if (raw.length === 0) return false
+        clipboardKeys = raw.map(it => ({
+            dCol: it.col - minCol,
+            dRow: it.row - minRow,
+            key: it.key
+        }))
+        showDeckToast(tr("streamdeck.toast.copiedCount", { count: raw.length },
+            raw.length === 1 ? "1 touche copiée" : (raw.length + " touches copiées")))
         return true
     }
 
     function pasteToSelectedKey() {
-        if (!clipboardKey || !serial || !activePageObj || !hasSelection) return false
-        const targets = selectedKeyIndices
-        if (targets.length > 1 && typeof setKeysBatchReal === "function") {
-            setKeysBatchReal(serial, activePageObj.id, targets.map(idx => ({ index: idx, key: JSON.parse(JSON.stringify(clipboardKey)) })))
+        if (!hasClipboardKeys || !serial || !activePageObj || !hasSelection || !deviceCfg) return false
+        const meta = SD.deviceModelInfo(deviceCfg)
+        const cols = Math.max(1, meta.cols)
+        const rows = Math.max(1, meta.rows)
+        const total = Math.max(0, meta.keys)
+        const targets = selectedKeyIndices.slice().sort((a, b) => a - b)
+        const updates = []
+        let skipped = 0
+
+        if (clipboardKeys.length === 1) {
+            const srcKey = clipboardKeys[0].key
+            for (let i = 0; i < targets.length; ++i) {
+                const idx = targets[i]
+                if (idx < 0 || idx >= total) continue
+                if (!SD.isKeyEmpty(SD.getKeyConfig(deviceCfg, activePageObj.id, idx))) {
+                    skipped++
+                    continue
+                }
+                updates.push({ index: idx, key: JSON.parse(JSON.stringify(srcKey)) })
+            }
+        } else if (targets.length === 1) {
+            const anchor = targets[0]
+            const aCol = anchor % cols
+            const aRow = Math.floor(anchor / cols)
+            for (let i = 0; i < clipboardKeys.length; ++i) {
+                const item = clipboardKeys[i]
+                const tc = aCol + item.dCol
+                const trRow = aRow + item.dRow
+                if (tc < 0 || tc >= cols || trRow < 0 || trRow >= rows) continue
+                const tIdx = trRow * cols + tc
+                if (tIdx < 0 || tIdx >= total) continue
+                if (!SD.isKeyEmpty(SD.getKeyConfig(deviceCfg, activePageObj.id, tIdx))) {
+                    skipped++
+                    continue
+                }
+                updates.push({ index: tIdx, key: JSON.parse(JSON.stringify(item.key)) })
+            }
+        } else {
+            const limit = Math.min(clipboardKeys.length, targets.length)
+            for (let i = 0; i < limit; ++i) {
+                const idx = targets[i]
+                if (idx < 0 || idx >= total) continue
+                if (!SD.isKeyEmpty(SD.getKeyConfig(deviceCfg, activePageObj.id, idx))) {
+                    skipped++
+                    continue
+                }
+                updates.push({ index: idx, key: JSON.parse(JSON.stringify(clipboardKeys[i].key)) })
+            }
+        }
+
+        if (updates.length === 0) {
+            showDeckToast(tr("streamdeck.toast.pasteNoEmpty", null, "Aucun emplacement libre — les touches existantes n’ont pas été écrasées"), 3000)
+            return false
+        }
+        if (updates.length > 1 && typeof setKeysBatchReal === "function") {
+            setKeysBatchReal(serial, activePageObj.id, updates)
         } else if (typeof setKeyReal === "function") {
-            for (let i = 0; i < targets.length; ++i)
-                setKeyReal(serial, activePageObj.id, targets[i], JSON.parse(JSON.stringify(clipboardKey)))
+            for (let i = 0; i < updates.length; ++i)
+                setKeyReal(serial, activePageObj.id, updates[i].index, updates[i].key)
         } else {
             return false
         }
-        triggerDropPulse(targets[0])
+        selectedKeyIndex = updates[0].index
+        selectedKeyIndices = updates.map(u => u.index)
+        triggerDropPulse(updates[0].index)
+        if (skipped > 0) {
+            showDeckToast(tr("streamdeck.toast.pastedPartial", { pasted: updates.length, skipped: skipped },
+                updates.length + " collée(s) · " + skipped + " occupée(s) préservée(s)"))
+        } else {
+            showDeckToast(tr("streamdeck.toast.pastedCount", { count: updates.length },
+                updates.length === 1 ? "1 touche collée" : (updates.length + " touches collées")))
+        }
         return true
     }
 
@@ -953,7 +1039,7 @@ SplitView {
     readonly property var accentSwatches: SD.ACCENT_SWATCHES
 
     handle: Rectangle {
-        readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 14
+        readonly property bool isPagesHandle: !editor.inlineEmbedded && x <= pagesPane.x + pagesPane.width + 14
         readonly property bool lockHandle: editor.canvasMaximized || ((editor.pagesCollapsed || editor.pagesAnimating) && isPagesHandle)
         readonly property bool activeHandle: !lockHandle && (SplitHandle.pressed || SplitHandle.hovered)
         implicitWidth: 12
@@ -1083,7 +1169,7 @@ SplitView {
     Studio.StudioSection {
         id: pagesPane
         theme: editor.colors
-        visible: !editor.canvasMaximized
+        visible: !editor.inlineEmbedded && !editor.canvasMaximized
         clip: true
         SplitView.preferredWidth: editor.animatedPagesWidth
         SplitView.minimumWidth: (editor.pagesCollapsed || editor.pagesAnimating) ? editor.collapsedPagesWidth : 224
@@ -2057,15 +2143,6 @@ SplitView {
                             Layout.fillWidth: true
                             spacing: 6
 
-                            Studio.StudioButton {
-                                id: backToDeckBtn
-                                objectName: "sdBackToDeckBtn"
-                                visible: editor.showBackToDeck
-                                implicitHeight: 28
-                                text: editor.tr("streamdeck.backToDeck", null, "← Retour au Deck")
-                                onClicked: editor.backToDeckRequested()
-                            }
-
                             // Inline-editable page title (StudioHeading + edit.svg + TextField + check.svg)
                             RowLayout {
                                 spacing: 4
@@ -2155,7 +2232,83 @@ SplitView {
                                 }
                             }
 
+                            // Compact Stream Deck page pills when embedded inline inside Deck Pages view
+                            Row {
+                                visible: editor.inlineEmbedded && editor.pagesList.length > 0
+                                spacing: 4
+                                Repeater {
+                                    model: editor.inlineEmbedded ? editor.pagesList : []
+                                    delegate: Button {
+                                        id: inlineSdPagePill
+                                        required property var modelData
+                                        required property int index
+                                        readonly property bool isCurrent: !!(editor.activePageObj && editor.activePageObj.id === modelData.id)
+                                        implicitHeight: 24
+                                        leftPadding: 8; rightPadding: 8
+                                        hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                        onClicked: if (editor.serial && typeof editor.setDevicePageReal === "function") editor.setDevicePageReal(editor.serial, modelData.id)
+                                        background: Rectangle {
+                                            radius: 6
+                                            color: inlineSdPagePill.isCurrent ? editor.colors.selected
+                                                : inlineSdPagePill.hovered ? editor.colors.hover : editor.colors.surface
+                                            border.width: 1
+                                            border.color: inlineSdPagePill.isCurrent ? editor.colors.accent : editor.colors.border
+                                        }
+                                        contentItem: Text {
+                                            text: String(inlineSdPagePill.modelData.name || ("P" + (inlineSdPagePill.index + 1)))
+                                            color: inlineSdPagePill.isCurrent ? editor.colors.accentText : editor.colors.muted
+                                            font.pixelSize: 11
+                                            font.bold: inlineSdPagePill.isCurrent
+                                            verticalAlignment: Text.AlignVCenter
+                                            horizontalAlignment: Text.AlignHCenter
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+                                Button {
+                                    id: inlineSdAddPageBtn
+                                    visible: editor.inlineEmbedded && editor.pagesList.length < 32 && typeof editor.addPageReal === "function"
+                                    width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                    onClicked: if (editor.serial && typeof editor.addPageReal === "function") editor.addPageReal(editor.serial, "")
+                                    background: Rectangle {
+                                        radius: 6
+                                        color: inlineSdAddPageBtn.hovered ? editor.colors.hover : editor.colors.surface
+                                        border.width: 1; border.color: editor.colors.border
+                                    }
+                                    contentItem: Text {
+                                        text: "+"; font.pixelSize: 13; font.bold: true
+                                        color: inlineSdAddPageBtn.hovered ? editor.colors.accent : editor.colors.muted
+                                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                                    }
+                                    Design.EdgeToolTip {
+                                        palette: editor.colors
+                                        uiScale: editor.win && editor.win.uiScale ? editor.win.uiScale : 1
+                                        visible: inlineSdAddPageBtn.hovered; delay: 300
+                                        text: editor.tr("studio.pages.newPage", null, "Nouvelle page")
+                                    }
+                                }
+                            }
+
                             Item { Layout.fillWidth: true }
+
+                            // Dedicated quick-nav pill: Return to Deck page (placed just before Undo/Redo/Delete)
+                            Rectangle {
+                                objectName: "sdBackToDeckPill"
+                                visible: editor.showBackToDeck
+                                Layout.preferredHeight: 34; implicitWidth: sdBackRow.implicitWidth + 8
+                                radius: 9; color: editor.colors.surface; border.width: 1; border.color: editor.colors.accent
+                                RowLayout {
+                                    id: sdBackRow
+                                    anchors.centerIn: parent; spacing: 4
+                                    ActionToolButton {
+                                        objectName: "sdBackToDeckBtn"
+                                        iconFile: "arrow-left.svg"
+                                        active: true
+                                        tip: editor.tr("streamdeck.backToDeckTip", null, "Retourner sur la page du Deck")
+                                        onClicked: editor.backToDeckRequested()
+                                    }
+                                }
+                            }
 
                             // Pill 1: Undo / Redo | Delete (matches Deck history pill)
                             Rectangle {
@@ -2205,16 +2358,18 @@ SplitView {
                                     ActionToolButton {
                                         objectName: "sdCopyKeyBtn"
                                         iconFile: "copy.svg"
-                                        enabled: editor.hasSelectedKeyContent
-                                        tip: editor.tr("streamdeck.toolbar.copy", null, "Copier") + " (Ctrl+C)"
+                                        enabled: editor.hasAnySelectedKeyContent
+                                        tip: editor.multiSelected
+                                            ? editor.tr("streamdeck.toolbar.copyMany", { count: editor.selectedCount }, "Copier les " + editor.selectedCount + " touches (Ctrl+C)")
+                                            : editor.tr("streamdeck.toolbar.copy", null, "Copier") + " (Ctrl+C)"
                                         onClicked: editor.copySelectedKey()
                                     }
                                     ActionToolButton {
                                         objectName: "sdPasteKeyBtn"
                                         iconFile: "paste.svg"
-                                        active: editor.clipboardKey !== null
-                                        enabled: editor.clipboardKey !== null && editor.hasSelection
-                                        tip: editor.tr("streamdeck.toolbar.paste", null, "Coller") + " (Ctrl+V)"
+                                        active: editor.hasClipboardKeys
+                                        enabled: editor.hasClipboardKeys && editor.hasSelection
+                                        tip: editor.tr("streamdeck.toolbar.paste", null, "Coller (emplacements libres uniquement)") + " (Ctrl+V)"
                                         onClicked: editor.pasteToSelectedKey()
                                     }
                                     Rectangle {

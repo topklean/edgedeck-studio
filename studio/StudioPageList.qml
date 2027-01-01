@@ -5,6 +5,8 @@ import "PageReorder.js" as PageReorder
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../design" as Design
+import "../modules/streamdeck/StreamDeck.js" as SD
+import "../widgets/StreamDeckPad.js" as StreamDeckPad
 
 StudioSection {
     id: listPanel
@@ -37,6 +39,104 @@ StudioSection {
     readonly property int rowHeight: 54
     readonly property int rowSpacing: 6
     readonly property int rowStride: rowHeight + rowSpacing
+    readonly property int subRowHeight: 34
+    readonly property int subRowSpacing: 4
+    readonly property int subSectionTopGap: 4
+    readonly property var sdRuntime: win && win.service ? win.service.streamDeckRuntime : null
+
+    function virtualDecksForPage(pid) {
+        if (win && win.store) win.store.revision
+        if (sdRuntime) sdRuntime.configRevision
+        if (!pid || !win || !win.store || !win.store.items) return []
+        const items = win.store.items(pid)
+        if (!Array.isArray(items) || items.length === 0) return []
+        const cfg = sdRuntime && sdRuntime.config && sdRuntime.config.devices ? sdRuntime.config.devices : null
+        const serials = cfg ? Object.keys(cfg) : []
+        const out = []
+        for (let i = 0; i < items.length; ++i) {
+            const it = items[i]
+            if (!it || it.kind !== "streamdeck_pad") continue
+            let wanted = ""
+            try {
+                const prefs = JSON.parse(StreamDeckPad.effective(win.store, it.wid))
+                wanted = String(prefs.deviceSerial || "").trim()
+            } catch (e) {}
+            let resolved = ""
+            if (cfg) {
+                if (wanted && cfg[wanted]) resolved = wanted
+                else {
+                    for (let j = 0; j < serials.length; ++j) {
+                        const d = cfg[serials[j]]
+                        if (d && d.enabled !== false && d.virtual === true) { resolved = serials[j]; break }
+                    }
+                    if (!resolved) {
+                        for (let j = 0; j < serials.length; ++j) {
+                            const d = cfg[serials[j]]
+                            if (d && d.enabled !== false) { resolved = serials[j]; break }
+                        }
+                    }
+                    if (!resolved && serials.length > 0) resolved = serials[0]
+                }
+            }
+            const devCfg = (cfg && resolved && cfg[resolved]) ? cfg[resolved] : null
+            const meta = devCfg ? SD.deviceModelInfo(devCfg) : null
+            const displayName = (devCfg && devCfg.name) ? String(devCfg.name)
+                : (it.label ? String(it.label) : (meta ? meta.name : "Stream Deck"))
+            out.push({
+                wid: String(it.wid),
+                pid: String(pid),
+                serial: resolved,
+                name: displayName,
+                gridLabel: meta ? (meta.cols + "×" + meta.rows) : ""
+            })
+        }
+        return out
+    }
+
+    function pageRowHeightForIndex(idx) {
+        if (!win || !win.store || !win.store.pages || idx < 0 || idx >= win.store.pages.count)
+            return rowHeight
+        const row = win.store.pages.get(idx)
+        if (!row || !row.pid) return rowHeight
+        const decks = virtualDecksForPage(row.pid)
+        if (decks.length === 0) return rowHeight
+        return rowHeight + subSectionTopGap + decks.length * subRowHeight + (decks.length - 1) * subRowSpacing
+    }
+
+    function pageRowTopY(idx) {
+        let y = 0
+        const count = (win && win.store && win.store.pages) ? win.store.pages.count : 0
+        const lim = Math.max(0, Math.min(idx, count))
+        for (let i = 0; i < lim; ++i)
+            y += pageRowHeightForIndex(i) + rowSpacing
+        return y
+    }
+
+    function targetSlotTopY(fromIdx, targetIdx) {
+        const slot = PageReorder.targetVisualSlot(fromIdx, targetIdx)
+        return pageRowTopY(slot)
+    }
+
+    function targetIndexForTopYVariable(topY, fromIdx) {
+        const count = (win && win.store && win.store.pages) ? win.store.pages.count : 0
+        if (count <= 1) return 0
+        let bestSlot = 0
+        let bestDist = Infinity
+        for (let s = 0; s <= count; ++s) {
+            const sy = pageRowTopY(s)
+            const d = Math.abs(topY - sy)
+            if (d < bestDist) {
+                bestDist = d
+                bestSlot = s
+            }
+        }
+        if (fromIdx >= 0 && fromIdx < count) {
+            if (bestSlot < fromIdx) return bestSlot
+            if (bestSlot === fromIdx || bestSlot === fromIdx + 1) return fromIdx
+            return Math.min(count - 1, bestSlot - 1)
+        }
+        return Math.max(0, Math.min(count - 1, bestSlot))
+    }
     readonly property string pageSearchText: pageSearchField ? pageSearchField.text : ""
     readonly property string pageSearchNormalized: normalizePageSearch(pageSearchText)
     readonly property bool pageSearchActive: pageSearchNormalized.length > 0
@@ -922,19 +1022,26 @@ StudioSection {
             readonly property int scrollBarWidth: 5
             readonly property int scrollGutter: 9
             readonly property real rowWidth: Math.max(0, pageList.width - scrollGutter)
-            readonly property real originSlotY: (dragFromIndex >= 0 ? dragFromIndex : lastOriginIndex) * listPanel.rowStride - pageList.contentY
-            readonly property real targetSlotY: dragTargetVisualSlot >= 0 ? (dragTargetVisualSlot * listPanel.rowStride - pageList.contentY) : 0
+            readonly property real dragRowHeight: dragFromIndex >= 0 ? listPanel.pageRowHeightForIndex(dragFromIndex) : listPanel.rowHeight
+            readonly property real dragRowStride: dragRowHeight + listPanel.rowSpacing
+            readonly property real originSlotY: listPanel.pageRowTopY(dragFromIndex >= 0 ? dragFromIndex : lastOriginIndex) - pageList.contentY
+            readonly property real targetSlotY: dragTargetVisualSlot >= 0 ? (listPanel.targetSlotTopY(dragFromIndex, dragTargetIndex) - pageList.contentY) : 0
 
             function clampGhostY(rawY) {
-                return PageReorder.clampGhostY(rawY, win.store.pages.count, pageListContainer.dragVisualActive, listPanel.rowHeight, listPanel.rowSpacing, pageListContainer.height, pageList.contentY)
+                const count = win.store.pages.count
+                const extraSlot = pageListContainer.dragVisualActive ? dragRowStride : 0
+                const totalStackHeight = Math.max(0, listPanel.pageRowTopY(count) - listPanel.rowSpacing + extraSlot)
+                const stackMaxTop = Math.max(0, totalStackHeight - listPanel.rowHeight)
+                const viewportMaxTop = Math.max(0, pageListContainer.height - listPanel.rowHeight)
+                const maxY = Math.max(0, Math.min(viewportMaxTop, stackMaxTop - pageList.contentY))
+                return Math.max(0, Math.min(maxY, Math.round(rawY)))
             }
 
             function updateDropTarget(pointerY) {
-                const count = win.store.pages.count
                 const ghostTop = clampGhostY(pointerY - dragPressOffsetY)
                 if (!settling) dragGhost.y = ghostTop
                 const ghostTopContentY = ghostTop + pageList.contentY
-                dragTargetIndex = PageReorder.targetIndexForTopY(ghostTopContentY, count, listPanel.rowStride, dragFromIndex)
+                dragTargetIndex = listPanel.targetIndexForTopYVariable(ghostTopContentY, dragFromIndex)
             }
 
             function beginDrag(pid, name, index, pointerY, offsetY) {
@@ -957,7 +1064,7 @@ StudioSection {
                 dragStartY = pointerY
                 dragPointerY = pointerY
                 dragPressOffsetY = Math.max(0, Math.min(listPanel.rowHeight, offsetY))
-                dragGhost.y = clampGhostY(index * listPanel.rowStride - pageList.contentY)
+                dragGhost.y = clampGhostY(listPanel.pageRowTopY(index) - pageList.contentY)
                 dragGhost.scale = 1.0
                 dragGhost.opacity = 0.0
                 return true
@@ -981,6 +1088,8 @@ StudioSection {
                 if (!moved) {
                     resetDragState()
                     if (commit && pid && win.store.choosePage) {
+                        if (win && typeof win.closeInlineStreamDeck === "function")
+                            win.closeInlineStreamDeck()
                         win.store.choosePage(pid)
                         win.store.selectedWidget = ""
                     }
@@ -991,8 +1100,7 @@ StudioSection {
                 settling = true
                 settleCommit = commit
                 if (!commit) dragTargetIndex = dragFromIndex
-                const destSlot = PageReorder.targetVisualSlot(dragFromIndex, dragTargetIndex)
-                settleYAnim.to = clampGhostY(destSlot * listPanel.rowStride - pageList.contentY)
+                settleYAnim.to = clampGhostY(listPanel.targetSlotTopY(dragFromIndex, dragTargetIndex) - pageList.contentY)
                 settleAnim.restart()
             }
 
@@ -1182,14 +1290,18 @@ StudioSection {
                         return listPanel.resolvePageIcon(pageRow.pageIconKey)
                     }
                     readonly property bool hasPageIcon: !!(resolvedIcon && resolvedIcon.found && resolvedIcon.source)
+                    readonly property var virtualDecks: listPanel.virtualDecksForPage(pid)
+                    readonly property int subDecksHeight: virtualDecks.length > 0
+                        ? (listPanel.subSectionTopGap + virtualDecks.length * listPanel.subRowHeight + (virtualDecks.length - 1) * listPanel.subRowSpacing)
+                        : 0
                     readonly property real visualShiftY: pageListContainer.dragVisualActive
-                        ? PageReorder.rowShiftY(index, pageListContainer.dragFromIndex, pageListContainer.dragTargetIndex, listPanel.rowStride)
+                        ? PageReorder.rowShiftY(index, pageListContainer.dragFromIndex, pageListContainer.dragTargetIndex, pageListContainer.dragRowStride)
                         : 0
                     property bool hoverActionsShown: false
 
                     visible: matchesFilter
                     width: pageListContainer.rowWidth
-                    height: matchesFilter ? listPanel.rowHeight : 0
+                    height: matchesFilter ? (listPanel.rowHeight + subDecksHeight) : 0
                     ListView.delayRemove: ((pageListContainer.dragActive || pageListContainer.settling) && pageListContainer.dragPid === pid) || isEditing
 
                     HoverHandler { id: rowHover }
@@ -1249,6 +1361,11 @@ StudioSection {
                             NumberAnimation { duration: 115; easing.type: Easing.OutCubic }
                         }
 
+                        Item {
+                            id: pageMainCard
+                            width: parent.width
+                            height: listPanel.rowHeight
+
                         StudioNavButton {
                             id: pageButton
                             objectName: "pageNav_" + pageRow.pid
@@ -1257,7 +1374,7 @@ StudioSection {
                             leftPadding: 26
                             rightPadding: pageRow.hasPageIcon ? 50 : 28
                             text: pageRow.name
-                            selected: pageRow.isSelected
+                            selected: pageRow.isSelected && !(listPanel.win && listPanel.win.inlineStreamDeckSerial && listPanel.win.inlineStreamDeckSerial.length > 0)
                             background: Rectangle {
                                 radius: 10
                                 color: pageRow.isDragged
@@ -1353,6 +1470,8 @@ StudioSection {
                             onClicked: {
                                 listPanel.editingPid = ""
                                 listPanel.clearQuickHoverActions()
+                                if (listPanel.win && typeof listPanel.win.closeInlineStreamDeck === "function")
+                                    listPanel.win.closeInlineStreamDeck()
                                 win.store.choosePage(pageRow.pid)
                                 win.store.selectedWidget = ""
                                 forceActiveFocus()
@@ -1610,14 +1729,155 @@ StudioSection {
                                 }
                             }
                         }
+                        }
+
+                        // Parent-attached indented virtual Stream Deck sub-buttons (cannot be dragged independently)
+                        Column {
+                            id: subDecksCol
+                            objectName: "pageVirtualDecks_" + pageRow.pid
+                            visible: pageRow.virtualDecks.length > 0
+                            anchors.top: pageMainCard.bottom
+                            anchors.topMargin: listPanel.subSectionTopGap
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            spacing: listPanel.subRowSpacing
+
+                            Repeater {
+                                model: pageRow.virtualDecks
+                                delegate: Item {
+                                    id: subDeckWrap
+                                    required property var modelData
+                                    required property int index
+                                    width: subDecksCol.width
+                                    height: listPanel.subRowHeight
+                                    readonly property bool isInlineActive: !!(
+                                        listPanel.win
+                                        && listPanel.win.inlineStreamDeckSerial
+                                        && listPanel.win.inlineStreamDeckSerial.length > 0
+                                        && listPanel.win.inlineStreamDeckWidgetId === modelData.wid
+                                    )
+
+                                    // Tree connector lines anchoring this sub-button visually to its parent page
+                                    Rectangle {
+                                        x: 11
+                                        y: subDeckWrap.index === 0 ? -listPanel.subSectionTopGap : -listPanel.subRowSpacing
+                                        width: 1.5
+                                        height: (subDeckWrap.index === 0 ? listPanel.subSectionTopGap : listPanel.subRowSpacing)
+                                            + (subDeckWrap.index < pageRow.virtualDecks.length - 1 ? subDeckWrap.height : Math.round(subDeckWrap.height * 0.5))
+                                        color: subDeckWrap.isInlineActive ? listPanel.editorColors.accent : listPanel.editorColors.border
+                                        opacity: subDeckWrap.isInlineActive ? 0.9 : 0.65
+                                    }
+                                    Rectangle {
+                                        x: 11
+                                        y: Math.round(subDeckWrap.height * 0.5)
+                                        width: 8
+                                        height: 1.5
+                                        color: subDeckWrap.isInlineActive ? listPanel.editorColors.accent : listPanel.editorColors.border
+                                        opacity: subDeckWrap.isInlineActive ? 0.9 : 0.65
+                                    }
+
+                                    Button {
+                                        id: subDeckBtn
+                                        objectName: "pageSubDeck_" + subDeckWrap.modelData.wid
+                                        x: 19
+                                        y: 0
+                                        width: Math.max(40, subDeckWrap.width - 19)
+                                        height: subDeckWrap.height
+                                        padding: 0
+                                        leftPadding: 8
+                                        rightPadding: 8
+                                        hoverEnabled: true
+                                        focusPolicy: Qt.NoFocus
+                                        enabled: !!(win.store.ready && subDeckWrap.modelData.serial)
+                                        onClicked: {
+                                            listPanel.editingPid = ""
+                                            listPanel.clearQuickHoverActions()
+                                            if (listPanel.win && typeof listPanel.win.openInlineStreamDeck === "function") {
+                                                listPanel.win.openInlineStreamDeck(
+                                                    subDeckWrap.modelData.pid,
+                                                    subDeckWrap.modelData.wid,
+                                                    subDeckWrap.modelData.serial
+                                                )
+                                            }
+                                        }
+                                        background: Rectangle {
+                                            radius: 8
+                                            color: subDeckWrap.isInlineActive ? listPanel.editorColors.selected
+                                                : subDeckBtn.down ? listPanel.editorColors.pressed
+                                                : subDeckBtn.hovered ? listPanel.editorColors.hover
+                                                : listPanel.editorColors.surface
+                                            border.width: 1
+                                            border.color: subDeckWrap.isInlineActive ? listPanel.editorColors.accent
+                                                : subDeckBtn.hovered ? listPanel.editorColors.border : "transparent"
+                                            Behavior on color { ColorAnimation { duration: 110 } }
+                                            Behavior on border.color { ColorAnimation { duration: 110 } }
+                                        }
+                                        contentItem: RowLayout {
+                                            spacing: 6
+                                            Image {
+                                                Layout.preferredWidth: 13
+                                                Layout.preferredHeight: 13
+                                                source: Qt.resolvedUrl("icons/actions/grid.svg")
+                                                sourceSize: Qt.size(26, 26)
+                                                fillMode: Image.PreserveAspectFit
+                                                smooth: true
+                                                layer.enabled: subDeckBtn.visible
+                                                layer.effect: MultiEffect {
+                                                    colorization: 1
+                                                    colorizationColor: subDeckWrap.isInlineActive
+                                                        ? listPanel.editorColors.accentText
+                                                        : listPanel.editorColors.muted
+                                                    autoPaddingEnabled: false
+                                                }
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: subDeckWrap.modelData.name
+                                                font.pixelSize: 12
+                                                font.bold: subDeckWrap.isInlineActive
+                                                color: subDeckWrap.isInlineActive ? listPanel.editorColors.text : listPanel.editorColors.text
+                                                elide: Text.ElideRight
+                                                textFormat: Text.PlainText
+                                            }
+                                            Rectangle {
+                                                visible: subDeckWrap.modelData.gridLabel.length > 0
+                                                radius: 4
+                                                implicitWidth: subGridTxt.implicitWidth + 8
+                                                implicitHeight: 17
+                                                color: listPanel.editorColors.bg
+                                                border.width: 1
+                                                border.color: subDeckWrap.isInlineActive ? listPanel.editorColors.accent : listPanel.editorColors.border
+                                                Text {
+                                                    id: subGridTxt
+                                                    anchors.centerIn: parent
+                                                    text: subDeckWrap.modelData.gridLabel
+                                                    font.pixelSize: 10
+                                                    font.bold: true
+                                                    color: subDeckWrap.isInlineActive ? listPanel.editorColors.accentText : listPanel.editorColors.muted
+                                                    textFormat: Text.PlainText
+                                                }
+                                            }
+                                        }
+                                        Design.EdgeToolTip {
+                                            palette: listPanel.editorColors
+                                            uiScale: listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1
+                                            visible: subDeckBtn.hovered
+                                            delay: 350
+                                            text: listPanel.tr("studio.pages.editVirtualDeckTip", null, "Éditer ce Stream Deck virtuel directement dans la page")
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
 
-                    // Stationary drag handle MouseArea above rowVisual so coordinates never drift during drag.
+                    // Stationary drag handle MouseArea above pageMainCard only (never covers sub-buttons).
                     MouseArea {
                         id: dragHandle
                         objectName: "pageDragHandle_" + pageRow.pid
                         z: 10
-                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: 4 }
+                        anchors { left: parent.left; top: parent.top; leftMargin: 4 }
+                        height: listPanel.rowHeight
                         width: 20
                         enabled: pageRow.canReorder
                         hoverEnabled: true

@@ -236,10 +236,10 @@ Item {
         }
     }
     Component { id:pluginActionComp
-        PluginActionWidget { theme:host.theme; service:host.service; store:host.store; widgetId:host.widgetId; title:host.label; preview:false; i18n:host.i18n }
+        PluginActionWidget { theme:host.theme; service:host.service; store:host.store; widgetId:host.widgetId; title:host.label; preview:false; navigation:host.navigation; i18n:host.i18n }
     }
     Component { id:streamDeckPadComp
-        StreamDeckPadWidget { theme:host.theme; service:host.service; store:host.store; widgetId:host.widgetId; title:host.label; preview:false; i18n:host.i18n }
+        StreamDeckPadWidget { theme:host.theme; service:host.service; store:host.store; widgetId:host.widgetId; title:host.label; preview:false; navigation:host.navigation; i18n:host.i18n }
     }
     Component { id:cameraControlComp
         CameraControlWidget { theme:host.theme; service:host.service; store:host.store; widgetId:host.widgetId; title:host.label; preview:false; activePage:host.activePage; i18n:host.i18n }
