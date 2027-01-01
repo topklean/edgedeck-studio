@@ -86,6 +86,39 @@ ColumnLayout {
         }
     }
 
+    // Disabled Stream Deck banner
+    Rectangle {
+        objectName: "sdDisabledBanner"
+        Layout.fillWidth: true
+        visible: !!panel.device && panel.device.enabled === false
+        implicitHeight: sdDisRow.implicitHeight + 16
+        radius: 10
+        color: panel.colors.panel
+        border.width: 1
+        border.color: panel.colors.border
+
+        RowLayout {
+            id: sdDisRow
+            anchors.fill: parent
+            anchors.margins: 10
+            spacing: 10
+            Text {
+                Layout.fillWidth: true
+                text: panel.tr("streamdeck.disabledBanner", null, "Stream Deck désactivé dans ce profil — touches éteintes, commandes ignorées et masqué des Pages.")
+                color: panel.colors.muted
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+            }
+            Studio.StudioButton {
+                objectName: "sdReenableBtn"
+                text: panel.tr("devices.reenableBtn", null, "Réactiver")
+                highlighted: true
+                onClicked: if (panel.device) panel.toggleEnabledRequested(panel.device.serial, true)
+            }
+        }
+    }
+
     // Option A: pill sub-tabs bar for Stream Deck details
     Rectangle {
         objectName: "sdSubTabsBar"

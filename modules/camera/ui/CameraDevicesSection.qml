@@ -19,7 +19,7 @@ Rectangle {
 
     signal cameraSelected(string cameraId)
     signal rescanRequested()
-    signal powerToggled(string cameraId, bool powerOn)
+    signal toggleEnabledRequested(string cameraId, bool enabled)
 
     readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallback) {
@@ -98,12 +98,13 @@ Rectangle {
             implicitHeight: Math.max(76, camCardContent.implicitHeight + 22)
             radius: 10
             readonly property bool isSelected: modelData.id === section.selectedCameraId
-            readonly property string st: String(modelData.status || "offline")
+            readonly property bool isEnabled: modelData.enabled !== false
+            readonly property string st: !isEnabled ? "disabled" : String(modelData.status || "offline")
             color: camCardBtn.pressed ? section.colors.pressed
                 : isSelected ? section.colors.selected
                 : camCardBtn.containsMouse ? section.colors.hover : section.colors.surface
             border.width: isSelected ? 2 : 1
-            border.color: isSelected ? section.colors.accent : section.colors.border
+            border.color: isSelected ? section.colors.accent : (isEnabled && modelData.online ? section.colors.focus : section.colors.border)
 
             MouseArea {
                 id: camCardBtn
@@ -171,12 +172,14 @@ Rectangle {
 
                 RowLayout {
                     Layout.fillWidth: true
-                    visible: camCard.modelData.online
                     spacing: 6
 
                     Text {
                         Layout.fillWidth: true
+                        opacity: camCard.isEnabled ? 1.0 : 0.65
                         text: {
+                            if (!camCard.isEnabled) return section.tr("camera.disabledCardHint", null, "Désactivée dans ce profil")
+                            if (!camCard.modelData.online) return section.tr("camera.status.offline", null, "Hors ligne")
                             const s = camCard.modelData.state || {}
                             const parts = []
                             if (s.privacy) parts.push(section.tr("camera.power.asleep", null, "En veille"))
@@ -192,15 +195,14 @@ Rectangle {
                     }
 
                     Studio.StudioSwitch {
-                        objectName: "cameraCardPowerSwitch_" + camCard.modelData.id
-                        visible: !!(camCard.modelData.capabilities && camCard.modelData.capabilities.xuAvailable)
+                        objectName: "cameraCardEnableSwitch_" + camCard.modelData.id
                         Layout.fillWidth: false
                         Layout.preferredWidth: 46
                         implicitWidth: 46
                         spacing: 0
                         text: ""
-                        checked: !(camCard.modelData.state && camCard.modelData.state.privacy)
-                        onToggled: section.powerToggled(camCard.modelData.id, checked)
+                        checked: camCard.isEnabled
+                        onToggled: section.toggleEnabledRequested(camCard.modelData.id, checked)
                     }
                 }
             }

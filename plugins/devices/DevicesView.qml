@@ -55,6 +55,7 @@ Item {
     property var camAcquirePreviewReal: null
     property var camReleasePreviewReal: null
     property var camSetPowerReal: null
+    property var camSetEnabledReal: null
     property var camQuickDiagnosticReal: null
     property var camRenameReal: null
     property var camSetObsSourceReal: null
@@ -1097,8 +1098,8 @@ Item {
                                 page.selectedCameraId = cid
                             }
                             onRescanRequested: if (typeof page.camRescanReal === "function") page.camRescanReal()
-                            onPowerToggled: (cid, powerOn) => {
-                                if (typeof page.camSetPowerReal === "function") page.camSetPowerReal(cid, powerOn)
+                            onToggleEnabledRequested: (cid, en) => {
+                                if (typeof page.camSetEnabledReal === "function") page.camSetEnabledReal(cid, en)
                             }
                         }
                     }
@@ -1213,6 +1214,7 @@ Item {
             onAcquirePreviewRequested: (cid, owner, mode) => { if (typeof page.camAcquirePreviewReal === "function") page.camAcquirePreviewReal(cid, owner, mode) }
             onReleasePreviewRequested: cid => { if (typeof page.camReleasePreviewReal === "function") page.camReleasePreviewReal(cid) }
             onPowerToggled: (cid, powerOn) => { if (typeof page.camSetPowerReal === "function") page.camSetPowerReal(cid, powerOn) }
+            onToggleEnabledRequested: (cid, en) => { if (typeof page.camSetEnabledReal === "function") page.camSetEnabledReal(cid, en) }
             onQuickDiagnosticRequested: cid => { if (typeof page.camQuickDiagnosticReal === "function") page.camQuickDiagnosticReal(cid) }
             onToggleTrackingRequested: cid => { if (typeof page.camToggleTrackingReal === "function") page.camToggleTrackingReal(cid) }
             onFramingChanged: (cid, fr) => { if (typeof page.camSetFramingReal === "function") page.camSetFramingReal(cid, fr) }
@@ -1440,6 +1442,40 @@ Item {
                         expanded: page.deckSectionOpen
                         onToggleRequested: page.deckSectionOpen = !page.deckSectionOpen
 
+                        // Banner when Deck mode is disabled on this display
+                        Rectangle {
+                            objectName: "displayDeckDisabledBanner"
+                            Layout.fillWidth: true
+                            visible: !page.selectedDisplayDeckEnabled
+                            implicitHeight: deckDisabledRow.implicitHeight + 16
+                            radius: 8
+                            color: page.colors.surface
+                            border.width: 1
+                            border.color: page.colors.border
+
+                            RowLayout {
+                                id: deckDisabledRow
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 10
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: page.tr("devices.deckDisabledBanner", null, "Mode Deck désactivé sur cet écran — masqué des Pages et widgets.")
+                                    color: page.colors.muted
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                }
+                                Studio.StudioButton {
+                                    objectName: "enableDisplayDeckBannerBtn"
+                                    text: page.tr("devices.enableDeckBtn", null, "Activer le Deck")
+                                    highlighted: true
+                                    enabled: page.enabled && !!page.selectedScreenRow && page.selectedScreenRow.deck.status === "resolved" && !!page.setDisplayDeckEnabledReal
+                                    onClicked: page.toggleDisplayDeckMode(page.requestedOutput, true)
+                                }
+                            }
+                        }
+
                         // Display mode & feedback for the selected screen (Deck activation switch lives in the left device card)
                         Rectangle {
                             Layout.fillWidth: true
@@ -1448,6 +1484,7 @@ Item {
                             color: page.colors.surface
                             border.width: 1
                             border.color: page.selectedDisplayDeckEnabled ? page.colors.accent : page.colors.border
+                            opacity: page.selectedDisplayDeckEnabled ? 1.0 : 0.65
 
                             ColumnLayout {
                                 id: deckSwitchCol

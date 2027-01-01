@@ -105,8 +105,12 @@ QtObject {
         return Cam.mergeDevicesAndConfig(physicalCameras, config, previewCameraId)
     }
 
-    function cameraById(cameraId) {
-        const list = allCameras()
+    function activeCameras() {
+        return allCameras().filter(c => c && c.enabled !== false)
+    }
+
+    function cameraById(cameraId, includeDisabled) {
+        const list = includeDisabled ? allCameras() : activeCameras()
         if (cameraId) {
             for (let i = 0; i < list.length; ++i)
                 if (list[i].id === cameraId) return list[i]
@@ -175,6 +179,33 @@ QtObject {
         if (!entry) return false
         entry.label = String(label || "").trim().slice(0, 64)
         _markConfigDirty()
+        return true
+    }
+
+    function setCameraEnabled(cameraId, enabled) {
+        const cid = String(cameraId || "").trim()
+        if (!cid) return false
+        const entry = _ensureConfigEntry(cid)
+        if (!entry) return false
+        const nextEnabled = !!enabled
+        entry.enabled = nextEnabled
+        if (!nextEnabled) {
+            if (previewCameraId === cid) releasePreview(cid)
+            // Put camera into hardware sleep (Privacy ON) ONLY if no other app is using it
+            const cam = cameraById(cid, true)
+            const isBusy = !!(cam && cam.state && cam.state.busy)
+            const hasXu = !!(cam && cam.capabilities && cam.capabilities.xuAvailable)
+            const alreadyAsleep = !!(cam && cam.state && cam.state.privacy)
+            if (cam && cam.online && hasXu && !isBusy && !alreadyAsleep) {
+                setPrivacy(cid, true)
+            }
+        } else if (!worker.running) {
+            rescan()
+        }
+        _markConfigDirty()
+        liveRevision += 1
+        if (host && host.streamDeckRuntime && typeof host.streamDeckRuntime.scheduleSyncKeys === "function")
+            host.streamDeckRuntime.scheduleSyncKeys()
         return true
     }
 
@@ -539,27 +570,29 @@ QtObject {
     function executeCommand(command, params) {
         const p = params && typeof params === "object" ? params : {}
         const cid = String(p.cameraId || "").trim()
-        if (command === "camera.toggle_tracking") return toggleTracking(cid)
-        if (command === "camera.cycle_tracking_speed") return cycleTrackingSpeed(cid)
-        if (command === "camera.cycle_framing") return cycleFraming(cid)
-        if (command === "camera.toggle_privacy") return togglePrivacy(cid)
-        if (command === "camera.toggle_gestures") return toggleGestures(cid)
-        if (command === "camera.recall_preset") return recallPreset(cid, String(p.presetId || ""))
-        if (command === "camera.save_preset") return saveOrUpdatePreset(cid, String(p.presetId || p.presetName || ""))
+        const target = cameraById(cid)
+        if (!target) return false
+        if (command === "camera.toggle_tracking") return toggleTracking(target.id)
+        if (command === "camera.cycle_tracking_speed") return cycleTrackingSpeed(target.id)
+        if (command === "camera.cycle_framing") return cycleFraming(target.id)
+        if (command === "camera.toggle_privacy") return togglePrivacy(target.id)
+        if (command === "camera.toggle_gestures") return toggleGestures(target.id)
+        if (command === "camera.recall_preset") return recallPreset(target.id, String(p.presetId || ""))
+        if (command === "camera.save_preset") return saveOrUpdatePreset(target.id, String(p.presetId || p.presetName || ""))
         if (command === "camera.ptz_step") {
             const spec = Cam.directionSpec(String(p.direction || "center"))
             if (!spec) return false
-            if (spec.axis === "center") return centerPtz(cid)
-            return stepPtz(cid, spec.axis, spec.delta, p.step)
+            if (spec.axis === "center") return centerPtz(target.id)
+            return stepPtz(target.id, spec.axis, spec.delta, p.step)
         }
         if (command === "camera.set_mode") {
             const m = String(p.mode || "cycle").trim().toLowerCase()
-            if (!m || m === "cycle") return cycleMode(cid)
-            return setMode(cid, m)
+            if (!m || m === "cycle") return cycleMode(target.id)
+            return setMode(target.id, m)
         }
-        if (command === "camera.release_preview") return releasePreview(cid)
-        if (command === "camera.step_axis") return stepPtz(cid, String(p.axis || ""), Number(p.delta) || 0, p.step)
-        if (command === "camera.center") return centerPtz(cid)
+        if (command === "camera.release_preview") return releasePreview(target.id)
+        if (command === "camera.step_axis") return stepPtz(target.id, String(p.axis || ""), Number(p.delta) || 0, p.step)
+        if (command === "camera.center") return centerPtz(target.id)
         return false
     }
 
@@ -647,7 +680,7 @@ QtObject {
         id: busyPollTimer
         interval: 1500
         repeat: true
-        running: service.started && service.physicalCameras.length > 0
+        running: service.started && service.physicalCameras.length > 0 && service.activeCameras().length > 0
         onTriggered: service._sendWorker({ type: service.previewMode === "direct" ? "poll_state" : "check_busy" })
     }
 

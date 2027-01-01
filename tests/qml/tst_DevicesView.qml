@@ -726,6 +726,23 @@ Item {
             }
             findChild(page, "cameraSubTab_control").clicked()
 
+            // Disabled camera banner & re-enable button
+            const enableCalls = []
+            page.camSetEnabledReal = (cid, en) => { enableCalls.push([cid, en]); return true }
+            const disabledCam = Object.assign({}, onlineCam, { enabled: false, status: "disabled" })
+            page.camerasList = [disabledCam]
+            tryVerify(() => {
+                const b = findChild(page, "cameraDisabledBanner")
+                return !!b && b.visible
+            })
+            const reenableBtn = findChild(page, "cameraReenableBtn")
+            verify(!!reenableBtn && reenableBtn.visible)
+            reenableBtn.clicked()
+            compare(enableCalls.length, 1)
+            compare(enableCalls[0][0], "insta360_link2_1")
+            compare(enableCalls[0][1], true)
+            page.camSetEnabledReal = null
+
             // Cleanup
             page.cameraPreviewCameraId = ""
             page.cameraPreviewOwnerId = ""

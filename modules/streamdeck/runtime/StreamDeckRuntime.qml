@@ -553,8 +553,16 @@ Singleton {
     function setDeviceEnabled(serial, enabled) {
         const next = SD.cloneConfig(config)
         if (!next.devices[serial]) return false
-        next.devices[serial].enabled = !!enabled
+        const nextEnabled = !!enabled
+        next.devices[serial].enabled = nextEnabled
         _commitConfig(next)
+        if (!nextEnabled) {
+            _sendWorker({ type: "reset", serial: serial })
+            _sendWorker({ type: "set_brightness", serial: serial, brightness: 0 })
+        } else {
+            _sendWorker({ type: "set_brightness", serial: serial, brightness: next.devices[serial].brightness })
+            scheduleSyncKeys()
+        }
         return true
     }
 
@@ -730,7 +738,9 @@ Singleton {
             sdBrightness: devCfg ? devCfg.brightness : 75,
             sdSleeping: !!(serial && _sleepingBySerial[serial]),
             sdAllSleeping: _allDevicesSleeping(),
-            cameras: h && h.cameraService && typeof h.cameraService.allCameras === "function" ? h.cameraService.allCameras() : [],
+            cameras: h && h.cameraService && typeof h.cameraService.activeCameras === "function"
+                ? h.cameraService.activeCameras()
+                : (h && h.cameraService && typeof h.cameraService.allCameras === "function" ? h.cameraService.allCameras() : []),
             weatherForecasts: h && h.weatherService ? (h.weatherService.revision, h.weatherService._forecasts || ({})) : ({}),
             activeProfileId: h && h.profiles ? String(h.profiles.activeId || "") : "",
             switchStates: _switchStateByKey,
@@ -803,8 +813,9 @@ Singleton {
     }
     function cameraDevicesList() {
         const cs = host && host.cameraService ? host.cameraService : null
-        if (!cs || typeof cs.allCameras !== "function") return []
-        return cs.allCameras().map(c => ({ id: c.id, label: c.label || c.modelName || c.id }))
+        if (!cs || (typeof cs.activeCameras !== "function" && typeof cs.allCameras !== "function")) return []
+        const list = typeof cs.activeCameras === "function" ? cs.activeCameras() : cs.allCameras()
+        return list.map(c => ({ id: c.id, label: c.label || c.modelName || c.id }))
     }
     function cameraPresetsList(cameraId) {
         const cs = host && host.cameraService ? host.cameraService : null
@@ -1488,7 +1499,7 @@ Singleton {
 
     function triggerKey(serial, keyIndex) {
         const devCfg = config && config.devices ? config.devices[serial] : null
-        if (!devCfg) return false
+        if (!devCfg || devCfg.enabled === false) return false
         if (_wakeIfSleeping(serial)) return true
         const keyCfg = SD.getKeyConfig(devCfg, devCfg.activePageId, keyIndex)
         if (!keyCfg || keyCfg.actionType === "none") return false
@@ -1554,7 +1565,7 @@ Singleton {
 
     function triggerDialTurn(serial, dialIndex, delta) {
         const devCfg = config && config.devices ? config.devices[serial] : null
-        if (!devCfg || dialIndex < 0 || dialIndex > 3 || !delta) return false
+        if (!devCfg || devCfg.enabled === false || dialIndex < 0 || dialIndex > 3 || !delta) return false
         if (_wakeIfSleeping(serial)) return true
         const dialCfg = SD.getDialConfig(devCfg, devCfg.activePageId, dialIndex)
         if (!dialCfg || dialCfg.actionType === "none") return false
@@ -1606,7 +1617,7 @@ Singleton {
 
     function triggerDialPress(serial, dialIndex) {
         const devCfg = config && config.devices ? config.devices[serial] : null
-        if (!devCfg || dialIndex < 0 || dialIndex > 3) return false
+        if (!devCfg || devCfg.enabled === false || dialIndex < 0 || dialIndex > 3) return false
         if (_wakeIfSleeping(serial)) return true
         const dialCfg = SD.getDialConfig(devCfg, devCfg.activePageId, dialIndex)
         if (!dialCfg || dialCfg.actionType === "none") return false
@@ -1631,6 +1642,8 @@ Singleton {
 
     function handleTouchEvent(serial, msg) {
         if (!serial || !msg) return false
+        const devCfg = config && config.devices ? config.devices[serial] : null
+        if (!devCfg || devCfg.enabled === false) return false
         if (_wakeIfSleeping(serial)) return true
         if (msg.event === "swipe" && msg.delta) {
             return triggerAction(msg.delta > 0 ? "sd_next_page" : "sd_prev_page", {}, { serial: serial })
@@ -1675,7 +1688,7 @@ Singleton {
     function _syncTouchstripNow(serial) {
         if (!serial) return
         const devCfg = config && config.devices ? config.devices[serial] : null
-        if (!devCfg || _sleepingBySerial[serial]) return
+        if (!devCfg || devCfg.enabled === false || _sleepingBySerial[serial]) return
         const dialCount = SD.modelInfo(devCfg.model).dials || 0
         if (dialCount <= 0) return
         const i18n = host ? host.i18n : null
@@ -1700,7 +1713,7 @@ Singleton {
             const p = physicalDevices[i]
             if (!p || !p.serial || p.supported === false) continue
             const devCfg = config.devices && config.devices[p.serial] ? config.devices[p.serial] : null
-            if (!devCfg || _sleepingBySerial[p.serial]) continue
+            if (!devCfg || devCfg.enabled === false || _sleepingBySerial[p.serial]) continue
             const live = liveStateSnapshot(p.serial)
             const batch = []
             const totalKeys = p.keys || SD.modelInfo(devCfg.model).keys

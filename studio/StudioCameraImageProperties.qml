@@ -25,7 +25,7 @@ ColumnLayout {
 
     readonly property bool editable: !!win && !!win.selected && win.selected.kind === "camera_image" && win.store && win.store.ready
     readonly property var camService: win && win.service ? win.service.cameraService : null
-    readonly property var cameras: camService ? (camService.configRevision, camService.liveRevision, camService.allCameras()) : []
+    readonly property var cameras: camService ? (camService.configRevision, camService.liveRevision, (typeof camService.activeCameras === "function" ? camService.activeCameras() : camService.allCameras())) : []
     readonly property var prefs: {
         if (win && win.store) win.store.revision
         return JSON.parse(editable ? CamImg.effective(win.store, win.selected.wid) : JSON.stringify(CamImg.defaults()))

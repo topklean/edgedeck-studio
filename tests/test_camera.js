@@ -51,6 +51,12 @@ test("mergeDevicesAndConfig merges physical and offline cameras", () => {
 
     const withPreview = Cam.mergeDevicesAndConfig(phys, cfg, "cam1")
     assert.strictEqual(withPreview[0].status, "preview")
+
+    const cfgDisabled = { version: 1, cameras: { cam1: { label: "Ma Link 2", enabled: false } } }
+    const mergedDisabled = Cam.mergeDevicesAndConfig(phys, cfgDisabled, "")
+    assert.strictEqual(mergedDisabled[0].enabled, false)
+    assert.strictEqual(mergedDisabled[0].status, "disabled")
+    assert.strictEqual(Cam.statusLabel("disabled"), "Désactivée")
 })
 
 test("formatAxisPercent formats signed and unsigned ranges", () => {

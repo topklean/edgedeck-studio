@@ -161,6 +161,7 @@ Rectangle {
                 anchors.fill: parent
                 anchors.margins: 11
                 spacing: 6
+                opacity: sdCard.isEnabled ? 1.0 : 0.65
 
                 RowLayout {
                     Layout.fillWidth: true

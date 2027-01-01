@@ -59,6 +59,7 @@ function normalizeCameraConfig(id, raw, fallbackModel, fallbackLabel) {
         id: String(id || src.id || ""),
         label: typeof src.label === "string" ? src.label : (fallbackLabel || ""),
         model: String(src.model || fallbackModel || "insta360_generic"),
+        enabled: src.enabled !== false,
         obsSource: typeof src.obsSource === "string" ? src.obsSource : "",
         autoReleaseSec: clampAutoRelease(src.autoReleaseSec !== undefined ? src.autoReleaseSec : DEFAULT_AUTO_RELEASE_SEC),
         ptzTapStepPct: clampStepPct(src.ptzTapStepPct, 0.25, 5.0, DEFAULT_PTZ_TAP_STEP_PCT),
@@ -79,9 +80,12 @@ function mergeDevicesAndConfig(physicalList, cfg, previewCameraId) {
         seen[p.id] = true
         const c = normalizeCameraConfig(p.id, cfgCams[p.id], p.model, "")
         const st = p.state && typeof p.state === "object" ? p.state : {}
-        const status = (previewCameraId && previewCameraId === p.id)
-            ? "preview"
-            : (st.busy ? "busy" : "free")
+        const isEnabled = c.enabled !== false
+        const status = !isEnabled
+            ? "disabled"
+            : ((previewCameraId && previewCameraId === p.id)
+                ? "preview"
+                : (st.busy ? "busy" : "free"))
         out.push({
             id: p.id,
             label: c.label || p.productName || p.modelName || "Insta360",
@@ -95,6 +99,7 @@ function mergeDevicesAndConfig(physicalList, cfg, previewCameraId) {
             serial: p.serial || "",
             busInfo: p.busInfo || "",
             online: true,
+            enabled: isEnabled,
             status: status,
             obsSource: c.obsSource,
             autoReleaseSec: c.autoReleaseSec,
@@ -157,7 +162,8 @@ function mergeDevicesAndConfig(physicalList, cfg, previewCameraId) {
             serial: "",
             busInfo: "",
             online: false,
-            status: "offline",
+            enabled: c.enabled !== false,
+            status: c.enabled === false ? "disabled" : "offline",
             obsSource: c.obsSource,
             autoReleaseSec: c.autoReleaseSec,
             ptzTapStepPct: c.ptzTapStepPct,
@@ -200,6 +206,7 @@ function axisNormalized(ctrlInfo, value) {
 
 function statusLabel(status, trFn) {
     const tr = typeof trFn === "function" ? trFn : ((k, p, fb) => fb)
+    if (status === "disabled") return tr("camera.status.disabled", null, "Désactivée")
     if (status === "preview") return tr("camera.status.preview", null, "Aperçu direct")
     if (status === "busy") return tr("camera.status.busy", null, "Occupée")
     if (status === "free") return tr("camera.status.free", null, "Libre")

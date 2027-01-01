@@ -46,6 +46,7 @@ Flickable {
     signal acquirePreviewRequested(string cameraId, string ownerId, string mode)
     signal releasePreviewRequested(string cameraId)
     signal powerToggled(string cameraId, bool powerOn)
+    signal toggleEnabledRequested(string cameraId, bool enabled)
     signal quickDiagnosticRequested(string cameraId)
 
     onVisibleChanged: {
@@ -114,6 +115,7 @@ Flickable {
 
         readonly property var cam: scroller.camera
         readonly property bool isOnline: !!(cam && cam.online)
+        readonly property bool isEnabled: !!(cam && cam.enabled !== false)
         readonly property var st: cam && cam.state ? cam.state : ({})
         readonly property var caps: cam && cam.capabilities ? cam.capabilities : ({})
         readonly property var ctrls: cam && cam.controls ? cam.controls : ({})
@@ -189,7 +191,7 @@ Flickable {
 
                 Studio.StudioButton {
                     objectName: "cameraPowerToggleBtn"
-                    visible: panel.isOnline && !!panel.caps.xuAvailable
+                    visible: panel.isOnline && panel.isEnabled && !!panel.caps.xuAvailable
                     text: panel.st.privacy
                         ? scroller.tr("camera.power.turnOn", null, "Allumer")
                         : scroller.tr("camera.power.sleep", null, "Mettre en veille")
@@ -200,6 +202,39 @@ Flickable {
                 Studio.StudioButton {
                     text: scroller.tr("camera.rescan", null, "Scanner")
                     onClicked: scroller.rescanRequested()
+                }
+            }
+        }
+
+        // Disabled camera banner
+        Rectangle {
+            objectName: "cameraDisabledBanner"
+            Layout.fillWidth: true
+            visible: !!panel.cam && !panel.isEnabled
+            implicitHeight: camDisRow.implicitHeight + 16
+            radius: 10
+            color: scroller.colors.panel
+            border.width: 1
+            border.color: scroller.colors.border
+
+            RowLayout {
+                id: camDisRow
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 10
+                Text {
+                    Layout.fillWidth: true
+                    text: scroller.tr("camera.disabledBanner", null, "Caméra désactivée dans ce profil — masquée des widgets, sélecteurs et commandes.")
+                    color: scroller.colors.muted
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
+                Studio.StudioButton {
+                    objectName: "cameraReenableBtn"
+                    text: scroller.tr("devices.reenableBtn", null, "Réactiver")
+                    highlighted: true
+                    onClicked: if (panel.cam) scroller.toggleEnabledRequested(panel.cam.id, true)
                 }
             }
         }
@@ -233,7 +268,7 @@ Flickable {
                         Layout.fillWidth: true
                         implicitHeight: 34
                         text: modelData.label
-                        enabled: !modelData.needOnline || panel.isOnline
+                        enabled: !modelData.needOnline || (panel.isOnline && panel.isEnabled)
                         highlighted: scroller.cameraSubTab === modelData.key
                         onClicked: scroller.cameraSubTab = modelData.key
                     }

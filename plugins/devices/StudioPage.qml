@@ -62,6 +62,7 @@ DevicesView {
     camAcquirePreviewReal: camReady ? ((cid, owner, mode) => camService.acquirePreview(cid, owner, mode)) : null
     camReleasePreviewReal: camReady ? (cid => camService.releasePreview(cid)) : null
     camSetPowerReal: camReady ? ((cid, powerOn) => camService.setCameraPower(cid, powerOn)) : null
+    camSetEnabledReal: camReady ? ((cid, en) => camService.setCameraEnabled(cid, en)) : null
     camQuickDiagnosticReal: camReady ? (cid => camService.runQuickDiagnostic(cid)) : null
     camRenameReal: camReady ? ((cid, lbl) => camService.setCameraLabel(cid, lbl)) : null
     camSetObsSourceReal: camReady ? ((cid, src) => camService.setObsSource(cid, src)) : null

@@ -101,6 +101,7 @@ def sanitize_camera_entry(cam_id: str, raw: dict) -> dict:
         "id": clean_id,
         "label": label,
         "model": model,
+        "enabled": bool(data.get("enabled", True)),
         "obsSource": obs_source,
         "autoReleaseSec": auto_release,
         "ptzTapStepPct": ptz_tap_pct,
