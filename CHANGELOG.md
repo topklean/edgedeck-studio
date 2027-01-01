@@ -2,6 +2,16 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.38` (2027-01-01)
+
+### Framework HAL Monitoring Multiplateforme (Linux, Windows, macOS, BSD, Android) & filtrage automatique par OS
+- **Architecture `MonitorProvider` & 5 providers OS natifs Tenor (`core/edgedeck-core/src/`)** :
+  - Interface commune `MonitorProvider.tenor` + contrat normalisé `MonitorHalTypes.tenor` (`buildCapabilitiesForOs` avec `supported`, `hardware_absent`, `target_required`, `unsupported_os`).
+  - Implémentation des 5 providers : `LinuxMonitorProvider.tenor` (`linux-procfs-sysfs-v2`), `WindowsMonitorProvider.tenor` (`windows-cim-nvml-v1`), `MacMonitorProvider.tenor` (`macos-sysctl-iokit-v1`), `BsdMonitorProvider.tenor` (`bsd-sysctl-devstat-v1`) et `AndroidMonitorProvider.tenor` (`android-proc-dumpsys-v1`), routés automatiquement par `SystemHalModule.tenor` et `RpcRouter.tenor` (`hal.monitor.sample`, `hal.monitor.capabilities`).
+- **Filtrage automatique par OS dans Studio (`core/DashboardCollectors.qml`, `shell.qml`, `studio/StudioCatalog.js`, `studio/StudioWidgetGalleryDialog.qml`, `studio/StudioCanvasCatalog.qml`, `studio/MonitorProperties.qml`, `i18n/{en,fr}.js`)** :
+  - Récupération automatique de `hal.monitor.capabilities` au démarrage ; la galerie de widgets et le sélecteur de métrique de l’inspecteur masquent automatiquement les sondes `unsupported_os` selon la plateforme active et affichent un avertissement explicite si un profil importé contient une sonde incompatible.
+- **Validation** : compilation Tenor `edgedeck-core` (`24` modules, `0` warning), test live multi-OS `scripts/test-monitor-live.py` validé sur machine Arch réelle (`lurk`, `71/94` sondes actives en `34,3 ms`, 5 providers OS vérifiés), `test_studio_catalog.js` (`721`), `test_i18n.js` (EN/FR), `test_streamdeck.js` (`158`), `qmllint` et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP audio offscreen) **PASS**.
+
 ## `0.8.37` (2027-01-01)
 
 ### Refonte Monitoring HAL v2 (94 sondes Linux multi-sources, processus temps réel, courbes vivantes) & Inspecteur homogène

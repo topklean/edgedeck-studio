@@ -1,17 +1,18 @@
-# État de développement — v0.8.37
+# État de développement — v0.8.38
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.37` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.37` — **Monitoring HAL v2 (94 sondes Linux multi-sources, processus temps réel, courbes vivantes) & inspecteur de Monitoring homogène**.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.38` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.38` — **framework HAL Monitoring multiplateforme (Linux, Windows, macOS, BSD, Android) & filtrage automatique par OS dans la galerie et l’inspecteur**.
 
-## Dernier lot livré — Monitoring HAL v2 & Inspecteur homogène (`0.8.37`)
-- **`feat/monitoring-hal-v2` → `main`** :
-  - `core/edgedeck-core/src/{MonitorHalTypes.tenor,LinuxMonitorProvider.tenor,SystemHalModule.tenor,RpcRouter.tenor}`, `core/{DashboardCollectors.qml,MonitorSummary.js}`, `widgets/MonitorSummary.qml`, `shell.qml`, `studio/{StudioCatalog.js,MonitorProperties.qml}`, `i18n/{en,fr}.js`, `scripts/test-monitor-live.py`, `tests/test_studio_catalog.js`.
-  - Validation : compilation Tenor `edgedeck-core` (`19` modules, `0` warning), test live `scripts/test-monitor-live.py` sur Arch réel (`72/94` sondes actives en `34,6 ms`), `test_studio_catalog.js` (`717`), `test_i18n.js`, `test_streamdeck.js` (`158`), `qmllint` et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP audio offscreen) **PASS**.
+## Dernier lot livré — HAL Monitoring Multiplateforme Lot 4 (`0.8.38`)
+- **`feat/monitoring-hal-multiplatform` → `main`** :
+  - `core/edgedeck-core/src/{MonitorProvider.tenor,MonitorHalTypes.tenor,LinuxMonitorProvider.tenor,WindowsMonitorProvider.tenor,MacMonitorProvider.tenor,BsdMonitorProvider.tenor,AndroidMonitorProvider.tenor,SystemHalModule.tenor,RpcRouter.tenor}`, `core/DashboardCollectors.qml`, `shell.qml`, `studio/{StudioCatalog.js,StudioWidgetGalleryDialog.qml,StudioCanvasCatalog.qml,MonitorProperties.qml}`, `i18n/{en,fr}.js`, `scripts/test-monitor-live.py`, `tests/test_studio_catalog.js`.
+  - Validation : compilation Tenor `edgedeck-core` (`24` modules, `0` warning), test live multi-OS `scripts/test-monitor-live.py` sur `lurk` (`71/94` sondes actives en `34,3 ms`, 5 plateformes vérifiées), `test_studio_catalog.js` (`721`), `test_i18n.js`, `test_streamdeck.js` (`158`), `qmllint` et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP audio offscreen) **PASS**.
 
-## Lots précédents — `0.8.36` à `0.8.2`
+## Lots précédents — `0.8.37` à `0.8.2`
+- **`0.8.37`** : Monitoring HAL v2 (94 sondes Linux multi-sources, processus temps réel `top_cpu`/`top_ram`, courbes vivantes `stamp`, dédoublonnage multi-NVMe `hwmonN`) & inspecteur de Monitoring homogène.
 - **`0.8.36`** : galerie de widgets modale (~88 %, zoomée, déplaçable, 59 vignettes PNG), sondes Monitoring consolidées en 7 capteurs configurables, colonne Pages & inspecteur rétractable à modales par catégorie, et padding intérieur transparent sur les boutons Deck.
 - **`0.8.35`** : sélecteur d'applications `.desktop` natif Tenor, Stream Deck virtuel embarqué (`streamdeck_pad`), Wayland `wlr-layer-shell` natif exclusif (`edgedeck-desktop`) & bascule automatique du focus Niri hors Deck au lancement d'applications.
 - **`0.8.34`** : compte YouTube OAuth 2.0 (import JSON + 1 clic PKCE + Device Code), onglets Studio responsifs/configurables & chat Twitch EventSub natif Tenor (historique, subs/raids/annonces, bandeau épinglé).
