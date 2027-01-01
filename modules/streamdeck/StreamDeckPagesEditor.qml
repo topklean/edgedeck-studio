@@ -4453,12 +4453,32 @@ SplitView {
                                 visible: editor.activeKeyCfg.actionType === "sys_command"
                                 Layout.fillWidth: true; spacing: 4
                                 Text { text: editor.tr("streamdeck.param.command", null, "Commande / script"); font.pixelSize: 12; color: editor.colors.muted }
-                                TextField {
-                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
-                                    placeholderText: "notify-send 'Hello'"
-                                    text: String(editor.activeKeyCfg.params.command || "")
-                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
-                                    onEditingFinished: editor.updateSelectedKey({ params: { command: text.trim() } })
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 6
+                                    TextField {
+                                        Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                        placeholderText: "notify-send 'Hello'"
+                                        text: String(editor.activeKeyCfg.params.command || "")
+                                        background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                        onEditingFinished: editor.updateSelectedKey({ params: { command: text.trim() } })
+                                    }
+                                    Studio.StudioButton {
+                                        objectName: "sdAppPickerButton"
+                                        visible: !!(editor.win && typeof editor.win.openAppPicker === "function")
+                                        implicitHeight: 34; font.pixelSize: 12
+                                        text: editor.tr("studio.appPicker.button", null, "Applications…")
+                                        onClicked: {
+                                            editor.win.openAppPicker({ allowApplyMeta: true, applyNameAndIcon: true }, function(app, applyMeta) {
+                                                if (!app || !app.exec) return
+                                                const patch = { params: { command: String(app.exec) } }
+                                                if (applyMeta) {
+                                                    if (app.name) patch.label = String(app.name)
+                                                    if (app.iconPath) patch.iconPath = String(app.iconPath)
+                                                }
+                                                editor.updateSelectedKey(patch)
+                                            })
+                                        }
+                                    }
                                 }
                             }
 

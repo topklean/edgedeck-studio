@@ -182,17 +182,43 @@ ColumnLayout {
                     }
                 }
 
-                TextField {
+                RowLayout {
                     visible: (pRow.pType === "string" && !pRow.pLabelKey) || pRow.pType === "color"
                     Layout.fillWidth: true
-                    implicitHeight: 34
-                    font.pixelSize: 13
-                    color: panel.editorColors.text
-                    placeholderTextColor: panel.editorColors.muted
-                    placeholderText: SD.paramPlaceholder(pRow.modelData, panel.i18n)
-                    text: String(pRow.curVal || "")
-                    background: StudioControlBackground { owner: parent; ink: panel.editorColors; down: false; focused: parent.activeFocus; radius: 8 }
-                    onEditingFinished: panel.setParam(pRow.pKey, text.trim())
+                    spacing: 6
+                    TextField {
+                        Layout.fillWidth: true
+                        implicitHeight: 34
+                        font.pixelSize: 13
+                        color: panel.editorColors.text
+                        placeholderTextColor: panel.editorColors.muted
+                        placeholderText: SD.paramPlaceholder(pRow.modelData, panel.i18n)
+                        text: String(pRow.curVal || "")
+                        background: StudioControlBackground { owner: parent; ink: panel.editorColors; down: false; focused: parent.activeFocus; radius: 8 }
+                        onEditingFinished: panel.setParam(pRow.pKey, text.trim())
+                    }
+                    StudioButton {
+                        objectName: "deckAppPickerButton"
+                        visible: panel.prefs.actionId === "sys_command" && pRow.pKey === "command" && !!(panel.win && typeof panel.win.openAppPicker === "function")
+                        implicitHeight: 34
+                        font.pixelSize: 12
+                        text: panel.tr("studio.appPicker.button", null, "Applications…")
+                        onClicked: {
+                            const targetWid = panel.win && panel.win.selected ? panel.win.selected.wid : ""
+                            panel.win.openAppPicker({ allowApplyMeta: true, applyNameAndIcon: true }, function(app, applyMeta) {
+                                if (!app || !app.exec) return
+                                panel.setParam("command", String(app.exec))
+                                if (applyMeta) {
+                                    if (app.name && panel.win && panel.win.store && targetWid) {
+                                        panel.win.store.setOption(targetWid, "label", String(app.name))
+                                    }
+                                    if (app.iconPath) {
+                                        panel.setPref("iconPath", String(app.iconPath))
+                                    }
+                                }
+                            })
+                        }
+                    }
                 }
 
                 StudioComboBox {

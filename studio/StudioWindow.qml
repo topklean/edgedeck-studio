@@ -48,6 +48,9 @@ FloatingWindow {
         if (macrosTabView && typeof macrosTabView.openMacroById === "function")
             macrosTabView.openMacroById(macroId || "")
     }
+    function openAppPicker(options, callback) {
+        if (appPickerDialog) appPickerDialog.openPicker(options || ({}), callback)
+    }
     StudioPreferences {
         id: studioPrefs
         configPath: win.store.configPath
@@ -751,6 +754,12 @@ FloatingWindow {
         iconThemes: pageIconThemes
         i18n: win.i18n
         onManageThemesRequested: win.openIconThemesSettings()
+    }
+    StudioAppPickerDialog {
+        id: appPickerDialog
+        coreDaemon: win.service ? win.service.coreDaemon : null
+        i18n: win.i18n
+        popupZoom: win.uiScale
     }
     StudioProfileDialog {
         id: profileDialog

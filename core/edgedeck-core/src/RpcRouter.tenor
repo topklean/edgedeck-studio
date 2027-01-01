@@ -30,6 +30,7 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
     private final MusicLibraryModule musicLib;
     private final StreamDeckModule streamDeck;
     private final SystemHalModule hal;
+    private final DesktopAppsModule desktopApps;
     private volatile StdioSink stdioSink = None;
 
     public RpcRouter(WeatherModule weather, PluginSandbox plugins, ProfileModule profiles, TwitchModule twitch, FileBrowserModule fs, HttpClient http) {
@@ -46,6 +47,7 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         this.musicLib = new MusicLibraryModule(Path.of(profiles.getConfigDirString()));
         this.streamDeck = new StreamDeckModule();
         this.hal = new SystemHalModule();
+        this.desktopApps = new DesktopAppsModule();
     }
 
     public SystemHalModule getHal() {
@@ -561,6 +563,11 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
                 return errResp(id, r.optString("error", "media_action_failed"));
             }
             return okResp(id, r);
+        }
+        if (method.equals("hal.apps.list")) {
+            return okResp(id, this.desktopApps.listApps(
+                    params.optString("locale", ""),
+                    params.optBoolean("forceRefresh", false)));
         }
         if (method.equals("hal.camera.list")) {
             return okResp(id, this.hal.listCameras());

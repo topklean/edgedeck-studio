@@ -1354,6 +1354,20 @@ Item {
                                             text: root.tr("macroEditor.browseBtn", null, "Parcourir…")
                                             onClicked: root.browseFileForStepParam(pRow.pKey, pRow.curVal)
                                         }
+                                        StudioButton {
+                                            objectName: "macroAppPickerButton"
+                                            visible: root.selectedStep !== null && root.selectedStep.actionType === "sys_command" && pRow.pKey === "command" && !!(root.win && typeof root.win.openAppPicker === "function")
+                                            implicitHeight: 32; font.pixelSize: 11
+                                            text: root.tr("studio.appPicker.button", null, "Applications…")
+                                            onClicked: {
+                                                const nid = root.selectedNodeId
+                                                root.win.openAppPicker({ allowApplyMeta: false }, function(app) {
+                                                    if (app && app.exec && root.selectedNodeId === nid) {
+                                                        root.updateSelectedStepParam("command", String(app.exec))
+                                                    }
+                                                })
+                                            }
+                                        }
                                     }
 
                                     RowLayout {

@@ -1,0 +1,414 @@
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+import tenor.util.ArrayList;
+import tenor.util.Equalities;
+import tenor.util.HashMap;
+import tenor.util.List;
+
+/**
+ * EdgeDeck Core — Native FreeDesktop (*.desktop) installed applications scanner.
+ *
+ * Mirrors Rofi/Fuzzel XDG discovery order (user overrides > system > Flatpak > Snap),
+ * filters NoDisplay/Hidden/non-Application entries, strips FreeDesktop Exec field codes,
+ * resolves SVG/PNG icons from XDG icon themes, and caches results in memory.
+ */
+public final class DesktopAppsModule {
+    private final Object lock = new Object();
+    private JSONArray cachedApps = None;
+    private String cachedLocale = "";
+    private int64 cachedAtMs = 0;
+
+    public JSONObject listApps(String rawLocale, boolean forceRefresh) {
+        String lang = normalizeLang(rawLocale);
+        int64 now = System.currentTimeMillis();
+        synchronized (this.lock) {
+            if ((not forceRefresh) and this.cachedApps != None and this.cachedLocale.equals(lang) and ((now - this.cachedAtMs) < 60000)) {
+                return new JSONObject()
+                        .put("ok", true)
+                        .put("count", (int64) this.cachedApps.size())
+                        .put("apps", this.cachedApps);
+            }
+        }
+
+        ArrayList<String> appDirs = collectAppDirs();
+        ArrayList<String> iconDirs = collectIconDirs();
+        HashMap<String, boolean> seenIds = new HashMap<String, boolean>(Equalities.forString());
+        HashMap<String, String> iconCache = new HashMap<String, String>(Equalities.forString());
+        ArrayList<JSONObject> found = new ArrayList<JSONObject>();
+
+        for (uint64 d = 0; d < appDirs.size(); d = d + 1) {
+            Path dir = Path.of(appDirs.get(d));
+            if (not Files.exists(dir)) {
+                continue;
+            }
+            try {
+                List<Path> entries = Files.list(dir);
+                if (entries == None) {
+                    continue;
+                }
+                for (uint64 i = 0; i < entries.size(); i = i + 1) {
+                    Path p = entries.get(i);
+                    String fname = p.getFileName().toString();
+                    if (not fname.endsWith(".desktop")) {
+                        continue;
+                    }
+                    if (seenIds.containsKey(fname)) {
+                        continue;
+                    }
+                    seenIds.put(fname, true);
+                    JSONObject app = parseDesktopFile(p, fname, lang, iconDirs, iconCache);
+                    if (app != None) {
+                        found.add(app);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        // Case-insensitive insertion sort by name.
+        for (uint64 i = 1; i < found.size(); i = i + 1) {
+            JSONObject key = found.get(i);
+            String keyName = key.optString("name", "").toLowerCase();
+            uint64 j = i;
+            while (j > 0) {
+                String prevName = found.get(j - 1).optString("name", "").toLowerCase();
+                if (prevName.compareTo(keyName) <= 0) {
+                    break;
+                }
+                found.set(j, found.get(j - 1));
+                j = j - 1;
+            }
+            found.set(j, key);
+        }
+
+        JSONArray arr = new JSONArray();
+        for (uint64 i = 0; i < found.size(); i = i + 1) {
+            arr.put(i, found.get(i));
+        }
+
+        synchronized (this.lock) {
+            this.cachedApps = arr;
+            this.cachedLocale = lang;
+            this.cachedAtMs = System.currentTimeMillis();
+        }
+        return new JSONObject()
+                .put("ok", true)
+                .put("count", (int64) arr.size())
+                .put("apps", arr);
+    }
+
+    private static JSONObject parseDesktopFile(Path p, String desktopId, String lang, ArrayList<String> iconDirs, HashMap<String, String> iconCache) {
+        String content = readSmallFile(p);
+        if (content.isEmpty()) {
+            return None;
+        }
+        boolean inEntry = false;
+        String entryType = "";
+        String name = "";
+        String nameLoc = "";
+        String comment = "";
+        String commentLoc = "";
+        String execRaw = "";
+        String iconName = "";
+        String categories = "";
+        String keywords = "";
+        boolean noDisplay = false;
+        boolean hidden = false;
+        boolean terminal = false;
+
+        String nameLangKey = (not lang.isEmpty()) ? ("Name[" + lang + "]") : "";
+        String commentLangKey = (not lang.isEmpty()) ? ("Comment[" + lang + "]") : "";
+
+        uint64 pos = 0;
+        uint64 n = content.length();
+        while (pos < n) {
+            uint64 end = pos;
+            while (end < n and content.charAt(end) != '\n') {
+                end = end + 1;
+            }
+            String line = content.substring(pos, end).trim();
+            pos = end + 1;
+            if (line.isEmpty() or line.startsWith("#")) {
+                continue;
+            }
+            if (line.startsWith("[")) {
+                if (line.equals("[Desktop Entry]")) {
+                    inEntry = true;
+                } else if (inEntry) {
+                    break;
+                }
+                continue;
+            }
+            if (not inEntry) {
+                continue;
+            }
+            (boolean eqFound, uint64 eqIdx) = line.indexOf("=");
+            if (not eqFound) {
+                continue;
+            }
+            String k = line.substring(0, eqIdx).trim();
+            String v = line.substring(eqIdx + 1, line.length()).trim();
+            if (k.equals("Type")) {
+                entryType = v;
+            } else if (k.equals("Name")) {
+                name = v;
+            } else if ((not nameLangKey.isEmpty()) and k.equals(nameLangKey)) {
+                nameLoc = v;
+            } else if (k.equals("Comment")) {
+                comment = v;
+            } else if ((not commentLangKey.isEmpty()) and k.equals(commentLangKey)) {
+                commentLoc = v;
+            } else if (k.equals("Exec")) {
+                execRaw = v;
+            } else if (k.equals("Icon")) {
+                iconName = v;
+            } else if (k.equals("Categories")) {
+                categories = v;
+            } else if (k.equals("Keywords")) {
+                keywords = v;
+            } else if (k.equals("NoDisplay")) {
+                noDisplay = v.equalsIgnoreCase("true");
+            } else if (k.equals("Hidden")) {
+                hidden = v.equalsIgnoreCase("true");
+            } else if (k.equals("Terminal")) {
+                terminal = v.equalsIgnoreCase("true");
+            }
+        }
+
+        if ((not entryType.equals("Application")) or noDisplay or hidden) {
+            return None;
+        }
+        String finalName = (not nameLoc.isEmpty()) ? nameLoc : name;
+        String finalComment = (not commentLoc.isEmpty()) ? commentLoc : comment;
+        String cleanedExec = cleanExecCommand(execRaw);
+        if (finalName.isEmpty() or cleanedExec.isEmpty()) {
+            return None;
+        }
+        String iconPath = resolveIconPath(iconName, iconDirs, iconCache);
+        String cat = mapCategory(categories);
+
+        return new JSONObject()
+                .put("id", desktopId)
+                .put("name", finalName)
+                .put("comment", finalComment)
+                .put("exec", cleanedExec)
+                .put("iconName", iconName)
+                .put("iconPath", iconPath)
+                .put("category", cat)
+                .put("categories", categories)
+                .put("keywords", keywords)
+                .put("terminal", terminal);
+    }
+
+    private static String cleanExecCommand(String raw) {
+        if (raw == None or raw.trim().isEmpty()) {
+            return "";
+        }
+        String s = raw.trim();
+        StringBuilder out = new StringBuilder();
+        uint64 i = 0;
+        uint64 n = s.length();
+        boolean prevSpace = false;
+        while (i < n) {
+            char c = s.charAt(i);
+            if (c == '%' and (i + 1 < n)) {
+                char code = s.charAt(i + 1);
+                if (code == '%') {
+                    out.append("%");
+                    prevSpace = false;
+                    i = i + 2;
+                    continue;
+                }
+                if (code == 'u' or code == 'U' or code == 'f' or code == 'F'
+                        or code == 'i' or code == 'c' or code == 'k'
+                        or code == 'd' or code == 'D' or code == 'n' or code == 'N'
+                        or code == 'v' or code == 'm') {
+                    i = i + 2;
+                    continue;
+                }
+            }
+            if (c == ' ' or c == '\t') {
+                if ((not prevSpace) and out.length() > 0) {
+                    out.append(" ");
+                    prevSpace = true;
+                }
+            } else {
+                out.append("" + c);
+                prevSpace = false;
+            }
+            i = i + 1;
+        }
+        return out.toString().trim();
+    }
+
+    private static String resolveIconPath(String iconName, ArrayList<String> iconDirs, HashMap<String, String> cache) {
+        if (iconName == None or iconName.trim().isEmpty()) {
+            return "";
+        }
+        String key = iconName.trim();
+        if (cache.containsKey(key)) {
+            return cache.get(key);
+        }
+        if (key.startsWith("/")) {
+            String res = Files.exists(Path.of(key)) ? key : "";
+            cache.put(key, res);
+            return res;
+        }
+        boolean hasExt = key.endsWith(".svg") or key.endsWith(".png") or key.endsWith(".xpm") or key.endsWith(".jpg");
+        String[] exts = hasExt ? (new String[] [""]) : (new String[] [".svg", ".png", ".xpm"]);
+
+        for (uint64 d = 0; d < iconDirs.size(); d = d + 1) {
+            Path base = Path.of(iconDirs.get(d));
+            for (uint64 e = 0; e < exts.length; e = e + 1) {
+                Path candidate = base.resolve(key + exts[e]);
+                if (Files.exists(candidate)) {
+                    String found = candidate.toString();
+                    cache.put(key, found);
+                    return found;
+                }
+            }
+        }
+        cache.put(key, "");
+        return "";
+    }
+
+    private static String mapCategory(String rawCats) {
+        if (rawCats == None or rawCats.isEmpty()) {
+            return "utilities";
+        }
+        String c = rawCats.toLowerCase();
+        (boolean hasNet, uint64 i1) = c.indexOf("network");
+        (boolean hasWeb, uint64 i2) = c.indexOf("webbrowser");
+        if (hasNet or hasWeb) {
+            return "internet";
+        }
+        (boolean hasAudio, uint64 i3) = c.indexOf("audiovideo");
+        (boolean hasMusic, uint64 i4) = c.indexOf("audio");
+        (boolean hasVideo, uint64 i5) = c.indexOf("video");
+        if (hasAudio or hasMusic or hasVideo) {
+            return "media";
+        }
+        (boolean hasGame, uint64 i6) = c.indexOf("game");
+        if (hasGame) {
+            return "games";
+        }
+        (boolean hasDev, uint64 i7) = c.indexOf("development");
+        (boolean hasIde, uint64 i8) = c.indexOf("ide");
+        if (hasDev or hasIde) {
+            return "dev";
+        }
+        (boolean hasOffice, uint64 i9) = c.indexOf("office");
+        (boolean hasGfx, uint64 i10) = c.indexOf("graphics");
+        if (hasOffice or hasGfx) {
+            return "office";
+        }
+        (boolean hasSys, uint64 i11) = c.indexOf("system");
+        (boolean hasSet, uint64 i12) = c.indexOf("settings");
+        if (hasSys or hasSet) {
+            return "system";
+        }
+        return "utilities";
+    }
+
+    private static ArrayList<String> collectAppDirs() {
+        ArrayList<String> dirs = new ArrayList<String>();
+        String home = System.getenv("HOME");
+        String xdgDataHome = System.getenv("XDG_DATA_HOME");
+        if (xdgDataHome != None and (not xdgDataHome.trim().isEmpty())) {
+            dirs.add(xdgDataHome.trim() + "/applications");
+        } else if (home != None and (not home.trim().isEmpty())) {
+            dirs.add(home.trim() + "/.local/share/applications");
+        }
+        if (home != None and (not home.trim().isEmpty())) {
+            dirs.add(home.trim() + "/.local/share/flatpak/exports/share/applications");
+        }
+        String xdgDataDirs = System.getenv("XDG_DATA_DIRS");
+        if (xdgDataDirs != None and (not xdgDataDirs.trim().isEmpty())) {
+            addSplitPaths(dirs, xdgDataDirs, "/applications");
+        } else {
+            dirs.add("/usr/local/share/applications");
+            dirs.add("/usr/share/applications");
+        }
+        dirs.add("/var/lib/flatpak/exports/share/applications");
+        dirs.add("/var/lib/snapd/desktop/applications");
+        return dirs;
+    }
+
+    private static ArrayList<String> collectIconDirs() {
+        ArrayList<String> dirs = new ArrayList<String>();
+        String home = System.getenv("HOME");
+        String[] sizes = new String[] ["scalable", "256x256", "128x128", "64x64", "48x48", "32x32"];
+        if (home != None and (not home.trim().isEmpty())) {
+            String h = home.trim();
+            for (uint64 i = 0; i < sizes.length; i = i + 1) {
+                addIfExists(dirs, h + "/.local/share/icons/hicolor/" + sizes[i] + "/apps");
+            }
+            addIfExists(dirs, h + "/.local/share/flatpak/exports/share/icons/hicolor/scalable/apps");
+            addIfExists(dirs, h + "/.local/share/flatpak/exports/share/icons/hicolor/128x128/apps");
+            addIfExists(dirs, h + "/.local/share/flatpak/exports/share/icons/hicolor/64x64/apps");
+        }
+        for (uint64 i = 0; i < sizes.length; i = i + 1) {
+            addIfExists(dirs, "/usr/share/icons/hicolor/" + sizes[i] + "/apps");
+        }
+        String[] themes = new String[] ["Papirus", "Papirus-Dark", "Adwaita", "breeze", "breeze-dark", "Tela", "Colloid"];
+        for (uint64 t = 0; t < themes.length; t = t + 1) {
+            addIfExists(dirs, "/usr/share/icons/" + themes[t] + "/scalable/apps");
+            addIfExists(dirs, "/usr/share/icons/" + themes[t] + "/64x64/apps");
+            addIfExists(dirs, "/usr/share/icons/" + themes[t] + "/48x48/apps");
+            addIfExists(dirs, "/usr/share/icons/" + themes[t] + "/apps/48");
+            addIfExists(dirs, "/usr/share/icons/" + themes[t] + "/apps/64");
+        }
+        addIfExists(dirs, "/var/lib/flatpak/exports/share/icons/hicolor/scalable/apps");
+        addIfExists(dirs, "/var/lib/flatpak/exports/share/icons/hicolor/128x128/apps");
+        addIfExists(dirs, "/var/lib/flatpak/exports/share/icons/hicolor/64x64/apps");
+        addIfExists(dirs, "/usr/share/pixmaps");
+        return dirs;
+    }
+
+    private static void addIfExists(ArrayList<String> list, String path) {
+        if (Files.exists(Path.of(path))) {
+            list.add(path);
+        }
+    }
+
+    private static void addSplitPaths(ArrayList<String> dirs, String raw, String suffix) {
+        uint64 pos = 0;
+        uint64 n = raw.length();
+        while (pos < n) {
+            uint64 end = pos;
+            while (end < n and raw.charAt(end) != ':') {
+                end = end + 1;
+            }
+            String part = raw.substring(pos, end).trim();
+            pos = end + 1;
+            if (not part.isEmpty()) {
+                dirs.add(part + suffix);
+            }
+        }
+    }
+
+    private static String normalizeLang(String raw) {
+        if (raw == None or raw.trim().isEmpty()) {
+            return "";
+        }
+        String s = raw.trim().toLowerCase();
+        if (s.length() >= 2) {
+            return s.substring(0, 2);
+        }
+        return s;
+    }
+
+    private static String readSmallFile(Path p) {
+        if (p == None or (not Files.exists(p))) {
+            return "";
+        }
+        try {
+            return new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+}
