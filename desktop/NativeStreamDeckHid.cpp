@@ -3,8 +3,11 @@
 #include <QBuffer>
 #include <QColor>
 #include <QCryptographicHash>
+#include <QDebug>
+#include <QDir>
 #include <QFileInfo>
 #include <QFont>
+#include <QFontMetrics>
 #include <QImage>
 #include <QJsonDocument>
 #include <QPainter>
@@ -40,19 +43,20 @@ struct ElgatoModelInfo {
     int keyPx;
     bool gen2;
     bool hasTouchstrip;
+    bool rotate180;
 };
 
 constexpr ElgatoModelInfo kElgatoModels[] = {
-    { 0x0060, "original",    "Stream Deck Original",    5, 3, 0, 72,  false, false },
-    { 0x006d, "original_v2", "Stream Deck Original V2", 5, 3, 0, 72,  true,  false },
-    { 0x0080, "mk2",         "Stream Deck MK.2",        5, 3, 0, 72,  true,  false },
-    { 0x0063, "mini",        "Stream Deck Mini",        3, 2, 0, 80,  false, false },
-    { 0x0090, "mini_v2",     "Stream Deck Mini V2",     3, 2, 0, 80,  false, false },
-    { 0x006c, "xl",          "Stream Deck XL",          8, 4, 0, 96,  true,  false },
-    { 0x008f, "xl_v2",       "Stream Deck XL V2",       8, 4, 0, 96,  true,  false },
-    { 0x0084, "plus",        "Stream Deck +",           4, 2, 4, 120, true,  true  },
-    { 0x009a, "neo",         "Stream Deck Neo",         4, 2, 0, 96,  true,  false },
-    { 0x0086, "pedal",       "Stream Deck Pedal",       3, 1, 0, 72,  true,  false },
+    { 0x0060, "original",    "Stream Deck Original",    5, 3, 0, 72,  false, false, true  },
+    { 0x006d, "original_v2", "Stream Deck Original V2", 5, 3, 0, 72,  true,  false, true  },
+    { 0x0080, "mk2",         "Stream Deck MK.2",        5, 3, 0, 72,  true,  false, true  },
+    { 0x0063, "mini",        "Stream Deck Mini",        3, 2, 0, 80,  false, false, false },
+    { 0x0090, "mini_v2",     "Stream Deck Mini V2",     3, 2, 0, 80,  false, false, false },
+    { 0x006c, "xl",          "Stream Deck XL",          8, 4, 0, 96,  true,  false, true  },
+    { 0x008f, "xl_v2",       "Stream Deck XL V2",       8, 4, 0, 96,  true,  false, true  },
+    { 0x0084, "plus",        "Stream Deck +",           4, 2, 4, 120, true,  true,  false },
+    { 0x009a, "neo",         "Stream Deck Neo",         4, 2, 0, 96,  true,  false, false },
+    { 0x0086, "pedal",       "Stream Deck Pedal",       3, 1, 0, 72,  true,  false, false },
 };
 
 const ElgatoModelInfo *findModel(unsigned short pid) {
@@ -60,6 +64,36 @@ const ElgatoModelInfo *findModel(unsigned short pid) {
         if (m.pid == pid) return &m;
     }
     return nullptr;
+}
+
+static QString readHardwareSerial(hid_device *handle, const ElgatoModelInfo *info, const QString &fallback) {
+    if (!handle) return fallback;
+    const bool gen2 = (!info || info->gen2);
+    unsigned char buf[32];
+    std::memset(buf, 0, sizeof(buf));
+    if (gen2) {
+        buf[0] = 0x03;
+        buf[1] = 0x06;
+        const int n = hid_get_feature_report(handle, buf, sizeof(buf));
+        if (n > 2) {
+            QByteArray raw(reinterpret_cast<const char *>(buf + 2), n - 2);
+            const int nul = raw.indexOf('\0');
+            if (nul >= 0) raw.truncate(nul);
+            const QString s = QString::fromLatin1(raw).trimmed();
+            if (!s.isEmpty()) return s;
+        }
+    } else {
+        buf[0] = 0x03;
+        const int n = hid_get_feature_report(handle, buf, 17);
+        if (n > 5) {
+            QByteArray raw(reinterpret_cast<const char *>(buf + 5), n - 5);
+            const int nul = raw.indexOf('\0');
+            if (nul >= 0) raw.truncate(nul);
+            const QString s = QString::fromLatin1(raw).trimmed();
+            if (!s.isEmpty()) return s;
+        }
+    }
+    return fallback;
 }
 
 struct OpenHidDevice {
@@ -171,12 +205,27 @@ static QString normalizeFilePath(const QString &raw) {
     return p;
 }
 
-NativeStreamDeckHid::NativeStreamDeckHid(QObject *parent)
+NativeStreamDeckHid::NativeStreamDeckHid(const QString &rootDir, QObject *parent)
     : QObject(parent)
+    , m_rootDir(rootDir)
 {
 #ifdef EDGEDECK_HAS_HIDAPI
     m_initialized = (hid_init() == 0);
 #endif
+}
+
+QString NativeStreamDeckHid::resolveAssetPath(const QString &raw) const {
+    QString p = normalizeFilePath(raw);
+    if (p.isEmpty()) return QString();
+    if (p.startsWith(QStringLiteral("~/"))) {
+        p = QDir::homePath() + p.mid(1);
+    }
+    if (QFileInfo::exists(p)) return p;
+    if (!m_rootDir.isEmpty()) {
+        const QString joined = m_rootDir + QStringLiteral("/") + p;
+        if (QFileInfo::exists(joined)) return joined;
+    }
+    return QString();
 }
 
 NativeStreamDeckHid::~NativeStreamDeckHid() {
@@ -250,21 +299,38 @@ void NativeStreamDeckHid::monitorLoop() {
             hid_device_info *devs = hid_enumerate(kElgatoVid, 0x0000);
             for (hid_device_info *cur = devs; cur != nullptr; cur = cur->next) {
                 QVariantMap m = makeDeviceMap(cur);
-                const QString ser = m.value(QStringLiteral("serial")).toString();
+                const QString pathStr = m.value(QStringLiteral("path")).toString();
+                if (pathStr.isEmpty()) continue;
+                QString ser = m.value(QStringLiteral("serial")).toString();
+                // Check if already open by path to reuse hardware serial
+                {
+                    QMutexLocker locker(&m_devMutex);
+                    for (const auto &existing : g_openDevices) {
+                        if (existing.second.path == pathStr) {
+                            ser = existing.first;
+                            break;
+                        }
+                    }
+                }
                 if (ser.isEmpty() || found.count(ser)) continue;
-                found[ser] = { m.value(QStringLiteral("path")).toString(), cur->product_id };
+                m.insert(QStringLiteral("serial"), ser);
+                found[ser] = { pathStr, cur->product_id };
                 currentList.append(m);
                 currentSerials.append(ser);
             }
             if (devs) hid_free_enumeration(devs);
-            currentSerials.sort();
 
-            bool topologyChanged = (currentSerials != lastSerials);
+            bool topologyChanged = false;
             {
                 QMutexLocker locker(&m_devMutex);
-                // Close removed devices
+                // Close removed devices (by path)
                 for (auto it = g_openDevices.begin(); it != g_openDevices.end(); ) {
-                    if (!found.count(it->first)) {
+                    bool stillPresent = false;
+                    for (const auto &kv : found) {
+                        if (kv.second.first == it->second.path) { stillPresent = true; break; }
+                    }
+                    if (!stillPresent) {
+                        qInfo() << "[EdgeDeck HID] déconnecté" << it->first;
                         if (it->second.handle) hid_close(it->second.handle);
                         it = g_openDevices.erase(it);
                         topologyChanged = true;
@@ -272,28 +338,53 @@ void NativeStreamDeckHid::monitorLoop() {
                         ++it;
                     }
                 }
-                // Open newly connected devices
-                for (const auto &kv : found) {
-                    if (!g_openDevices.count(kv.first)) {
-                        hid_device *h = hid_open_path(kv.second.first.toUtf8().constData());
-                        if (h) {
-                            OpenHidDevice od;
-                            od.handle = h;
-                            od.serial = kv.first;
-                            od.path = kv.second.first;
-                            od.pid = kv.second.second;
-                            od.info = findModel(od.pid);
-                            const int keyCount = od.info ? (od.info->cols * od.info->rows) : 15;
-                            od.prevKeys.assign(static_cast<size_t>(keyCount), 0);
-                            const int dialCount = od.info ? od.info->dials : 0;
-                            od.prevDialPush.assign(static_cast<size_t>(dialCount), 0);
-                            g_openDevices[kv.first] = std::move(od);
-                            topologyChanged = true;
+                // Open newly connected devices and read true firmware serial
+                for (int idx = 0; idx < currentList.size(); ++idx) {
+                    QVariantMap m = currentList[idx].toMap();
+                    const QString pathStr = m.value(QStringLiteral("path")).toString();
+                    bool alreadyOpen = false;
+                    for (const auto &existing : g_openDevices) {
+                        if (existing.second.path == pathStr) {
+                            alreadyOpen = true;
+                            m.insert(QStringLiteral("serial"), existing.first);
+                            currentList[idx] = m;
+                            break;
                         }
                     }
+                    if (alreadyOpen) continue;
+                    hid_device *h = hid_open_path(pathStr.toUtf8().constData());
+                    if (!h) {
+                        qWarning() << "[EdgeDeck HID] échec hid_open_path:" << pathStr;
+                        continue;
+                    }
+                    const unsigned short pid = static_cast<unsigned short>(m.value(QStringLiteral("pid")).toInt());
+                    const ElgatoModelInfo *info = findModel(pid);
+                    const QString hwSerial = readHardwareSerial(h, info, m.value(QStringLiteral("serial")).toString());
+                    m.insert(QStringLiteral("serial"), hwSerial);
+                    currentList[idx] = m;
+
+                    OpenHidDevice od;
+                    od.handle = h;
+                    od.serial = hwSerial;
+                    od.path = pathStr;
+                    od.pid = pid;
+                    od.info = info;
+                    const int keyCount = info ? (info->cols * info->rows) : 15;
+                    od.prevKeys.assign(static_cast<size_t>(keyCount), 0);
+                    const int dialCount = info ? info->dials : 0;
+                    od.prevDialPush.assign(static_cast<size_t>(dialCount), 0);
+                    g_openDevices[hwSerial] = std::move(od);
+                    topologyChanged = true;
+                    qInfo() << "[EdgeDeck HID] ouvert" << m.value(QStringLiteral("name")).toString()
+                            << "pid=0x" + QString::number(pid, 16)
+                            << "serial=" << hwSerial
+                            << "keys=" << keyCount << "dials=" << dialCount;
                 }
             }
-            if (topologyChanged) {
+            currentSerials.clear();
+            for (const auto &v : currentList) currentSerials.append(v.toMap().value(QStringLiteral("serial")).toString());
+            currentSerials.sort();
+            if (topologyChanged || currentSerials != lastSerials) {
                 lastSerials = currentSerials;
                 {
                     QMutexLocker locker(&m_devMutex);
@@ -506,20 +597,31 @@ bool NativeStreamDeckHid::setKeySpec(const QString &serial, int keyIndex, const 
     }
 
     int dim = 96;
+    bool rotate180 = true;
 #ifdef EDGEDECK_HAS_HIDAPI
     {
         QMutexLocker locker(&m_devMutex);
         auto it = g_openDevices.find(serial);
         if (it != g_openDevices.end() && it->second.info) {
             dim = it->second.info->keyPx;
+            rotate180 = it->second.info->rotate180;
         }
     }
 #endif
 
     QImage img(dim, dim, QImage::Format_RGB32);
-    const QColor bg = parseColor(spec.value(QStringLiteral("bgColor")).toString(), QColor(QStringLiteral("#141824")));
-    const QColor fg = parseColor(spec.value(QStringLiteral("textColor")).toString(), QColor(QStringLiteral("#f8fafc")));
-    const QColor accent = parseColor(spec.value(QStringLiteral("accentColor")).toString(), QColor(QStringLiteral("#6366f1")));
+    const QColor bg = parseColor(
+        spec.contains(QStringLiteral("bg")) ? spec.value(QStringLiteral("bg")).toString()
+                                            : spec.value(QStringLiteral("bgColor")).toString(),
+        QColor(QStringLiteral("#181b29")));
+    const QColor fg = parseColor(
+        spec.contains(QStringLiteral("fg")) ? spec.value(QStringLiteral("fg")).toString()
+                                            : spec.value(QStringLiteral("textColor")).toString(),
+        QColor(QStringLiteral("#f3f5ff")));
+    const QColor accent = parseColor(
+        spec.contains(QStringLiteral("accent")) ? spec.value(QStringLiteral("accent")).toString()
+                                                : spec.value(QStringLiteral("accentColor")).toString(),
+        QColor(QStringLiteral("#8552f5")));
     const bool active = spec.value(QStringLiteral("active")).toBool();
     img.fill(bg);
 
@@ -528,28 +630,52 @@ bool NativeStreamDeckHid::setKeySpec(const QString &serial, int keyIndex, const 
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
     // Optional background image
-    const QString bgPath = normalizeFilePath(spec.value(QStringLiteral("bgImagePath")).toString());
-    if (!bgPath.isEmpty() && QFileInfo::exists(bgPath)) {
+    const QString bgPath = resolveAssetPath(spec.value(QStringLiteral("bgImagePath")).toString());
+    bool hasBgImage = false;
+    if (!bgPath.isEmpty()) {
         QImage bgImg(bgPath);
         if (!bgImg.isNull()) {
             p.drawImage(QRect(0, 0, dim, dim), bgImg.scaled(dim, dim, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation));
+            hasBgImage = true;
         }
     }
 
     // Active / border accent ring
-    const QColor borderCol = active ? accent : parseColor(spec.value(QStringLiteral("borderColor")).toString(), QColor(255, 255, 255, 36));
-    p.setPen(QPen(borderCol, active ? 4.0 : 2.0));
-    p.drawRoundedRect(QRectF(2.5, 2.5, dim - 5.0, dim - 5.0), 10.0, 10.0);
+    const QColor borderCol = active ? accent : parseColor(spec.value(QStringLiteral("borderColor")).toString(), QColor(255, 255, 255, 28));
+    p.setPen(QPen(borderCol, active ? 3.0 : 1.5));
+    p.drawRoundedRect(QRectF(2.0, 2.0, dim - 4.0, dim - 4.0), 8.0, 8.0);
 
-    const QString title = spec.value(QStringLiteral("title")).toString().trimmed();
-    const QString subtitle = spec.value(QStringLiteral("subtitle")).toString().trimmed();
-    const QString iconPath = normalizeFilePath(spec.value(QStringLiteral("iconPath")).toString());
+    const QString label = (spec.contains(QStringLiteral("label"))
+        ? spec.value(QStringLiteral("label")).toString()
+        : spec.value(QStringLiteral("title")).toString()).trimmed();
+    const QString badge = (spec.contains(QStringLiteral("badge"))
+        ? spec.value(QStringLiteral("badge")).toString()
+        : spec.value(QStringLiteral("subtitle")).toString()).trimmed();
+    const QString iconPath = resolveAssetPath(spec.value(QStringLiteral("iconPath")).toString());
     bool drewIcon = false;
 
-    if (!iconPath.isEmpty() && QFileInfo::exists(iconPath)) {
-        const int iconSize = title.isEmpty() ? static_cast<int>(dim * 0.56) : static_cast<int>(dim * 0.42);
+    // Badge top-right (matching streamdeck_worker.py)
+    if (!badge.isEmpty()) {
+        QFont bf(QStringLiteral("Sans Serif"));
+        bf.setBold(true);
+        bf.setPixelSize(std::max(9, dim / 8));
+        p.setFont(bf);
+        const QFontMetrics fm(bf);
+        const int bw = fm.horizontalAdvance(badge);
+        const int bh = fm.height();
+        const int bx = std::max(4, dim - bw - 10);
+        const QRect badgeRect(bx, 4, std::min(dim - 8, bw + 6), bh + 2);
+        p.setPen(Qt::NoPen);
+        p.setBrush(accent);
+        p.drawRoundedRect(badgeRect, 3, 3);
+        p.setPen(Qt::white);
+        p.drawText(badgeRect, Qt::AlignCenter, badge);
+    }
+
+    if (!iconPath.isEmpty()) {
+        const int iconSize = label.isEmpty() ? static_cast<int>(dim * 0.56) : static_cast<int>(dim * 0.44);
         const int ix = (dim - iconSize) / 2;
-        const int iy = title.isEmpty() ? (dim - iconSize) / 2 : static_cast<int>(dim * 0.14);
+        const int iy = label.isEmpty() ? (dim - iconSize) / 2 : std::max(4, (dim - iconSize) / 2 - (dim / 9));
         if (iconPath.endsWith(QStringLiteral(".svg"), Qt::CaseInsensitive)) {
 #ifdef EDGEDECK_HAS_QTSVG
             QSvgRenderer r(iconPath);
@@ -574,32 +700,29 @@ bool NativeStreamDeckHid::setKeySpec(const QString &serial, int keyIndex, const 
         }
     }
 
-    if (!title.isEmpty()) {
+    if (!label.isEmpty()) {
         QFont f(QStringLiteral("Sans Serif"));
         f.setBold(true);
-        f.setPixelSize(std::max(10, dim / (drewIcon ? 7 : 6)));
+        f.setPixelSize(std::max(10, dim / 7));
         p.setFont(f);
-        p.setPen(fg);
         const QRect textRect = drewIcon
-            ? QRect(5, static_cast<int>(dim * 0.58), dim - 10, static_cast<int>(dim * 0.36))
-            : QRect(5, static_cast<int>(dim * 0.16), dim - 10, static_cast<int>(dim * (subtitle.isEmpty() ? 0.68 : 0.44)));
-        p.drawText(textRect, Qt::AlignCenter | Qt::TextWordWrap, title);
-    }
-    if (!subtitle.isEmpty()) {
-        QFont sf(QStringLiteral("Sans Serif"));
-        sf.setPixelSize(std::max(9, dim / 8));
-        p.setFont(sf);
-        p.setPen(active ? accent : QColor(203, 213, 225));
-        p.drawText(QRect(5, static_cast<int>(dim * 0.66), dim - 10, static_cast<int>(dim * 0.28)),
-                   Qt::AlignCenter | Qt::TextSingleLine, subtitle);
+            ? QRect(3, static_cast<int>(dim * 0.68), dim - 6, static_cast<int>(dim * 0.28))
+            : QRect(4, static_cast<int>(dim * 0.22), dim - 8, static_cast<int>(dim * 0.56));
+        if (hasBgImage) {
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(0, 0, 0, 150));
+            p.drawRect(0, textRect.top() - 2, dim, dim - textRect.top() + 2);
+        }
+        p.setPen(fg);
+        p.drawText(textRect, Qt::AlignCenter | Qt::TextWordWrap, label.left(16));
     }
     p.end();
 
-    QImage rotated = img.transformed(QTransform().rotate(180));
+    QImage outImg = rotate180 ? img.transformed(QTransform().rotate(180)) : img;
     QByteArray jpegBytes;
     QBuffer buf(&jpegBytes);
     buf.open(QIODevice::WriteOnly);
-    if (!rotated.save(&buf, "JPEG", 90)) return false;
+    if (!outImg.save(&buf, "JPEG", 90)) return false;
 
     const bool ok = writeKeyJpegToSerial(serial, keyIndex, jpegBytes);
     if (ok) {
@@ -633,11 +756,19 @@ bool NativeStreamDeckHid::setTouchstripSpecs(const QString &serial, const QVaria
     for (int i = 0; i < count; ++i) {
         const QVariantMap s = stripSlots.at(i).toMap();
         const int x0 = i * slotW;
-        const QColor accent = parseColor(s.value(QStringLiteral("accentColor")).toString(), QColor(QStringLiteral("#6366f1")));
-        const QColor fg = parseColor(s.value(QStringLiteral("textColor")).toString(), QColor(QStringLiteral("#f8fafc")));
+        const QColor accent = parseColor(
+            s.contains(QStringLiteral("accent")) ? s.value(QStringLiteral("accent")).toString()
+                                                 : s.value(QStringLiteral("accentColor")).toString(),
+            QColor(QStringLiteral("#8552f5")));
+        const QColor fg = parseColor(
+            s.contains(QStringLiteral("fg")) ? s.value(QStringLiteral("fg")).toString()
+                                             : s.value(QStringLiteral("textColor")).toString(),
+            QColor(QStringLiteral("#f3f5ff")));
         const QString title = s.value(QStringLiteral("title")).toString().trimmed();
         const QString value = s.value(QStringLiteral("valueText")).toString().trimmed();
-        const double frac = std::clamp(s.value(QStringLiteral("fraction"), -1.0).toDouble(), -1.0, 1.0);
+        const double rawFrac = s.contains(QStringLiteral("valueRatio")) ? s.value(QStringLiteral("valueRatio"), -1.0).toDouble()
+                                                                        : s.value(QStringLiteral("fraction"), -1.0).toDouble();
+        const double frac = std::clamp(rawFrac, -1.0, 1.0);
 
         if (i > 0) {
             p.setPen(QPen(QColor(255, 255, 255, 28), 1.0));

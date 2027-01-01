@@ -33,7 +33,7 @@ int main(int argc, char *argv[]) {
 
     auto *qsSingleton = new QuickshellSingleton(rootDir, &app);
     auto *nativeTray = new NativeSystemTray(rootDir, &app);
-    auto *nativeHid = new NativeStreamDeckHid(&app);
+    auto *nativeHid = new NativeStreamDeckHid(rootDir, &app);
     qsSingleton->setNativeTrayAvailable(true);
     qsSingleton->setStreamDeckHid(nativeHid);
     QObject::connect(nativeTray, &NativeSystemTray::actionTriggered, qsSingleton, &QuickshellSingleton::trayAction);

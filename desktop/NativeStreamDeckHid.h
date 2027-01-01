@@ -17,7 +17,7 @@ class NativeStreamDeckHid : public QObject {
     Q_OBJECT
 
 public:
-    explicit NativeStreamDeckHid(QObject *parent = nullptr);
+    explicit NativeStreamDeckHid(const QString &rootDir = QString(), QObject *parent = nullptr);
     ~NativeStreamDeckHid() override;
 
     bool isAvailable() const;
@@ -45,7 +45,9 @@ private:
     void monitorLoop();
     bool writeKeyJpegToSerial(const QString &serial, int keyIndex, const QByteArray &jpegBytes);
     bool writeTouchstripJpegToSerial(const QString &serial, const QByteArray &jpegBytes, int width, int height);
+    QString resolveAssetPath(const QString &raw) const;
 
+    QString m_rootDir;
     bool m_initialized = false;
     std::atomic<bool> m_monitoring{false};
     QThread *m_monitorThread = nullptr;
