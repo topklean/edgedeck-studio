@@ -12,11 +12,6 @@ Item {
     property bool autoStart: false
     property var coreDaemon: null
     readonly property bool useCoreMusic: !!(coreDaemon && coreDaemon.ready && Quickshell.env("EDGE_LEGACY_MUSIC") !== "1")
-    onUseCoreMusicChanged: {
-        if (useCoreMusic && workerProc.running && _inFlightCount === 0 && _outboundQueue.length === 0) {
-            idleShutdownTimer.restart()
-        }
-    }
     property int idleShutdownMs: 15000
     readonly property string workerScript: Quickshell.shellDir + "/backend/music_worker.py"
     readonly property bool ready: useCoreMusic || (_workerReady && workerProc.running)
@@ -25,6 +20,7 @@ Item {
     property bool _workerReady: false
     property int _nextId: 1
     property int _inFlightCount: 0
+    property double _lastWorkerActivityMs: 0
     property var _pending: ({})      // reqId -> { cb, tag }
     property var _latestByTag: ({})  // tag -> reqId
     property var _outboundQueue: []  // serialized JSON lines waiting for worker ready
@@ -125,7 +121,10 @@ Item {
             }
         }
 
-        idleShutdownTimer.stop()
+        _lastWorkerActivityMs = Date.now()
+        if (!workerProc.running) {
+            console.log("[EdgeDeck Music] start on-demand music_worker.py cmd=" + c + " useCore=" + useCoreMusic)
+        }
         ensureRunning()
         const reqId = _nextId++
         const msg = {
@@ -201,9 +200,7 @@ Item {
         if (!entry) return
         delete _pending[reqId]
         _inFlightCount = Object.keys(_pending).length
-        if (_inFlightCount === 0 && useCoreMusic && workerProc.running && idleShutdownMs > 0) {
-            idleShutdownTimer.restart()
-        }
+        _lastWorkerActivityMs = Date.now()
 
         if (entry.tag && _latestByTag[entry.tag] !== reqId) {
             return
@@ -243,17 +240,23 @@ Item {
     // Auto-shutdown on-demand Python SQLite worker after idle period to reclaim ~92 MB RAM
     Timer {
         id: idleShutdownTimer
-        interval: Math.max(3000, client.idleShutdownMs)
-        repeat: false
+        interval: 5000
+        repeat: true
+        running: !client._shuttingDown && workerProc.running
         onTriggered: {
-            if (client._shuttingDown || !client.useCoreMusic) return
-            if (client._inFlightCount > 0 || client._outboundQueue.length > 0) return
-            if (workerProc.running) {
+            if (client._shuttingDown || !client.useCoreMusic || !workerProc.running) return
+            const idleMs = Date.now() - client._lastWorkerActivityMs
+            if (idleMs < client.idleShutdownMs) return
+            if (client._inFlightCount > 0 || client._outboundQueue.length > 0) {
+                if (idleMs < 45000) return
+                console.log("[EdgeDeck Music] force idle shutdown music_worker.py (pending=" + client._inFlightCount + ")")
+            } else {
                 console.log("[EdgeDeck Music] idle shutdown music_worker.py (libération RAM)")
-                client._workerReady = false
-                try { workerProc.write(JSON.stringify({ id: 0, cmd: "shutdown" }) + "\n") } catch (e) {}
-                workerProc.running = false
             }
+            client._workerReady = false
+            client._failAllPending("idle-shutdown")
+            try { workerProc.write(JSON.stringify({ id: 0, cmd: "shutdown" }) + "\n") } catch (e) {}
+            workerProc.running = false
         }
     }
 }
