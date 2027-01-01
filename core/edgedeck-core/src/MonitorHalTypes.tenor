@@ -96,6 +96,10 @@ public final class MonitorHalTypes {
     }
 
     public static JSONObject buildCapabilities(String platform, JSONObject mon) {
+        return buildCapabilitiesForOs(platform, platform.equals("linux") ? "linux-procfs-sysfs-v2" : (platform + "-native"), mon, new String[0]);
+    }
+
+    public static JSONObject buildCapabilitiesForOs(String platform, String providerId, JSONObject mon, String[] unsupportedKinds) {
         String[] allKinds = new String[] [
             "cpu", "cpu_core", "cpu_cores", "cpu_freq", "cpu_power", "load1", "load5", "load15",
             "cpu_iowait", "top_cpu", "temp", "psi_cpu",
@@ -117,26 +121,43 @@ public final class MonitorHalTypes {
         ];
         JSONObject metricsCap = new JSONObject();
         int32 activeCount = 0;
+        int32 unsupportedCount = 0;
         for (uint64 i = 0; i < allKinds.length; i = i + 1) {
             String k = allKinds[i];
+            boolean isUnsupported = false;
+            for (uint64 u = 0; u < unsupportedKinds.length; u = u + 1) {
+                if (k.equals(unsupportedKinds[u])) {
+                    isUnsupported = true;
+                    break;
+                }
+            }
             JSONArray arr = mon != None ? mon.optJSONArray(k) : None;
-            if (arr != None and arr.size() > 0) {
+            if (isUnsupported) {
+                metricsCap.put(k, "unsupported_os");
+                unsupportedCount = unsupportedCount + 1;
+            } else if (arr != None and arr.size() > 0) {
                 metricsCap.put(k, "supported");
                 activeCount = activeCount + 1;
             } else if (k.equals("ping") or k.equals("jitter") or k.equals("packet_loss") or k.equals("dns_latency")) {
                 metricsCap.put(k, "target_required");
-            } else if (platform.equals("linux")) {
-                metricsCap.put(k, "hardware_absent");
             } else {
-                metricsCap.put(k, "unsupported_os");
+                metricsCap.put(k, "hardware_absent");
             }
         }
+        JSONArray platforms = new JSONArray();
+        platforms.add("linux");
+        platforms.add("windows");
+        platforms.add("macos");
+        platforms.add("bsd");
+        platforms.add("android");
         return new JSONObject()
                 .put("ok", true)
                 .put("platform", platform)
-                .put("provider", platform.equals("linux") ? "linux-procfs-sysfs-v2" : (platform + "-stub"))
+                .put("provider", providerId)
+                .put("supportedPlatforms", platforms)
                 .put("totalKinds", (int32) allKinds.length)
                 .put("activeKinds", activeCount)
+                .put("unsupportedKinds", unsupportedCount)
                 .put("metrics", metricsCap);
     }
 }

@@ -1134,6 +1134,7 @@ var data = {
   "studio.monitor.sensorsDetectedCount": "{count} source(s) detected. A missing source remains selected.",
   "studio.monitor.noSources": "No source available for this metric.",
   "studio.monitor.noSourcesHardware": "No source detected on this hardware (sensor absent or not exposed by OS).",
+  "studio.monitor.unsupportedOs": "Not supported on this platform ({platform}).",
   "studio.monitor.refreshFold": "Refresh & history",
   "studio.monitor.styleFold": "Style & preview",
   "studio.monitor.graphicStyle": "Visual style",

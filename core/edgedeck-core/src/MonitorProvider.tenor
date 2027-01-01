@@ -1,0 +1,13 @@
+import tenor.json.JSONObject;
+
+/**
+ * Multiplatform Monitoring HAL Provider interface.
+ * Implemented by LinuxMonitorProvider, WindowsMonitorProvider, MacMonitorProvider,
+ * BsdMonitorProvider, and AndroidMonitorProvider.
+ */
+public interface MonitorProvider {
+    String platformId();
+    String providerId();
+    JSONObject sample(JSONObject params);
+    JSONObject capabilities();
+}

@@ -608,6 +608,19 @@ var TEXT_MONITOR_KINDS = {
     wifi_ssid: true
 };
 
+function isKindUnsupportedOnOs(kind, capabilities) {
+    if (!kind || !capabilities || typeof capabilities !== "object") return false;
+    const map = capabilities.metrics;
+    if (!map || typeof map !== "object") return false;
+    return map[String(kind)] === "unsupported_os";
+}
+
+function filterCatalogByCapabilities(catalog, capabilities) {
+    const list = Array.isArray(catalog) ? catalog : [];
+    if (!capabilities || !capabilities.metrics) return list;
+    return list.filter(s => s && !isKindUnsupportedOnOs(s.kind, capabilities));
+}
+
 function monitorValueType(spec) {
     if (!spec) return "numeric";
     if (spec.summary) return "summary";

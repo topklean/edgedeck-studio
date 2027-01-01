@@ -33,6 +33,7 @@ ShellRoot {
     property bool overviewOpen: false
     property bool studioOpen: Quickshell.env("EDGE_STUDIO_OPEN") === "1"
     property alias metrics: collectors.metrics
+    property alias monitorCapabilities: collectors.monitorCapabilities
     property alias stream: collectors.stream
     property alias obs: collectors.obs
     property alias obsBusy: collectors.obsBusy

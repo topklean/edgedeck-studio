@@ -455,8 +455,18 @@ QtObject {
         }
     }
     property var monitorCapabilities: ({})
+    property bool _capsFetched: false
     property var pingTargets: []
     property var dnsTargets: []
+    function refreshMonitorCapabilities() {
+        if (!coreDaemon || !coreDaemon.ready) return
+        coreDaemon.rpcCall("hal.monitor.capabilities", {}, function(resp) {
+            if (resp && resp.ok && resp.result) {
+                collectors.monitorCapabilities = resp.result
+                collectors._capsFetched = true
+            }
+        })
+    }
     readonly property Timer coreHalTimer: Timer {
         interval: 1000
         repeat: true
@@ -471,6 +481,7 @@ QtObject {
                 rpcParams.dnsTargets = collectors.dnsTargets
             collectors.coreDaemon.rpcCall("hal.monitor.sample", rpcParams, function(resp) {
                 if (!resp || !resp.ok || !resp.result) return
+                if (!collectors._capsFetched) collectors.refreshMonitorCapabilities()
                 const r = resp.result
                 const prev = collectors.metrics && typeof collectors.metrics === "object" ? collectors.metrics : ({})
                 const prevMon = (prev.monitor && typeof prev.monitor === "object") ? Object.assign({}, prev.monitor) : ({})

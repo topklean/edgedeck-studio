@@ -1134,6 +1134,7 @@ var data = {
   "studio.monitor.sensorsDetectedCount": "{count} source(s) détectée(s). Une source absente reste sélectionnée.",
   "studio.monitor.noSources": "Aucune source disponible pour cette métrique.",
   "studio.monitor.noSourcesHardware": "Aucune source détectée sur ce matériel (capteur absent ou non exposé par l’OS).",
+  "studio.monitor.unsupportedOs": "Non supporté sur cette plateforme ({platform}).",
   "studio.monitor.refreshFold": "Actualisation et historique",
   "studio.monitor.styleFold": "Style et aperçu",
   "studio.monitor.graphicStyle": "Style graphique",

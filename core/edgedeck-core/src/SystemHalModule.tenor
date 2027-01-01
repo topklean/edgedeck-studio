@@ -22,6 +22,10 @@ import tenor.util.List;
 public final class SystemHalModule {
     private final Object metricsLock = new Object();
     private final LinuxMonitorProvider linuxMonitor = new LinuxMonitorProvider();
+    private final WindowsMonitorProvider windowsMonitor = new WindowsMonitorProvider();
+    private final MacMonitorProvider macMonitor = new MacMonitorProvider();
+    private final BsdMonitorProvider bsdMonitor = new BsdMonitorProvider();
+    private final AndroidMonitorProvider androidMonitor = new AndroidMonitorProvider();
     private int64 prevCpuTotal = 0;
     private int64 prevCpuIdle = 0;
     private int64 prevNetRx = 0;
@@ -48,24 +52,23 @@ public final class SystemHalModule {
                         .put("display", platform.equals("linux") ? "drm-sysfs" : (platform.equals("windows") ? "dxgi" : "coregraphics")));
     }
 
-    public JSONObject monitorSample(JSONObject params) {
-        String platform = MonitorHalTypes.detectOsPlatform();
-        if (platform.equals("linux")) {
-            return this.linuxMonitor.sample(params);
-        }
-        return new JSONObject()
-                .put("ok", true)
-                .put("platform", platform)
-                .put("sampleTime", MonitorHalTypes.nowStamp())
-                .put("monitor", new JSONObject());
+    private MonitorProvider providerFor(String platform) {
+        if (platform.equals("windows")) { return this.windowsMonitor; }
+        if (platform.equals("macos")) { return this.macMonitor; }
+        if (platform.equals("bsd")) { return this.bsdMonitor; }
+        if (platform.equals("android")) { return this.androidMonitor; }
+        return this.linuxMonitor;
     }
 
-    public JSONObject monitorCapabilities() {
+    public JSONObject monitorSample(JSONObject params) {
         String platform = MonitorHalTypes.detectOsPlatform();
-        if (platform.equals("linux")) {
-            return this.linuxMonitor.capabilities();
-        }
-        return MonitorHalTypes.buildCapabilities(platform, new JSONObject());
+        return providerFor(platform).sample(params);
+    }
+
+    public JSONObject monitorCapabilities(JSONObject params) {
+        String overridePlat = params != None ? params.optString("platform", "").trim().toLowerCase() : "";
+        String platform = overridePlat.isEmpty() ? MonitorHalTypes.detectOsPlatform() : overridePlat;
+        return providerFor(platform).capabilities();
     }
 
     public JSONObject monitorSampleLegacy() {

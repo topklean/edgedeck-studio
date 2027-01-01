@@ -27,7 +27,14 @@ import tenor.util.List;
  *     journal_errors, containers, vms, target probes (ping, jitter, packet_loss, dns_latency).
  *   - SLOW (cached 60-300 s): hostname, kernel, distro, packages_updates, smart_*.
  */
-public final class LinuxMonitorProvider {
+public final class LinuxMonitorProvider implements MonitorProvider {
+    public String platformId() {
+        return "linux";
+    }
+
+    public String providerId() {
+        return "linux-procfs-sysfs-v2";
+    }
     private final Object lock = new Object();
 
     // Delta state maps

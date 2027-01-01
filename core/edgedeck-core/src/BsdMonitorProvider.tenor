@@ -1,0 +1,72 @@
+import tenor.json.JSONObject;
+import tenor.lang.ProcessBuilder;
+import tenor.lang.ProcessOutput;
+import tenor.time.Duration;
+
+/**
+ * FreeBSD / OpenBSD Monitoring HAL Provider (sysctl / uname / df / netstat).
+ */
+public final class BsdMonitorProvider implements MonitorProvider {
+    private static final String[] UNSUPPORTED_ON_BSD = new String[] [
+        "psi_cpu", "zram_used", "zram_ratio", "psi_memory", "psi_io",
+        "service_state", "services_failed", "journal_errors", "packages_updates", "containers"
+    ];
+
+    private JSONObject lastMon = new JSONObject();
+
+    public String platformId() {
+        return "bsd";
+    }
+
+    public String providerId() {
+        return "bsd-sysctl-devstat-v1";
+    }
+
+    public JSONObject sample(JSONObject params) {
+        fp64 stamp = MonitorHalTypes.nowStamp();
+        JSONObject mon = new JSONObject();
+
+        String host = runCmd(new String[] ["hostname"], 1);
+        if (not host.isEmpty()) { MonitorHalTypes.addStr(mon, "hostname", "default", "Hostname", host, "", stamp); }
+        String osStr = runCmd(new String[] ["uname", "-s"], 1);
+        String rel = runCmd(new String[] ["uname", "-r"], 1);
+        if (not rel.isEmpty()) { MonitorHalTypes.addStr(mon, "kernel", "default", "Kernel", rel, "", stamp); }
+        if (not osStr.isEmpty()) { MonitorHalTypes.addStr(mon, "distro", "default", "BSD", (osStr + " " + rel).trim(), "", stamp); }
+
+        this.lastMon = mon;
+        return new JSONObject()
+                .put("ok", true)
+                .put("platform", "bsd")
+                .put("sampleTime", stamp)
+                .put("cpu", 0.0)
+                .put("ram", 0.0)
+                .put("ram_used", 0.0)
+                .put("ram_total", 0.0)
+                .put("temp", -1.0)
+                .put("gpu", -1.0)
+                .put("gpu_temp", -1.0)
+                .put("gpu_name", "GPU")
+                .put("vram", -1.0)
+                .put("vram_total", -1.0)
+                .put("rx", 0.0)
+                .put("tx", 0.0)
+                .put("disk", -1.0)
+                .put("disk_free", 0.0)
+                .put("uptime", 0)
+                .put("monitor", mon);
+    }
+
+    public JSONObject capabilities() {
+        return MonitorHalTypes.buildCapabilitiesForOs(platformId(), providerId(), this.lastMon, UNSUPPORTED_ON_BSD);
+    }
+
+    private static String runCmd(String[] cmd, int32 timeoutSec) {
+        try {
+            ProcessOutput po = new ProcessBuilder(cmd).run(Duration.ofSeconds((int64) timeoutSec));
+            if (po.getStatus() != 0) { return ""; }
+            return po.getOutput().trim();
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+}

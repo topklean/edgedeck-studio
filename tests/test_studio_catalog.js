@@ -174,6 +174,12 @@ eq(StudioCatalog.monitorValueType(catalog.find(c => c.kind === 'hostname')), 'te
 eq(StudioCatalog.monitorValueType(catalog.find(c => c.kind === 'net_state')), 'status', 'net_state is status');
 eq(StudioCatalog.monitorValueType(catalog.find(c => c.kind === 'cpu')), 'numeric', 'cpu is numeric');
 eq(StudioCatalog.monitorValueType(catalog.find(c => c.kind === 'monitor_network')), 'summary', 'monitor_network is summary');
+const winCaps = { platform: 'windows', metrics: { packages_updates: 'unsupported_os', psi_cpu: 'unsupported_os', cpu: 'supported' } };
+ok(StudioCatalog.isKindUnsupportedOnOs('packages_updates', winCaps), 'packages_updates unsupported on windows');
+ok(!StudioCatalog.isKindUnsupportedOnOs('cpu', winCaps), 'cpu supported on windows');
+const winFiltered = StudioCatalog.filterCatalogByCapabilities(catalog, winCaps);
+ok(!winFiltered.some(c => c.kind === 'packages_updates'), 'filterCatalogByCapabilities hides unsupported_os kinds');
+ok(winFiltered.some(c => c.kind === 'cpu'), 'filterCatalogByCapabilities keeps supported kinds');
 ok(storeQml.includes('function setWidgetKind('), 'DashboardStore exposes setWidgetKind');
 
 // Gallery consolidation assertions: 6 clean categories, 7 monitoring sensors, full search across all 94 probes.

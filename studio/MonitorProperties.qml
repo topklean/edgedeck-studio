@@ -40,13 +40,17 @@ ColumnLayout {
     }
     readonly property bool canSwitchMetric: !!(selectedSpec && selectedSpec.monitor === true && !summary)
     readonly property string currentMetricGroup: selectedSpec && selectedSpec.group ? selectedSpec.group : "CPU"
+    readonly property var monitorCapabilities: service && service.monitorCapabilities ? service.monitorCapabilities : ({})
+    readonly property bool isUnsupportedOnOs: !!(selected && CatalogLogic.isKindUnsupportedOnOs(selected.kind, monitorCapabilities))
     readonly property var monitorFamilyList: {
         void(i18n ? i18n.effectiveLocale : "")
-        return CatalogLogic.monitorFamilies(store ? store.catalog : [], i18n)
+        const osCat = CatalogLogic.filterCatalogByCapabilities(store ? store.catalog : [], monitorCapabilities)
+        return CatalogLogic.monitorFamilies(osCat, i18n)
     }
     readonly property var currentFamilyMetrics: {
         void(i18n ? i18n.effectiveLocale : "")
-        return CatalogLogic.monitorMetricsForGroup(store ? store.catalog : [], currentMetricGroup, i18n)
+        const osCat = CatalogLogic.filterCatalogByCapabilities(store ? store.catalog : [], monitorCapabilities)
+        return CatalogLogic.monitorMetricsForGroup(osCat, currentMetricGroup, i18n)
     }
     property bool simulate: false
     property int testValue: 68
@@ -169,9 +173,11 @@ ColumnLayout {
         LabelText { visible:panel.targetMetric; text:panel.tr("studio.monitor.targetNote", null, "Aucune sonde sans cible explicite. ICMP / DNS : tentative toutes les 5 s, au plus 8 cibles par protocole.") }
         LabelText {
             visible:(!panel.summary || panel.isNetworkSummary)&&!panel.targetMetric
-            text: panel.choices.length > 0
-                ? panel.tr("studio.monitor.sensorsDetectedCount", { count: panel.choices.length }, panel.choices.length + " source(s) détectée(s). Une source absente reste sélectionnée.")
-                : panel.tr("studio.monitor.noSourcesHardware", null, "Aucune source détectée sur ce matériel (capteur absent ou non exposé par l’OS).")
+            text: panel.isUnsupportedOnOs
+                ? panel.tr("studio.monitor.unsupportedOs", { platform: String(panel.monitorCapabilities.platform || "OS") }, "Non supporté sur cette plateforme (" + String(panel.monitorCapabilities.platform || "OS") + ").")
+                : panel.choices.length > 0
+                    ? panel.tr("studio.monitor.sensorsDetectedCount", { count: panel.choices.length }, panel.choices.length + " source(s) détectée(s). Une source absente reste sélectionnée.")
+                    : panel.tr("studio.monitor.noSourcesHardware", null, "Aucune source détectée sur ce matériel (capteur absent ou non exposé par l’OS).")
         }
     }
     StudioFold {

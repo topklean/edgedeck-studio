@@ -1932,6 +1932,7 @@ ColumnLayout {
     StudioWidgetGalleryDialog {
         id: widgetGalleryDialog
         catalog: canvasPanel.effectiveCatalog
+        monitorCapabilities: canvasPanel.win && canvasPanel.win.service && canvasPanel.win.service.monitorCapabilities ? canvasPanel.win.service.monitorCapabilities : ({})
         pageKindCounts: canvasPanel.pageKindCounts
         i18n: canvasPanel.i18n
         popupZoom: canvasPanel.win && canvasPanel.win.uiScale ? canvasPanel.win.uiScale : 1.0

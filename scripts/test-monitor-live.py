@@ -79,8 +79,14 @@ def main() -> int:
         cap = cap_resp.get("result", {})
         print(
             f"\n[capabilities] platform={cap.get('platform')} provider={cap.get('provider')} "
-            f"active={cap.get('activeKinds')}/{cap.get('totalKinds')}"
+            f"active={cap.get('activeKinds')}/{cap.get('totalKinds')} "
+            f"platforms={cap.get('supportedPlatforms')}"
         )
+        for idx, plat in enumerate(["windows", "macos", "bsd", "android"], start=100):
+            p_cap = rpc(proc, idx, "hal.monitor.capabilities", {"platform": plat}).get("result", {})
+            assert p_cap.get("ok") and p_cap.get("platform") == plat, f"Bad capabilities for {plat}: {p_cap}"
+            assert p_cap.get("unsupportedKinds", 0) > 0, f"{plat} must declare unsupported_os kinds"
+            print(f"  [{plat:7s}] provider={p_cap.get('provider')} unsupported_os={p_cap.get('unsupportedKinds')}")
 
         # Assertions on tick 1 vs tick 3
         s1, s3 = samples[0], samples[-1]

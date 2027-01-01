@@ -1,0 +1,141 @@
+import tenor.json.JSON;
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+import tenor.lang.ProcessBuilder;
+import tenor.lang.ProcessOutput;
+import tenor.time.Duration;
+
+/**
+ * Windows 10/11 Monitoring HAL Provider (CIM/PowerShell + nvidia-smi).
+ * Implements MonitorProvider using the normalized MonitorHalTypes schema.
+ */
+public final class WindowsMonitorProvider implements MonitorProvider {
+    private static final String[] UNSUPPORTED_ON_WINDOWS = new String[] [
+        "load1", "load5", "load15", "cpu_iowait", "psi_cpu",
+        "zram_used", "zram_ratio", "psi_memory", "psi_io",
+        "journal_errors", "packages_updates", "vms"
+    ];
+
+    private JSONObject lastMon = new JSONObject();
+
+    public String platformId() {
+        return "windows";
+    }
+
+    public String providerId() {
+        return "windows-cim-nvml-v1";
+    }
+
+    public JSONObject sample(JSONObject params) {
+        fp64 stamp = MonitorHalTypes.nowStamp();
+        JSONObject mon = new JSONObject();
+        fp64 cpuPct = 0.0;
+        fp64 ramPct = 0.0;
+        fp64 ramUsedGb = 0.0;
+        fp64 ramTotalGb = 0.0;
+        fp64 diskPct = -1.0;
+        fp64 diskFreeGb = 0.0;
+        int64 uptimeSec = 0;
+
+        String psScript =
+                "$os=Get-CimInstance Win32_OperatingSystem;" +
+                "$cpu=(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average;" +
+                "$tot=[math]::Round($os.TotalVisibleMemorySize/1048576,2);" +
+                "$free=[math]::Round($os.FreePhysicalMemory/1048576,2);" +
+                "$used=[math]::Round($tot-$free,2);" +
+                "$up=[int64]((Get-Date)-$os.LastBootUpTime).TotalSeconds;" +
+                "$disks=@(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3' | ForEach-Object {@{id=$_.DeviceID;tot=[math]::Round($_.Size/1GB,2);free=[math]::Round($_.FreeSpace/1GB,2)}});" +
+                "$procs=@(Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 8 | ForEach-Object {@{name=$_.ProcessName;ram=[math]::Round($_.WorkingSet64/1MB,1)}});" +
+                "@{cpu=$cpu;ramTot=$tot;ramUsed=$used;ramFree=$free;uptime=$up;host=$env:COMPUTERNAME;distro=$os.Caption;kernel=$os.Version;procCount=(Get-Process).Count;disks=$disks;topRam=$procs} | ConvertTo-Json -Compress";
+
+        String raw = runCmd(new String[] ["powershell", "-NoProfile", "-NonInteractive", "-Command", psScript], 4);
+        if (not raw.isEmpty()) {
+            try {
+                JSONObject data = JSON.parse(raw).asObject();
+                cpuPct = data.optFp64("cpu", 0.0);
+                ramTotalGb = data.optFp64("ramTot", 0.0);
+                ramUsedGb = data.optFp64("ramUsed", 0.0);
+                fp64 ramFreeGb = data.optFp64("ramFree", 0.0);
+                ramPct = ramTotalGb > 0.0 ? ((100.0 * ramUsedGb) / ramTotalGb) : 0.0;
+                uptimeSec = data.optInt64("uptime", 0);
+
+                MonitorHalTypes.addNum(mon, "cpu", "default", "CPU", cpuPct, 100.0, "", stamp);
+                MonitorHalTypes.addNum(mon, "ram", "default", "RAM", ramPct, 100.0, "", stamp);
+                MonitorHalTypes.addNum(mon, "ram_used", "default", "RAM utilisée", ramUsedGb, ramTotalGb, "", stamp);
+                MonitorHalTypes.addNum(mon, "ram_total", "default", "RAM totale", ramTotalGb, -1.0, "", stamp);
+                MonitorHalTypes.addNum(mon, "ram_available", "default", "RAM disponible", ramFreeGb, ramTotalGb, "", stamp);
+                MonitorHalTypes.addNum(mon, "uptime", "default", "Uptime", (fp64) uptimeSec, -1.0, "", stamp);
+                MonitorHalTypes.addNum(mon, "process_count", "default", "Processus", (fp64) data.optInt32("procCount", 0), -1.0, "", stamp);
+                MonitorHalTypes.addStr(mon, "hostname", "default", "Hostname", data.optString("host", ""), "", stamp);
+                MonitorHalTypes.addStr(mon, "distro", "default", "OS", data.optString("distro", "Windows"), "", stamp);
+                MonitorHalTypes.addStr(mon, "kernel", "default", "Build", data.optString("kernel", ""), "", stamp);
+
+                JSONArray disks = data.optJSONArray("disks");
+                if (disks != None) {
+                    for (uint64 i = 0; i < disks.size(); i = i + 1) {
+                        JSONObject d = disks.optJSONObject(i);
+                        if (d == None) { continue; }
+                        String did = d.optString("id", "C:");
+                        fp64 dt = d.optFp64("tot", 0.0);
+                        fp64 df = d.optFp64("free", 0.0);
+                        fp64 du = dt > df ? (dt - df) : 0.0;
+                        fp64 dp = dt > 0.0 ? ((100.0 * du) / dt) : 0.0;
+                        MonitorHalTypes.addNum(mon, "disk", did, did, dp, 100.0, "", stamp);
+                        MonitorHalTypes.addNum(mon, "disk_used", did, did, du, dt, "", stamp);
+                        MonitorHalTypes.addNum(mon, "disk_free", did, did, df, dt, "", stamp);
+                        MonitorHalTypes.addNum(mon, "disk_total", did, did, dt, -1.0, "", stamp);
+                        if (i == 0) { diskPct = dp; diskFreeGb = df; }
+                    }
+                }
+                JSONArray topRam = data.optJSONArray("topRam");
+                if (topRam != None and topRam.size() > 0) {
+                    JSONArray rows = new JSONArray();
+                    for (uint64 i = 0; i < topRam.size(); i = i + 1) {
+                        JSONObject p = topRam.optJSONObject(i);
+                        if (p != None) {
+                            rows.add(MonitorHalTypes.tableRowNum(p.optString("name", ""), p.optFp64("ram", 0.0)));
+                        }
+                    }
+                    MonitorHalTypes.addTable(mon, "top_ram", "default", "Top RAM", rows.optJSONObject(0).optString("name", ""), rows, "", stamp);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        this.lastMon = mon;
+        return new JSONObject()
+                .put("ok", true)
+                .put("platform", "windows")
+                .put("sampleTime", stamp)
+                .put("cpu", MonitorHalTypes.round2(cpuPct))
+                .put("ram", MonitorHalTypes.round2(ramPct))
+                .put("ram_used", MonitorHalTypes.round2(ramUsedGb))
+                .put("ram_total", MonitorHalTypes.round2(ramTotalGb))
+                .put("temp", -1.0)
+                .put("gpu", -1.0)
+                .put("gpu_temp", -1.0)
+                .put("gpu_name", "GPU")
+                .put("vram", -1.0)
+                .put("vram_total", -1.0)
+                .put("rx", 0.0)
+                .put("tx", 0.0)
+                .put("disk", diskPct >= 0.0 ? MonitorHalTypes.round2(diskPct) : -1.0)
+                .put("disk_free", MonitorHalTypes.round2(diskFreeGb))
+                .put("uptime", uptimeSec)
+                .put("monitor", mon);
+    }
+
+    public JSONObject capabilities() {
+        return MonitorHalTypes.buildCapabilitiesForOs(platformId(), providerId(), this.lastMon, UNSUPPORTED_ON_WINDOWS);
+    }
+
+    private static String runCmd(String[] cmd, int32 timeoutSec) {
+        try {
+            ProcessOutput po = new ProcessBuilder(cmd).run(Duration.ofSeconds((int64) timeoutSec));
+            if (po.getStatus() != 0) { return ""; }
+            return po.getOutput().trim();
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+}

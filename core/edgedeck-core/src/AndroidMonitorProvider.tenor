@@ -1,0 +1,76 @@
+import tenor.json.JSONObject;
+import tenor.lang.ProcessBuilder;
+import tenor.lang.ProcessOutput;
+import tenor.time.Duration;
+
+/**
+ * Android Monitoring HAL Provider (getprop / dumpsys / procfs subset).
+ */
+public final class AndroidMonitorProvider implements MonitorProvider {
+    private static final String[] UNSUPPORTED_ON_ANDROID = new String[] [
+        "cpu_power", "psi_cpu", "zram_used", "zram_ratio", "psi_memory", "psi_io",
+        "gpu_hotspot", "gpu_mem_temp", "gpu_power", "gpu_fan", "gpu_fan_pct",
+        "gpu_encoder", "gpu_decoder", "gpu_mem_busy",
+        "smart_health", "ssd_wear", "smart_temp", "disk_temp",
+        "fan_rpm", "sensor_power", "sensor_voltage", "sensor_current", "liquid_temp", "pump_rpm",
+        "service_state", "services_failed", "journal_errors", "packages_updates", "containers", "vms"
+    ];
+
+    private JSONObject lastMon = new JSONObject();
+
+    public String platformId() {
+        return "android";
+    }
+
+    public String providerId() {
+        return "android-proc-dumpsys-v1";
+    }
+
+    public JSONObject sample(JSONObject params) {
+        fp64 stamp = MonitorHalTypes.nowStamp();
+        JSONObject mon = new JSONObject();
+
+        String model = runCmd(new String[] ["getprop", "ro.product.model"], 1);
+        if (not model.isEmpty()) { MonitorHalTypes.addStr(mon, "hostname", "default", "Appareil", model, "", stamp); }
+        String rel = runCmd(new String[] ["getprop", "ro.build.version.release"], 1);
+        if (not rel.isEmpty()) { MonitorHalTypes.addStr(mon, "distro", "default", "Android", "Android " + rel, "", stamp); }
+        String kern = runCmd(new String[] ["uname", "-r"], 1);
+        if (not kern.isEmpty()) { MonitorHalTypes.addStr(mon, "kernel", "default", "Kernel", kern, "", stamp); }
+
+        this.lastMon = mon;
+        return new JSONObject()
+                .put("ok", true)
+                .put("platform", "android")
+                .put("sampleTime", stamp)
+                .put("cpu", 0.0)
+                .put("ram", 0.0)
+                .put("ram_used", 0.0)
+                .put("ram_total", 0.0)
+                .put("temp", -1.0)
+                .put("gpu", -1.0)
+                .put("gpu_temp", -1.0)
+                .put("gpu_name", "GPU")
+                .put("vram", -1.0)
+                .put("vram_total", -1.0)
+                .put("rx", 0.0)
+                .put("tx", 0.0)
+                .put("disk", -1.0)
+                .put("disk_free", 0.0)
+                .put("uptime", 0)
+                .put("monitor", mon);
+    }
+
+    public JSONObject capabilities() {
+        return MonitorHalTypes.buildCapabilitiesForOs(platformId(), providerId(), this.lastMon, UNSUPPORTED_ON_ANDROID);
+    }
+
+    private static String runCmd(String[] cmd, int32 timeoutSec) {
+        try {
+            ProcessOutput po = new ProcessBuilder(cmd).run(Duration.ofSeconds((int64) timeoutSec));
+            if (po.getStatus() != 0) { return ""; }
+            return po.getOutput().trim();
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+}

@@ -17,10 +17,13 @@ Dialog {
     property bool userMoved: false
 
     property var catalog: []
+    property var monitorCapabilities: ({})
     property var pageKindCounts: ({})
     property var i18n: null
     property real popupZoom: 1.0
     property var themePalette: null
+
+    readonly property var effectiveOsCatalog: CatalogLogic.filterCatalogByCapabilities(catalog, monitorCapabilities)
 
     readonly property var colors: themePalette ? themePalette : StudioPalette.forItem(dlg)
     readonly property real uiZoom: Math.max(0.75, Math.min(2.0, Number.isFinite(popupZoom) ? popupZoom : 1.0))
@@ -80,7 +83,7 @@ Dialog {
 
     readonly property var categories: {
         void(localeTag)
-        return CatalogLogic.buildGalleryCategories(catalog, searchQuery, i18n)
+        return CatalogLogic.buildGalleryCategories(effectiveOsCatalog, searchQuery, i18n)
     }
 
     readonly property var activeCategoryMeta: {
@@ -93,7 +96,7 @@ Dialog {
 
     readonly property var sections: {
         void(localeTag)
-        return CatalogLogic.buildGallerySections(catalog, selectedCategoryId, searchQuery, showAllProbes, i18n)
+        return CatalogLogic.buildGallerySections(effectiveOsCatalog, selectedCategoryId, searchQuery, showAllProbes, i18n)
     }
 
     readonly property int visibleResultCount: {
