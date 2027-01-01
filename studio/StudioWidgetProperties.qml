@@ -30,8 +30,77 @@ StudioSection {
         return text
     }
     property bool inspectorOnLeft: false
+    property bool collapsed: false
     property bool localAutoCollapse: false
+    property string activeModalCategory: ""
+    property var _detachedSection: null
+    property var _detachedSlot: null
     signal toggleSideRequested()
+    signal collapseToggled()
+
+    readonly property bool singleHasSpecificConfig: {
+        if (!singleSelected || !win.selected) return false
+        if (singleIsMonitorOrSummary) return true
+        const k = win.selected.kind
+        if (["audio_waveform", "obs_scene", "obs_scene_grid", "obs_macro", "plugin_action",
+             "streamdeck_pad", "camera_control", "camera_image", "weather", "group_frame",
+             "music_player", "twitch_favorites", "favorites", "image", "video", "audio"].indexOf(k) >= 0)
+            return true
+        if (ObsSource.isSourceKind(k) || ObsFilter.isFilterKind(k) || LayoutLogic.isTwitchWidget(k))
+            return true
+        const sp = win.store ? win.store.spec(k) : null
+        return !!(sp && sp.media)
+    }
+
+    function restoreModalSection() {
+        if (_detachedSection && _detachedSlot) {
+            _detachedSection.parent = _detachedSlot
+            _detachedSection.anchors.left = _detachedSlot.left
+            _detachedSection.anchors.right = _detachedSlot.right
+        }
+        _detachedSection = null
+        _detachedSlot = null
+        activeModalCategory = ""
+    }
+
+    function openCategoryModal(categoryId) {
+        if (!singleSelected || !win.selected) return
+        restoreModalSection()
+        let content = null
+        let slot = null
+        if (categoryId === "general") {
+            content = generalSectionContent
+            slot = generalSlot
+            generalFold.expanded = true
+        } else if (categoryId === "geometry") {
+            content = geometrySectionContent
+            slot = geometrySlot
+            geometryFold.expanded = true
+        } else if (categoryId === "specific" && singleHasSpecificConfig) {
+            content = specificSectionContent
+            slot = specificSlot
+        } else if (categoryId === "appearance" && !singleIsMonitorOrSummary) {
+            content = appearanceSectionContent
+            slot = appearanceSlot
+            appearanceFold.expanded = true
+        }
+        if (!content || !slot) return
+        _detachedSection = content
+        _detachedSlot = slot
+        activeModalCategory = categoryId
+        content.parent = modalSectionHost
+        content.anchors.left = modalSectionHost.left
+        content.anchors.right = modalSectionHost.right
+        sectionModal.recenter()
+        sectionModal.open()
+    }
+
+    onCollapsedChanged: {
+        if (!collapsed && sectionModal.visible) sectionModal.close()
+    }
+    onSingleSelectedChanged: {
+        if (!singleSelected && sectionModal.visible) sectionModal.close()
+    }
     readonly property QtObject inspectorFoldController: QtObject {
         id: foldController
         readonly property bool autoCollapse: (win && typeof win.inspectorAutoCollapse === "boolean") ? win.inspectorAutoCollapse : propertiesPanel.localAutoCollapse
@@ -267,27 +336,191 @@ StudioSection {
             text: alignBtn.tip
         }
     }
+    component InspectorRailButton: Button {
+        id: railBtn
+        required property string iconFile
+        required property string tip
+        property bool active: false
+        property bool destructive: false
+        readonly property color glyphColor: !enabled
+            ? propertiesPanel.editorColors.disabled
+            : (destructive && (hovered || down))
+                ? propertiesPanel.editorColors.danger
+                : active ? propertiesPanel.editorColors.accentText
+                : hovered ? propertiesPanel.editorColors.accent : propertiesPanel.editorColors.text
+
+        Layout.alignment: Qt.AlignHCenter
+        implicitWidth: 34
+        implicitHeight: 34
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        Accessible.name: tip
+        background: StudioControlBackground {
+            owner: railBtn
+            ink: propertiesPanel.editorColors
+            selected: railBtn.active
+            flat: !railBtn.active
+        }
+        contentItem: Item {
+            Image {
+                anchors.centerIn: parent
+                width: 16
+                height: 16
+                source: Qt.resolvedUrl("icons/actions/" + railBtn.iconFile)
+                sourceSize: Qt.size(32, 32)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                layer.enabled: railBtn.visible
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: railBtn.glyphColor
+                    autoPaddingEnabled: false
+                }
+            }
+        }
+        Design.EdgeToolTip {
+            palette: propertiesPanel.editorColors
+            uiScale: propertiesPanel.win && propertiesPanel.win.uiScale ? propertiesPanel.win.uiScale : 1
+            visible: railBtn.hovered && railBtn.tip.length > 0
+            delay: 140
+            x: propertiesPanel.inspectorOnLeft ? (railBtn.width + 6) : (-width - 6)
+            y: Math.round((railBtn.height - height) / 2)
+            text: railBtn.tip
+        }
+    }
+
     theme: propertiesPanel.editorColors
     readonly property int scrollBarWidth: 5
     readonly property int scrollGutter: 10
     Layout.preferredWidth:332; Layout.fillHeight:true
+
+    // Compact icon rail when Inspector is retracted: category buttons open a focused config modal.
+    ColumnLayout {
+        id: collapsedInspectorRail
+        objectName: "collapsedInspectorRail"
+        anchors.fill: parent
+        anchors.topMargin: 10
+        anchors.bottomMargin: 10
+        anchors.leftMargin: 4
+        anchors.rightMargin: 4
+        spacing: 6
+        visible: propertiesPanel.collapsed
+
+        InspectorRailButton {
+            objectName: "expandInspectorButton"
+            iconFile: propertiesPanel.inspectorOnLeft ? "arrow-right.svg" : "arrow-left.svg"
+            tip: propertiesPanel.tr("studio.inspector.expandColumn", null, "Afficher l’inspecteur complet")
+            onClicked: propertiesPanel.collapseToggled()
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.leftMargin: 4
+            Layout.rightMargin: 4
+            Layout.preferredHeight: 1
+            color: propertiesPanel.editorColors.border
+            opacity: 0.55
+        }
+
+        InspectorRailButton {
+            objectName: "inspectorRailGeneralButton"
+            iconFile: "edit.svg"
+            active: propertiesPanel.activeModalCategory === "general"
+            enabled: propertiesPanel.singleSelected && win.store.ready
+            tip: propertiesPanel.tr("studio.inspector.generalFold", null, "Général")
+            onClicked: propertiesPanel.openCategoryModal("general")
+        }
+
+        InspectorRailButton {
+            objectName: "inspectorRailGeometryButton"
+            iconFile: "grid.svg"
+            active: propertiesPanel.activeModalCategory === "geometry"
+            enabled: propertiesPanel.singleSelected && win.store.ready
+            tip: propertiesPanel.tr("studio.inspector.geometryFold", null, "Position et dimensions")
+            onClicked: propertiesPanel.openCategoryModal("geometry")
+        }
+
+        InspectorRailButton {
+            objectName: "inspectorRailSpecificButton"
+            visible: propertiesPanel.singleHasSpecificConfig
+            iconFile: "sliders.svg"
+            active: propertiesPanel.activeModalCategory === "specific"
+            enabled: propertiesPanel.singleSelected && win.store.ready
+            tip: propertiesPanel.tr("studio.inspector.categoryConfig", null, "Configuration du widget")
+            onClicked: propertiesPanel.openCategoryModal("specific")
+        }
+
+        InspectorRailButton {
+            objectName: "inspectorRailAppearanceButton"
+            visible: propertiesPanel.singleSelected && !propertiesPanel.singleIsMonitorOrSummary
+            iconFile: "eye.svg"
+            active: propertiesPanel.activeModalCategory === "appearance"
+            enabled: propertiesPanel.singleSelected && win.store.ready
+            tip: propertiesPanel.tr("studio.monitor.appearanceFold", null, "Apparence et informations")
+            onClicked: propertiesPanel.openCategoryModal("appearance")
+        }
+
+        Item { Layout.fillHeight: true }
+
+        InspectorRailButton {
+            objectName: "inspectorRailDeleteButton"
+            iconFile: "trash.svg"
+            destructive: true
+            enabled: win.selectedCount > 0 && win.store.ready
+            tip: propertiesPanel.multiSelected
+                ? propertiesPanel.tr("studio.catalog.deleteSelectedMany", { count: win.selectedCount }, "Supprimer les " + win.selectedCount + " widgets sélectionnés (Suppr)")
+                : propertiesPanel.tr("studio.catalog.deleteSelectedOne", null, "Supprimer le widget sélectionné (Suppr)")
+            onClicked: win.requestSelectionDeletion()
+        }
+    }
+
     ColumnLayout {
         anchors.fill:parent; anchors.margins:10; spacing:7
+        visible: !propertiesPanel.collapsed
         RowLayout {
             Layout.fillWidth: true
             spacing: 8
-            Image {
-                Layout.preferredWidth: 16
-                Layout.preferredHeight: 16
-                source: Qt.resolvedUrl("icons/actions/sliders.svg")
-                sourceSize: Qt.size(32, 32)
-                fillMode: Image.PreserveAspectFit
-                smooth: true
-                layer.enabled: true
-                layer.effect: MultiEffect {
-                    colorization: 1
-                    colorizationColor: propertiesPanel.editorColors.accentText
-                    autoPaddingEnabled: false
+            Button {
+                id: collapseInspectorBtn
+                objectName: "collapseInspectorButton"
+                width: 26
+                height: 26
+                implicitWidth: 26
+                implicitHeight: 26
+                padding: 0
+                hoverEnabled: true
+                focusPolicy: Qt.NoFocus
+                Accessible.name: propertiesPanel.tr("studio.inspector.collapseColumn", null, "Réduire l’inspecteur")
+                onClicked: propertiesPanel.collapseToggled()
+                background: Rectangle {
+                    radius: 5
+                    color: collapseInspectorBtn.down ? propertiesPanel.editorColors.pressed
+                        : collapseInspectorBtn.hovered ? propertiesPanel.editorColors.hover : "transparent"
+                }
+                contentItem: Item {
+                    Image {
+                        anchors.centerIn: parent
+                        width: 15
+                        height: 15
+                        source: Qt.resolvedUrl(propertiesPanel.inspectorOnLeft ? "icons/actions/arrow-left.svg" : "icons/actions/arrow-right.svg")
+                        sourceSize: Qt.size(30, 30)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: collapseInspectorBtn.visible
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: collapseInspectorBtn.hovered ? propertiesPanel.editorColors.accent : propertiesPanel.editorColors.accentText
+                            autoPaddingEnabled: false
+                        }
+                    }
+                }
+                Design.EdgeToolTip {
+                    palette: propertiesPanel.editorColors
+                    uiScale: propertiesPanel.win && propertiesPanel.win.uiScale ? propertiesPanel.win.uiScale : 1
+                    visible: collapseInspectorBtn.hovered
+                    delay: 250
+                    text: propertiesPanel.tr("studio.inspector.collapseColumn", null, "Réduire l’inspecteur")
                 }
             }
             StudioHeading { Layout.fillWidth: true; theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.heading", null, "Propriétés du widget") }
@@ -724,8 +957,19 @@ StudioSection {
                         }
                     }
                 }
-                StudioFold {
-                    title: propertiesPanel.tr("studio.inspector.generalFold", null, "Général"); expanded:true
+                Item {
+                    id: generalSlot
+                    Layout.fillWidth: true
+                    implicitHeight: generalSectionContent.parent === generalSlot ? generalSectionContent.implicitHeight : 0
+                    visible: generalSectionContent.parent === generalSlot
+                    ColumnLayout {
+                        id: generalSectionContent
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        spacing: 7
+                        StudioFold {
+                            id: generalFold
+                            title: propertiesPanel.tr("studio.inspector.generalFold", null, "Général"); expanded:true
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
@@ -775,9 +1019,22 @@ StudioSection {
                     }
                     StudioFieldLabel { theme: propertiesPanel.editorColors; text:propertiesPanel.tr("studio.inspector.customTitleLabel", null, "Titre / texte personnalisé") }
                     StudioPropertyInput { win: propertiesPanel.win; Layout.fillWidth:true; roleName:"label"; maximumLength:500; placeholderText:propertiesPanel.tr("studio.inspector.defaultTitlePlaceholder", null, "Titre par défaut") }
+                        }
+                    }
                 }
-                StudioFold {
-                    title:propertiesPanel.tr("studio.inspector.geometryFold", null, "Position et dimensions"); expanded:true
+                Item {
+                    id: geometrySlot
+                    Layout.fillWidth: true
+                    implicitHeight: geometrySectionContent.parent === geometrySlot ? geometrySectionContent.implicitHeight : 0
+                    visible: geometrySectionContent.parent === geometrySlot
+                    ColumnLayout {
+                        id: geometrySectionContent
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        spacing: 7
+                        StudioFold {
+                            id: geometryFold
+                            title:propertiesPanel.tr("studio.inspector.geometryFold", null, "Position et dimensions"); expanded:true
                     GridLayout {
                         Layout.fillWidth: true
                         columns: 2
@@ -793,7 +1050,19 @@ StudioSection {
                         visible:!!win.selected && !["audio","audio_waveform","favorites","twitch_favorites","twitch","system","video","music_player","chat","image"].includes(win.selected.kind)
                         caption:propertiesPanel.tr("studio.inspector.geoFont", null, "Police (px logiques)"); roleName:"fontSize"; low:10; high:80
                     }
+                        }
+                    }
                 }
+                Item {
+                    id: specificSlot
+                    Layout.fillWidth: true
+                    implicitHeight: specificSectionContent.parent === specificSlot ? specificSectionContent.implicitHeight : 0
+                    visible: specificSectionContent.parent === specificSlot && propertiesPanel.singleHasSpecificConfig
+                    ColumnLayout {
+                        id: specificSectionContent
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        spacing: 7
                 Wave.StudioWaveformProperties { store:win.store; selected:visible ? win.selected : null; audioNodes:visible && win.service ? win.service.audioNodes : []; i18n: propertiesPanel.i18n; visible: !!win.selected && win.selected.kind === "audio_waveform" }
                 StudioObsSceneProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_scene" }
                 StudioObsSceneGridProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_scene_grid" }
@@ -810,26 +1079,6 @@ StudioSection {
                 StudioTwitchAccountProperties { win: propertiesPanel.win; visible: !!win.selected && LayoutLogic.isTwitchWidget(win.selected.kind) }
                 StudioFavoriteProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "twitch_favorites" }
                 MonitorProperties { Layout.fillWidth:true; visible:propertiesPanel.singleIsMonitorOrSummary; store:win.store; service:win.service; selected:visible?win.selected:null; popupZoom:propertiesPanel.win.uiScale }
-                StudioFold {
-                    objectName: "widgetAppearanceInfoFold"
-                    visible: propertiesPanel.singleSelected && !propertiesPanel.singleIsMonitorOrSummary
-                    Layout.fillWidth: true
-                    title: propertiesPanel.tr("studio.monitor.appearanceFold", null, "Apparence et informations")
-                    expanded: false
-                    StudioSwitch {
-                        objectName: "widgetInheritGlobalSwitch"
-                        text: propertiesPanel.tr("studio.monitor.inheritGlobal", null, "Hériter du design global")
-                        enabled: false
-                        checked: !propertiesPanel.singleIsFullPage
-                    }
-                    StudioSmallText {
-                        objectName: "widgetInheritGlobalReason"
-                        theme: propertiesPanel.editorColors
-                        text: propertiesPanel.singleIsFullPage
-                            ? propertiesPanel.tr("studio.inspector.inheritGlobalFullPageNote", null, "Non applicable aux widgets pleine page.")
-                            : propertiesPanel.tr("studio.inspector.inheritGlobalAlwaysNote", null, "Ce widget suit toujours le design global (aucun style de carte local).")
-                    }
-                }
                 StudioFieldLabel { theme: propertiesPanel.editorColors; visible:!!win.selected && ["image","video"].includes(win.selected.kind); text:propertiesPanel.tr("studio.inspector.filePathLabel", null, "Chemin absolu du fichier / dossier") }
                 StudioPropertyInput { win: propertiesPanel.win; visible:!!win.selected && ["image","video"].includes(win.selected.kind); Layout.fillWidth:true; roleName:"path"; maximumLength:2000; placeholderText:"/home/…" }
                 StudioAudioRoute {
@@ -994,6 +1243,185 @@ StudioSection {
                         }
                     }
                     StudioButton { Layout.fillWidth:true;text: propertiesPanel.tr("studio.inspector.audioShowAll", null, "Réafficher toutes les pistes");onClicked:if(win.selected)win.store.setOption(win.selected.wid,"hiddenJson","[]") }
+                }
+                    }
+                }
+                Item {
+                    id: appearanceSlot
+                    Layout.fillWidth: true
+                    implicitHeight: appearanceSectionContent.parent === appearanceSlot ? appearanceSectionContent.implicitHeight : 0
+                    visible: appearanceSectionContent.parent === appearanceSlot && propertiesPanel.singleSelected && !propertiesPanel.singleIsMonitorOrSummary
+                    ColumnLayout {
+                        id: appearanceSectionContent
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        spacing: 7
+                        StudioFold {
+                            id: appearanceFold
+                            objectName: "widgetAppearanceInfoFold"
+                            visible: propertiesPanel.singleSelected && !propertiesPanel.singleIsMonitorOrSummary
+                            Layout.fillWidth: true
+                            title: propertiesPanel.tr("studio.monitor.appearanceFold", null, "Apparence et informations")
+                            expanded: false
+                            StudioSwitch {
+                                objectName: "widgetInheritGlobalSwitch"
+                                text: propertiesPanel.tr("studio.monitor.inheritGlobal", null, "Hériter du design global")
+                                enabled: false
+                                checked: !propertiesPanel.singleIsFullPage
+                            }
+                            StudioSmallText {
+                                objectName: "widgetInheritGlobalReason"
+                                theme: propertiesPanel.editorColors
+                                text: propertiesPanel.singleIsFullPage
+                                    ? propertiesPanel.tr("studio.inspector.inheritGlobalFullPageNote", null, "Non applicable aux widgets pleine page.")
+                                    : propertiesPanel.tr("studio.inspector.inheritGlobalAlwaysNote", null, "Ce widget suit toujours le design global (aucun style de carte local).")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Focused single-category modal opened from the retracted Inspector icon rail.
+    Dialog {
+        id: sectionModal
+        objectName: "inspectorCategoryModal"
+        parent: Overlay.overlay
+        modal: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+        readonly property real uiZoom: Math.max(0.75, Math.min(2.0, propertiesPanel.win && Number.isFinite(propertiesPanel.win.uiScale) ? propertiesPanel.win.uiScale : 1.0))
+        readonly property real availW: Overlay.overlay ? Overlay.overlay.width : 1280
+        readonly property real availH: Overlay.overlay ? Overlay.overlay.height : 800
+        property bool userMoved: false
+
+        width: Math.min(Math.round(520 * uiZoom), Math.max(360, Math.round(availW * 0.85)))
+        height: Math.min(Math.round(640 * uiZoom), Math.max(320, Math.round(availH * 0.82)))
+        padding: 0
+
+        function recenter() {
+            userMoved = false
+            x = Math.max(0, Math.round((availW - width) / 2))
+            y = Math.max(0, Math.round((availH - height) / 2))
+        }
+
+        onAboutToShow: recenter()
+        onClosed: propertiesPanel.restoreModalSection()
+
+        Overlay.modal: Rectangle { color: "#73000000" }
+
+        background: Rectangle {
+            radius: Math.round(13 * sectionModal.uiZoom)
+            color: propertiesPanel.editorColors.panel
+            border.width: 1
+            border.color: propertiesPanel.editorColors.border
+        }
+
+        contentItem: Item {
+            clip: true
+            ColumnLayout {
+                width: Math.max(320, Math.round(parent.width / sectionModal.uiZoom))
+                height: Math.max(260, Math.round(parent.height / sectionModal.uiZoom))
+                scale: sectionModal.uiZoom
+                transformOrigin: Item.TopLeft
+                spacing: 0
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 50
+                    color: propertiesPanel.editorColors.surface
+                    radius: 13
+                    Rectangle {
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                        height: 13
+                        color: parent.color
+                    }
+                    Rectangle {
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                        height: 1
+                        color: propertiesPanel.editorColors.border
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        property real sx: 0
+                        property real sy: 0
+                        property real dx: 0
+                        property real dy: 0
+                        onPressed: function(mouse) {
+                            if (!sectionModal.Overlay.overlay) return
+                            const pt = mapToItem(sectionModal.Overlay.overlay, mouse.x, mouse.y)
+                            sx = pt.x; sy = pt.y; dx = sectionModal.x; dy = sectionModal.y
+                        }
+                        onPositionChanged: function(mouse) {
+                            if (!pressed || !sectionModal.Overlay.overlay) return
+                            const pt = mapToItem(sectionModal.Overlay.overlay, mouse.x, mouse.y)
+                            sectionModal.x = Math.max(0, Math.min(Math.max(0, sectionModal.availW - sectionModal.width), Math.round(dx + (pt.x - sx))))
+                            sectionModal.y = Math.max(0, Math.min(Math.max(0, sectionModal.availH - sectionModal.height), Math.round(dy + (pt.y - sy))))
+                            sectionModal.userMoved = true
+                        }
+                        onDoubleClicked: sectionModal.recenter()
+                    }
+                    RowLayout {
+                        anchors { fill: parent; leftMargin: 16; rightMargin: 12 }
+                        spacing: 10
+                        Text {
+                            Layout.fillWidth: true
+                            text: {
+                                const cat = propertiesPanel.activeModalCategory
+                                const catLabel = cat === "general" ? propertiesPanel.tr("studio.inspector.generalFold", null, "Général")
+                                    : cat === "geometry" ? propertiesPanel.tr("studio.inspector.geometryFold", null, "Position et dimensions")
+                                    : cat === "appearance" ? propertiesPanel.tr("studio.monitor.appearanceFold", null, "Apparence et informations")
+                                    : propertiesPanel.tr("studio.inspector.categoryConfig", null, "Configuration du widget")
+                                const s = win.selected && win.store ? win.store.spec(win.selected.kind) : null
+                                const wName = s ? propertiesPanel.tr("catalog.widget." + s.kind, null, s.name) : ""
+                                return wName ? (catLabel + " · " + wName) : catLabel
+                            }
+                            font.pixelSize: 14
+                            font.bold: true
+                            color: propertiesPanel.editorColors.text
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+                        Button {
+                            id: closeModalBtn
+                            Layout.preferredWidth: 28
+                            Layout.preferredHeight: 28
+                            padding: 0
+                            hoverEnabled: true
+                            focusPolicy: Qt.NoFocus
+                            onClicked: sectionModal.close()
+                            background: Rectangle {
+                                radius: 7
+                                color: closeModalBtn.down ? propertiesPanel.editorColors.pressed
+                                    : closeModalBtn.hovered ? propertiesPanel.editorColors.hover : "transparent"
+                            }
+                            contentItem: Text {
+                                text: "×"
+                                font.pixelSize: 17
+                                font.bold: true
+                                color: closeModalBtn.hovered ? propertiesPanel.editorColors.text : propertiesPanel.editorColors.muted
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+                    }
+                }
+
+                ScrollView {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    contentWidth: availableWidth
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                    Item {
+                        id: modalSectionHost
+                        width: Math.max(260, parent.width - 24)
+                        x: 12
+                        y: 12
+                        implicitHeight: (propertiesPanel._detachedSection ? propertiesPanel._detachedSection.implicitHeight : 0) + 24
+                    }
                 }
             }
         }

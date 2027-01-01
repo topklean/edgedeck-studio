@@ -194,7 +194,7 @@ const devicesQml = read('plugins/devices/DevicesView.qml');
 for (const [label, src, tokens] of [
     ['StudioPageList', pagesListQml, ['objectName: "pageListScrollBar"', 'id: pagesScrollHideTimer', 'readonly property int scrollBarWidth: 5', 'readonly property int scrollGutter: 9', 'readonly property real rowWidth: Math.max(0, pageList.width - scrollGutter)']],
     ['StudioWidgetProperties', propsQml, ['objectName: "multiInspectorScrollBar"', 'id: multiScrollHideTimer', 'parent: multiProps', 'height: multiProps.availableHeight', 'objectName: "inspectorScrollBar"', 'id: propsScrollHideTimer', 'parent: props', 'height: props.availableHeight', 'readonly property int scrollBarWidth: 5', 'readonly property int scrollGutter: 10', 'Math.max(0, props.availableWidth - propertiesPanel.scrollGutter)']],
-    ['StudioPages', pagesQml, ['property real expandedPagesWidth: 224', 'SplitView.preferredWidth:332; SplitView.minimumWidth:292; SplitView.maximumWidth:462']],
+    ['StudioPages', pagesQml, ['property real expandedPagesWidth: 224', 'property real expandedInspectorWidth: 332', 'SplitView.preferredWidth: editorPage.animatedInspectorWidth']],
     ['DrawerSettings', drawerQml, ['objectName: "drawerContentScrollBar"', 'id: drawerContentHideTimer', 'parent: contentScroll', 'height: contentScroll.availableHeight', 'objectName: "drawerAppearanceScrollBar"', 'id: drawerAppearanceHideTimer', 'parent: appearanceScroll', 'height: appearanceScroll.availableHeight', 'Math.max(0, contentScroll.availableWidth - panel.scrollGutter)']],
     ['DevicesView', devicesQml, ['objectName: "devicesScrollBar"', 'id: devicesScrollHideTimer', 'implicitWidth: 5', 'Math.max(0, viewport.width - 30)']]
 ]) {

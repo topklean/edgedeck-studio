@@ -32,6 +32,7 @@ Dialog {
     property string toastText: ""
 
     signal widgetChosen(string kind, bool keepOpen)
+    signal showAllProbesChangedByUser(bool showAll)
 
     function tr(key, params, fallbackText) {
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
@@ -467,6 +468,7 @@ Dialog {
                             focusPolicy: Qt.NoFocus
                             onClicked: {
                                 dlg.showAllProbes = !dlg.showAllProbes
+                                dlg.showAllProbesChangedByUser(dlg.showAllProbes)
                                 galleryFlick.contentY = 0
                             }
                             background: Rectangle {

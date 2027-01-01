@@ -1936,6 +1936,11 @@ ColumnLayout {
         i18n: canvasPanel.i18n
         popupZoom: canvasPanel.win && canvasPanel.win.uiScale ? canvasPanel.win.uiScale : 1.0
         themePalette: canvasPanel.editorColors
+        showAllProbes: !!(canvasPanel.win && canvasPanel.win.galleryShowAllProbes)
+        onShowAllProbesChangedByUser: function(showAll) {
+            if (canvasPanel.win && typeof canvasPanel.win.galleryShowAllProbes === "boolean")
+                canvasPanel.win.galleryShowAllProbes = !!showAll
+        }
         onWidgetChosen: function(kind, keepOpen) {
             canvasPanel.addCatalogWidget(kind)
         }

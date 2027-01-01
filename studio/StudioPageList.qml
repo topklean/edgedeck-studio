@@ -539,7 +539,7 @@ StudioSection {
                         anchors.centerIn: parent
                         width: 15
                         height: 15
-                        source: Qt.resolvedUrl("icons/actions/panel-expand-right.svg")
+                        source: Qt.resolvedUrl("icons/actions/arrow-right.svg")
                         sourceSize: Qt.size(30, 30)
                         fillMode: Image.PreserveAspectFit
                         smooth: true
@@ -825,7 +825,7 @@ StudioSection {
                         anchors.centerIn: parent
                         width: 15
                         height: 15
-                        source: Qt.resolvedUrl(listPanel.overlayMode ? "icons/actions/panel-expand-right.svg" : "icons/actions/panel-collapse-left.svg")
+                        source: Qt.resolvedUrl(listPanel.overlayMode ? "icons/actions/arrow-right.svg" : "icons/actions/arrow-left.svg")
                         sourceSize: Qt.size(30, 30)
                         fillMode: Image.PreserveAspectFit
                         smooth: true

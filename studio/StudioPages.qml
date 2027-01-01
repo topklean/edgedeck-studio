@@ -16,6 +16,10 @@ ColumnLayout {
     property real expandedPagesWidth: 224
     property real animatedPagesWidth: 224
     property bool pagesCollapsed: !!(win && win.pageListCollapsed)
+    readonly property int collapsedInspectorWidth: 48
+    property real expandedInspectorWidth: 332
+    property real animatedInspectorWidth: 332
+    property bool inspectorCollapsed: !!(win && win.inspectorCollapsed)
     property bool inspectorOnLeft: !!(win && win.inspectorOnLeft)
     readonly property bool canvasMaximized: !!(win && win.canvasMaximized)
     readonly property var sdRuntime: win && win.service ? win.service.streamDeckRuntime : null
@@ -85,6 +89,7 @@ ColumnLayout {
         return sdRuntime.config.devices[editingStreamDeckSerial] || null
     }
     property bool pagesAnimating: false
+    property bool inspectorAnimating: false
     property bool inspectorMovedToLeft: false
     property bool deviceBarCollapsed: false
     readonly property string activeUnifiedDeviceName: {
@@ -98,10 +103,25 @@ ColumnLayout {
 
     Component.onCompleted: {
         animatedPagesWidth = pagesCollapsed ? collapsedPagesWidth : expandedPagesWidth
+        animatedInspectorWidth = inspectorCollapsed ? collapsedInspectorWidth : expandedInspectorWidth
         if (inspectorOnLeft && !inspectorMovedToLeft) {
             pagesSplit.moveItem(2, 1)
             inspectorMovedToLeft = true
         }
+    }
+
+    function toggleInspectorCollapsed() {
+        const nextCollapsed = !inspectorCollapsed
+        if (nextCollapsed && inspectorPane.width >= 292)
+            expandedInspectorWidth = Math.max(292, Math.min(462, Math.round(inspectorPane.width)))
+        inspectorWidthAnim.stop()
+        inspectorAnimating = true
+        inspectorCollapsed = nextCollapsed
+        if (win && typeof win.inspectorCollapsed === "boolean")
+            win.inspectorCollapsed = nextCollapsed
+        inspectorWidthAnim.from = inspectorPane.width > 0 ? inspectorPane.width : animatedInspectorWidth
+        inspectorWidthAnim.to = nextCollapsed ? collapsedInspectorWidth : expandedInspectorWidth
+        inspectorWidthAnim.restart()
     }
 
     function togglePagesCollapsed() {
@@ -156,6 +176,15 @@ ColumnLayout {
         duration: 210
         easing.type: Easing.OutCubic
         onFinished: editorPage.pagesAnimating = false
+    }
+
+    NumberAnimation {
+        id: inspectorWidthAnim
+        target: editorPage
+        property: "animatedInspectorWidth"
+        duration: 210
+        easing.type: Easing.OutCubic
+        onFinished: editorPage.inspectorAnimating = false
     }
 
     ParallelAnimation {
@@ -256,9 +285,13 @@ ColumnLayout {
                 id: inspectorPane
                 win: editorPage.win
                 visible: !editorPage.canvasMaximized
+                collapsed: editorPage.inspectorCollapsed
+                onCollapseToggled: editorPage.toggleInspectorCollapsed()
                 inspectorOnLeft: editorPage.inspectorOnLeft
                 onToggleSideRequested: editorPage.toggleInspectorSide()
-                SplitView.preferredWidth:332; SplitView.minimumWidth:292; SplitView.maximumWidth:462
+                SplitView.preferredWidth: editorPage.animatedInspectorWidth
+                SplitView.minimumWidth: (editorPage.inspectorCollapsed || editorPage.inspectorAnimating) ? editorPage.collapsedInspectorWidth : 292
+                SplitView.maximumWidth: (!editorPage.inspectorAnimating && editorPage.inspectorCollapsed) ? editorPage.collapsedInspectorWidth : 462
                 transform: Translate { id: inspectorShift; x: 0 }
             }
         }

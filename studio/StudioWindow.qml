@@ -142,8 +142,10 @@ FloatingWindow {
         return Number.isFinite(raw) ? Math.max(0, Math.min(10000, Math.round(raw))) : 2000
     }
     property alias inspectorOnLeft: studioPrefs.inspectorOnLeft
+    property alias inspectorCollapsed: studioPrefs.inspectorCollapsed
     property alias inspectorAutoCollapse: studioPrefs.inspectorAutoCollapse
     property alias pageListCollapsed: studioPrefs.pageListCollapsed
+    property alias galleryShowAllProbes: studioPrefs.galleryShowAllProbes
     property alias canvasGridSize: studioPrefs.canvasGridSize
     property alias headerTabStyle: studioPrefs.headerTabStyle
     property alias canvasGridVisible: studioPrefs.canvasGridVisible
