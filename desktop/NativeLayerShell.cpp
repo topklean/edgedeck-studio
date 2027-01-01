@@ -93,9 +93,9 @@ public:
             kbMode = ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND;
         }
         zwlr_layer_surface_v1_set_keyboard_interactivity(m_surface, kbMode);
-
-        // Mandatory per wlr-layer-shell spec: initial bufferless commit so the compositor sends configure().
-        wl_surface_commit(window->wlSurface());
+        std::fprintf(stderr, "[EdgeDeck Wayland] createShellSurface output=%p layer=%u kb=%u\n",
+            static_cast<void *>(wlOut), clampedLayer, kbMode);
+        std::fflush(stderr);
     }
 
     ~EdgeLayerShellSurface() override {
@@ -112,12 +112,12 @@ public:
     void applyConfigure() override {
         if (m_pendingSize.isValid() && !m_pendingSize.isEmpty()) {
             resizeFromApplyConfigure(m_pendingSize);
-        }
-        if (window() && window()->window() && m_pendingSize.isValid() && !m_pendingSize.isEmpty()) {
-            QWindowSystemInterface::handleExposeEvent(
-                window()->window(),
-                QRegion(QRect(QPoint(0, 0), m_pendingSize))
-            );
+            if (window() && window()->window()) {
+                QWindowSystemInterface::handleExposeEvent(
+                    window()->window(),
+                    QRegion(QRect(QPoint(0, 0), m_pendingSize))
+                );
+            }
         }
     }
 
@@ -125,24 +125,21 @@ private:
     static void handleConfigure(void *data, zwlr_layer_surface_v1 *surface, uint32_t serial, uint32_t width, uint32_t height) {
         auto *self = static_cast<EdgeLayerShellSurface *>(data);
         if (!self) return;
+        std::fprintf(stderr, "[EdgeDeck Wayland] configure %ux%u serial=%u\n", width, height, serial);
+        std::fflush(stderr);
         zwlr_layer_surface_v1_ack_configure(surface, serial);
         if (width > 0 && height > 0) {
             self->m_pendingSize = QSize(static_cast<int>(width), static_cast<int>(height));
         } else if (self->window() && self->window()->screen()) {
             self->m_pendingSize = self->window()->screen()->geometry().size();
         }
-        const bool firstConfigure = !self->m_configured;
         self->m_configured = true;
-        if (self->window()) {
-            if (firstConfigure) {
-                self->applyConfigure();
-            } else {
-                self->window()->applyConfigureWhenPossible();
-            }
-        }
+        self->applyConfigureWhenPossible();
     }
 
     static void handleClosed(void *data, zwlr_layer_surface_v1 *) {
+        std::fprintf(stderr, "[EdgeDeck Wayland] layer surface closed by compositor\n");
+        std::fflush(stderr);
         auto *self = static_cast<EdgeLayerShellSurface *>(data);
         if (self && self->window() && self->window()->window()) {
             self->window()->window()->close();
