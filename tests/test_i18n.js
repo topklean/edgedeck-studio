@@ -149,7 +149,7 @@ const tEn = (key, params, fallback) => I.translate(dicts, 'en', 'en', key, param
 const tFr = (key, params, fallback) => I.translate(dicts, 'fr', 'en', key, params, fallback);
 
 // 100% of the 131 catalog widgets have EN & FR keys, and FR matches spec.name
-assert.equal(LayoutCatalog.catalog.length, 135);
+assert.equal(LayoutCatalog.catalog.length, 136);
 for (const spec of LayoutCatalog.catalog) {
     const k = 'catalog.widget.' + spec.kind;
     assert.ok(typeof enDict[k] === 'string' && enDict[k].length > 0, 'Missing EN widget name: ' + k);

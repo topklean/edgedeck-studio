@@ -1,0 +1,494 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Effects
+import QtQuick.Layouts
+import "../design" as Design
+import "../design/Tokens.js" as Tokens
+import "../modules/streamdeck/StreamDeck.js" as SD
+import "StreamDeckPad.js" as StreamDeckPad
+
+// Virtual Stream Deck widget on any Deck page (M05 live sync on the single StreamDeckRuntime).
+// Strictly read-only when preview === true (Studio canvas never triggers actions).
+Rectangle {
+    id: pad
+    required property var theme
+    property var service: null
+    property var store: null
+    property string widgetId: ""
+    property string title: ""
+    property bool preview: false
+    property var i18n: null
+
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+
+    readonly property var sdRuntime: service && service.streamDeckRuntime ? service.streamDeckRuntime : null
+    readonly property var prefs: {
+        if (store) store.revision
+        return JSON.parse(StreamDeckPad.effective(store, widgetId))
+    }
+    readonly property bool isFrameless: prefs.frameless === true
+    readonly property bool showHeaderBar: prefs.showHeader !== false
+    readonly property bool showDialsBar: prefs.showDials !== false
+
+    readonly property var allDevices: {
+        if (!sdRuntime) return []
+        sdRuntime.configRevision
+        sdRuntime.devicesRevision
+        const cfg = sdRuntime.config
+        if (!cfg || !cfg.devices) return []
+        const list = []
+        const serials = Object.keys(cfg.devices)
+        for (let i = 0; i < serials.length; ++i) {
+            const ser = serials[i]
+            const d = cfg.devices[ser]
+            if (d && d.enabled !== false) list.push(Object.assign({ serial: ser }, d))
+        }
+        return list
+    }
+
+    readonly property string targetSerial: {
+        const wanted = String(prefs.deviceSerial || "").trim()
+        if (wanted) {
+            for (let i = 0; i < allDevices.length; ++i) {
+                if (allDevices[i].serial === wanted) return wanted
+            }
+        }
+        // Auto: prefer first virtual Stream Deck, then first enabled Stream Deck
+        for (let i = 0; i < allDevices.length; ++i) {
+            if (allDevices[i].virtual === true) return allDevices[i].serial
+        }
+        return allDevices.length > 0 ? allDevices[0].serial : ""
+    }
+
+    readonly property var devCfg: {
+        if (!sdRuntime || !targetSerial) return null
+        sdRuntime.configRevision
+        const cfg = sdRuntime.config
+        return cfg && cfg.devices && cfg.devices[targetSerial] ? cfg.devices[targetSerial] : null
+    }
+    readonly property var modelMeta: devCfg ? SD.modelInfo(devCfg.model) : null
+    readonly property int gridCols: modelMeta ? Math.max(1, modelMeta.cols) : 5
+    readonly property int gridRows: modelMeta ? Math.max(1, modelMeta.rows) : 3
+    readonly property int keyCount: modelMeta ? Math.max(0, modelMeta.keys) : 0
+    readonly property int dialCount: modelMeta && modelMeta.dials > 0 ? modelMeta.dials : 0
+    readonly property var activePageObj: devCfg ? SD.activePage(devCfg) : null
+    readonly property var pageList: devCfg && Array.isArray(devCfg.pages) ? devCfg.pages : []
+    readonly property var pluginActions: sdRuntime && Array.isArray(sdRuntime.pluginActions) ? sdRuntime.pluginActions : []
+    readonly property var liveState: {
+        if (sdRuntime) { sdRuntime.liveRevision; sdRuntime.configRevision }
+        return sdRuntime && typeof sdRuntime.liveStateSnapshot === "function"
+            ? sdRuntime.liveStateSnapshot(targetSerial) : ({})
+    }
+
+    function iconUrlFor(relPath) {
+        if (!relPath || relPath === "none") return ""
+        if (relPath.indexOf("://") >= 0) return relPath
+        if (relPath.indexOf("/") === 0) return "file://" + relPath
+        return Qt.resolvedUrl("../" + relPath)
+    }
+
+    function shouldTintSvg(relPath) {
+        return typeof relPath === "string"
+            && relPath.toLowerCase().endsWith(".svg")
+            && relPath.indexOf("/") !== 0
+            && relPath.indexOf("icons/brands/") < 0
+    }
+
+    color: isFrameless ? "transparent" : Tokens.widgetFill(theme, theme.panel, false)
+    border.color: isFrameless ? "transparent" : theme.border
+    border.width: isFrameless ? 0 : Tokens.widgetBorder(theme, 1, false)
+    radius: isFrameless ? 0 : Tokens.familyRadius(theme, "widgetShape", Tokens.widgetRadius, width, height)
+    clip: true
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: pad.isFrameless ? 4 : 8
+        spacing: Math.max(4, Math.round(Math.min(pad.width, pad.height) * 0.015))
+
+        // Optional compact header with device name + page pills
+        RowLayout {
+            visible: pad.showHeaderBar && !!pad.devCfg
+            Layout.fillWidth: true
+            spacing: 6
+
+            Text {
+                text: pad.title || (pad.devCfg ? (pad.devCfg.name || pad.modelMeta.name) : "")
+                color: pad.theme.text
+                font.pixelSize: Math.max(11, Math.min(15, Math.round(pad.height * 0.045)))
+                font.bold: true
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
+
+            Rectangle {
+                visible: !!pad.modelMeta
+                implicitWidth: modelBadgeTxt.implicitWidth + 10
+                implicitHeight: 18
+                radius: 9
+                color: pad.theme.surface
+                border.width: 1
+                border.color: pad.theme.border
+                Text {
+                    id: modelBadgeTxt
+                    anchors.centerIn: parent
+                    text: pad.modelMeta ? (pad.gridCols + "×" + pad.gridRows) : ""
+                    color: pad.theme.muted
+                    font.pixelSize: 10
+                    font.bold: true
+                    textFormat: Text.PlainText
+                }
+            }
+
+            Item { Layout.fillWidth: true }
+
+            Row {
+                spacing: 4
+                visible: pad.pageList.length > 1
+                Repeater {
+                    model: pad.pageList
+                    delegate: Rectangle {
+                        id: pagePill
+                        required property var modelData
+                        required property int index
+                        readonly property bool isCurrent: !!(pad.activePageObj && pad.activePageObj.id === modelData.id)
+                        implicitWidth: Math.max(24, pillTxt.implicitWidth + 12)
+                        implicitHeight: 22
+                        radius: 6
+                        color: isCurrent ? pad.theme.accent : pad.theme.surface
+                        border.width: 1
+                        border.color: isCurrent ? pad.theme.accent : pad.theme.border
+                        Text {
+                            id: pillTxt
+                            anchors.centerIn: parent
+                            text: String(pagePill.modelData.name || ("P" + (pagePill.index + 1)))
+                            color: pagePill.isCurrent ? "#090e18" : pad.theme.muted
+                            font.pixelSize: 10
+                            font.bold: pagePill.isCurrent
+                            elide: Text.ElideRight
+                            maximumLineCount: 1
+                            textFormat: Text.PlainText
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !pad.preview
+                            cursorShape: pad.preview ? Qt.ArrowCursor : Qt.PointingHandCursor
+                            onClicked: {
+                                if (!pad.preview && pad.sdRuntime && pad.targetSerial) {
+                                    pad.sdRuntime.setDevicePage(pad.targetSerial, pagePill.modelData.id, false)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Empty state when no Stream Deck exists
+        Item {
+            visible: !pad.devCfg
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            ColumnLayout {
+                anchors.centerIn: parent
+                width: Math.min(parent.width - 24, 340)
+                spacing: 6
+                Text {
+                    Layout.fillWidth: true
+                    text: pad.tr("widget.streamDeckPad.emptyTitle", null, "Aucun Stream Deck configuré")
+                    color: pad.theme.text
+                    font.pixelSize: 14
+                    font.bold: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: pad.tr("widget.streamDeckPad.emptyHint", null, "Crée un Stream Deck virtuel dans Studio → Périphériques, puis sélectionne-le dans l’inspecteur.")
+                    color: pad.theme.muted
+                    font.pixelSize: 12
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+
+        // Key grid (cols x rows)
+        GridLayout {
+            id: keyGrid
+            visible: !!pad.devCfg && pad.keyCount > 0
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            columns: pad.gridCols
+            rows: pad.gridRows
+            columnSpacing: Math.max(4, Math.round(Math.min(pad.width, pad.height) * 0.014))
+            rowSpacing: columnSpacing
+
+            Repeater {
+                model: pad.devCfg ? pad.keyCount : 0
+                delegate: Item {
+                    id: keyCell
+                    required property int index
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumWidth: 28
+                    Layout.minimumHeight: 28
+
+                    readonly property var keyCfg: {
+                        const pg = pad.activePageObj
+                        const keys = pg && pg.keys ? pg.keys : null
+                        return (keys && keys[String(index)]) ? keys[String(index)] : SD.defaultKey()
+                    }
+                    readonly property var vis: SD.resolveKeyVisual(
+                        keyCfg,
+                        pad.liveState,
+                        pad.theme,
+                        pad.i18n,
+                        pad.pluginActions,
+                        pad.targetSerial + ":" + index
+                    )
+
+                    Rectangle {
+                        id: tileFace
+                        anchors.fill: parent
+                        radius: Math.max(6, Math.min(14, Math.round(Math.min(width, height) * 0.14)))
+                        color: keyCell.vis.bg
+                        border.width: keyCell.vis.active ? 2 : 1
+                        border.color: keyCell.vis.active ? keyCell.vis.accent : pad.theme.border
+                        scale: (!pad.preview && keyMouse.pressed) ? 0.95 : 1.0
+                        clip: true
+                        Behavior on scale { NumberAnimation { duration: 70 } }
+
+                        Design.EdgeRoundedClip {
+                            visible: !!keyCell.vis.bgImagePath
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            radius: Math.max(2, tileFace.radius - 1)
+                            Image {
+                                anchors.fill: parent
+                                source: keyCell.vis.bgImagePath ? pad.iconUrlFor(keyCell.vis.bgImagePath) : ""
+                                sourceSize: Qt.size(256, 256)
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                smooth: true
+                            }
+                        }
+
+                        // Badge top-right
+                        Rectangle {
+                            visible: !!keyCell.vis.badge
+                            anchors.top: parent.top
+                            anchors.right: parent.right
+                            anchors.margins: 4
+                            radius: 4
+                            implicitWidth: badgeLbl.implicitWidth + 8
+                            implicitHeight: 15
+                            color: keyCell.vis.accent
+                            Text {
+                                id: badgeLbl
+                                anchors.centerIn: parent
+                                text: keyCell.vis.badge
+                                color: "#ffffff"
+                                font.pixelSize: 9
+                                font.bold: true
+                                textFormat: Text.PlainText
+                            }
+                        }
+
+                        // Centered icon
+                        Item {
+                            visible: !!keyCell.vis.iconPath
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.verticalCenterOffset: (!keyCell.vis.hideLabel && keyCell.vis.label) ? -Math.round(parent.height * 0.11) : 0
+                            width: Math.max(16, Math.round(Math.min(parent.width, parent.height) * ((!keyCell.vis.hideLabel && keyCell.vis.label) ? 0.44 : 0.56)))
+                            height: width
+                            readonly property bool tintSvg: pad.shouldTintSvg(keyCell.vis.iconPath)
+                            Image {
+                                id: keyIconImg
+                                anchors.fill: parent
+                                source: pad.iconUrlFor(keyCell.vis.iconPath)
+                                sourceSize: Qt.size(width * 2, height * 2)
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                                smooth: true
+                                visible: !parent.tintSvg
+                            }
+                            MultiEffect {
+                                visible: parent.tintSvg
+                                anchors.fill: keyIconImg
+                                source: keyIconImg
+                                colorization: 1.0
+                                colorizationColor: keyCell.vis.fg
+                            }
+                        }
+
+                        // Label
+                        Text {
+                            visible: !keyCell.vis.hideLabel && !!keyCell.vis.label
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.margins: 5
+                            text: keyCell.vis.label
+                            color: keyCell.vis.fg
+                            font.pixelSize: Math.max(9, Math.min(14, Math.round(Math.min(parent.width, parent.height) * 0.14)))
+                            font.bold: true
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
+                            maximumLineCount: 2
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                        }
+
+                        MouseArea {
+                            id: keyMouse
+                            anchors.fill: parent
+                            enabled: !pad.preview && keyCell.keyCfg.actionType !== "none"
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                if (!pad.preview && pad.sdRuntime && pad.targetSerial) {
+                                    pad.sdRuntime.triggerKey(pad.targetSerial, keyCell.index)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Stream Deck+ Touchstrip & Dials row (when model has dials)
+        RowLayout {
+            visible: !!pad.devCfg && pad.dialCount > 0 && pad.showDialsBar
+            Layout.fillWidth: true
+            Layout.preferredHeight: Math.max(54, Math.min(82, Math.round(pad.height * 0.22)))
+            spacing: Math.max(4, Math.round(Math.min(pad.width, pad.height) * 0.014))
+
+            Repeater {
+                model: pad.devCfg && pad.dialCount > 0 ? pad.dialCount : 0
+                delegate: Rectangle {
+                    id: dialZone
+                    required property int index
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    radius: 8
+                    color: pad.theme.surface
+                    border.width: 1
+                    border.color: dialVis.muted ? pad.theme.accent : pad.theme.border
+                    clip: true
+
+                    readonly property var dialCfg: {
+                        const pg = pad.activePageObj
+                        const dials = pg && pg.dials ? pg.dials : null
+                        return (dials && dials[String(index)]) ? dials[String(index)] : SD.defaultDial()
+                    }
+                    readonly property var dialVis: SD.resolveDialVisual(
+                        dialCfg,
+                        pad.liveState,
+                        pad.theme,
+                        pad.i18n
+                    )
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 6
+                        spacing: 3
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Text {
+                                Layout.fillWidth: true
+                                text: dialZone.dialVis.label || ("D" + (dialZone.index + 1))
+                                color: pad.theme.text
+                                font.pixelSize: 11
+                                font.bold: true
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                            }
+                            Text {
+                                text: dialZone.dialVis.valueText || ""
+                                color: dialZone.dialVis.accent || pad.theme.accent
+                                font.pixelSize: 11
+                                font.bold: true
+                                textFormat: Text.PlainText
+                            }
+                        }
+
+                        // Progress bar
+                        Rectangle {
+                            Layout.fillWidth: true
+                            height: 4
+                            radius: 2
+                            color: pad.theme.bg
+                            Rectangle {
+                                width: Math.max(0, Math.min(parent.width, Math.round(parent.width * Math.max(0, Math.min(1, Number(dialZone.dialVis.ratio) || 0)))))
+                                height: parent.height
+                                radius: 2
+                                color: dialZone.dialVis.accent || pad.theme.accent
+                            }
+                        }
+
+                        // Touch controls (− / Press / +)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            visible: dialZone.dialCfg.actionType !== "none"
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 22
+                                radius: 5
+                                color: pad.theme.bg
+                                border.width: 1; border.color: pad.theme.border
+                                Text { anchors.centerIn: parent; text: "−"; color: pad.theme.text; font.pixelSize: 13; font.bold: true }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: !pad.preview
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: if (!pad.preview && pad.sdRuntime && pad.targetSerial) pad.sdRuntime.triggerDialTurn(pad.targetSerial, dialZone.index, -1)
+                                }
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 22
+                                radius: 5
+                                color: dialZone.dialVis.muted ? (dialZone.dialVis.accent || pad.theme.accent) : pad.theme.bg
+                                border.width: 1; border.color: pad.theme.border
+                                Text { anchors.centerIn: parent; text: "●"; color: dialZone.dialVis.muted ? "#090e18" : pad.theme.text; font.pixelSize: 10 }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: !pad.preview
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: if (!pad.preview && pad.sdRuntime && pad.targetSerial) pad.sdRuntime.triggerDialPress(pad.targetSerial, dialZone.index)
+                                }
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 22
+                                radius: 5
+                                color: pad.theme.bg
+                                border.width: 1; border.color: pad.theme.border
+                                Text { anchors.centerIn: parent; text: "+"; color: pad.theme.text; font.pixelSize: 13; font.bold: true }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: !pad.preview
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: if (!pad.preview && pad.sdRuntime && pad.targetSerial) pad.sdRuntime.triggerDialTurn(pad.targetSerial, dialZone.index, 1)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

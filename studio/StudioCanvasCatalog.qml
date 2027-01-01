@@ -1635,6 +1635,7 @@ ColumnLayout {
                             : ObsFilter.isFilterKind(block.kind) ? obsFilterPreview
                             : block.kind === "obs_macro" ? obsMacroPreview
                             : block.kind === "plugin_action" ? pluginActionPreview
+                            : block.kind === "streamdeck_pad" ? streamDeckPadPreview
                             : block.kind === "camera_control" ? cameraControlPreview
                             : block.kind === "camera_image" ? cameraImagePreview
                             : block.kind === "weather" ? weatherPreview
@@ -1646,6 +1647,12 @@ ColumnLayout {
                     Component {
                         id:pluginActionPreview
                         PluginActionWidget {
+                            theme:win.store.theme; store:win.store; service:win.service; widgetId:block.wid; title:block.label; preview:true; i18n:canvasPanel.i18n
+                        }
+                    }
+                    Component {
+                        id:streamDeckPadPreview
+                        StreamDeckPadWidget {
                             theme:win.store.theme; store:win.store; service:win.service; widgetId:block.wid; title:block.label; preview:true; i18n:canvasPanel.i18n
                         }
                     }

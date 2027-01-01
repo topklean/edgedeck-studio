@@ -801,6 +801,7 @@ StudioSection {
                 StudioObsFilterProperties { win: propertiesPanel.win; visible: !!win.selected && ObsFilter.isFilterKind(win.selected.kind) }
                 StudioObsMacroProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_macro" }
                 StudioPluginActionProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "plugin_action" }
+                StudioStreamDeckPadProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "streamdeck_pad" }
                 StudioCameraControlProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "camera_control" }
                 StudioCameraImageProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "camera_image" }
                 StudioWeatherProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "weather" }
