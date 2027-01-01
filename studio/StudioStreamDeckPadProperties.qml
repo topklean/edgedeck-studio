@@ -27,7 +27,7 @@ ColumnLayout {
     readonly property bool editable: !!win.selected && win.selected.kind === "streamdeck_pad" && win.store.ready
     readonly property var sdRuntime: win && win.service ? win.service.streamDeckRuntime : null
     readonly property var prefs: {
-        if (win && win.store) win.store.revision
+        if (win && win.store) { win.store.ready; win.store.revision }
         return JSON.parse(editable ? StreamDeckPad.effective(win.store, win.selected.wid) : StreamDeckPad.preferences("{}"))
     }
 
@@ -51,7 +51,7 @@ ColumnLayout {
                 : panel.tr("studio.streamDeckPad.physicalTag", null, "Physique")
             opts.push({
                 serial: ser,
-                label: (d.name || m.name) + " · " + m.cols + "×" + m.rows + " (" + tag + ")"
+                label: (d.label || d.name || m.name) + " · " + m.cols + "×" + m.rows + " (" + tag + ")"
             })
         }
         return opts
@@ -100,11 +100,15 @@ ColumnLayout {
         }
 
         StudioComboBox {
+            id: deviceCombo
             objectName: "streamDeckPadDeviceCombo"
             Layout.fillWidth: true
             popupZoom: panel.win ? panel.win.uiScale : 1
             model: panel.deviceOptions.map(o => o.label)
-            currentIndex: Math.max(0, panel.deviceOptions.findIndex(o => o.serial === String(panel.prefs.deviceSerial || "")))
+            readonly property int expectedIndex: Math.max(0, panel.deviceOptions.findIndex(o => o.serial === String(panel.prefs.deviceSerial || "")))
+            currentIndex: expectedIndex
+            onModelChanged: if (currentIndex !== expectedIndex) currentIndex = expectedIndex
+            onExpectedIndexChanged: if (currentIndex !== expectedIndex) currentIndex = expectedIndex
             onActivated: idx => {
                 if (idx >= 0 && idx < panel.deviceOptions.length)
                     panel.setPref("deviceSerial", panel.deviceOptions[idx].serial)

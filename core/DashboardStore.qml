@@ -389,8 +389,9 @@ Item {
         for(let w of d.widgets) widgets.append(w)
         canvasCols = Number.isInteger(d.canvasCols) ? d.canvasCols : L.COLS
         canvasRows = Number.isInteger(d.canvasRows) ? d.canvasRows : L.ROWS
-        globalSettings=d.globalSettings;themeIndex=d.themeIndex;currentPage=d.currentPage;revision++
+        globalSettings=d.globalSettings;themeIndex=d.themeIndex;currentPage=d.currentPage
         ready=!bad
+        revision++
         const initialText = ready ? _serializedSnapshot() : ""
         if (ready) {
             const cached = (configPath && _historyByPath && Object.prototype.hasOwnProperty.call(_historyByPath, configPath))

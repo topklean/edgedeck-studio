@@ -389,5 +389,68 @@ Item {
 
             deviceBar.reorderDeviceRequested.disconnect(handler)
         }
+
+        function test_streamdeck_pad_props_label_and_ready_reload() {
+            const comp = Qt.createComponent("../../studio/StudioStreamDeckPadProperties.qml")
+            compare(comp.status, Component.Ready)
+            const mockWin = Qt.createQmlObject(`
+                import QtQuick
+                QtObject {
+                    property real uiScale: 1
+                    property var selected: ({ wid: "w-pad-1", kind: "streamdeck_pad" })
+                    property var store: QtObject {
+                        property bool ready: false
+                        property int revision: 1
+                        property int canvasCols: 64
+                        property int canvasRows: 18
+                        function pluginSetting(wid, contract, key) {
+                            if (!ready || wid !== "w-pad-1") return undefined
+                            if (key === "deviceSerial") return "virt-stream"
+                            if (key === "frameless") return true
+                            if (key === "showHeader") return false
+                            return undefined
+                        }
+                        function setPluginSetting() { return true }
+                    }
+                    property var service: QtObject {
+                        property var streamDeckRuntime: QtObject {
+                            property int configRevision: 1
+                            property var config: ({
+                                devices: {
+                                    "virt-stream": {
+                                        label: "Mon Pad Streaming",
+                                        model: "custom",
+                                        customCols: 10,
+                                        customRows: 3,
+                                        virtual: true,
+                                        enabled: true,
+                                        pages: [{ id: "p1", name: "Page 1", keys: {}, dials: {} }]
+                                    }
+                                }
+                            })
+                        }
+                    }
+                }
+            `, scene)
+            const props = comp.createObject(scene, { win: mockWin, width: 320 })
+            verify(props !== null)
+
+            // Before store.ready becomes true, defaults apply
+            compare(props.prefs.deviceSerial, "")
+            // Once store.ready flips to true (even without another edit), prefs & combo sync immediately
+            mockWin.store.ready = true
+            compare(props.prefs.deviceSerial, "virt-stream")
+            compare(props.prefs.frameless, true)
+            compare(props.prefs.showHeader, false)
+
+            const combo = findChild(props, "streamDeckPadDeviceCombo")
+            verify(combo !== null)
+            compare(combo.currentIndex, 1)
+            verify(String(props.deviceOptions[1].label).indexOf("Mon Pad Streaming") === 0)
+            verify(String(props.deviceOptions[1].label).indexOf("10×3") > 0)
+
+            props.destroy()
+            mockWin.destroy()
+        }
     }
 }

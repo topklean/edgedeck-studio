@@ -95,7 +95,7 @@ StudioSection {
             }
             const devCfg = (cfg && resolved && cfg[resolved]) ? cfg[resolved] : null
             const meta = devCfg ? SD.deviceModelInfo(devCfg) : null
-            const displayName = (devCfg && devCfg.name) ? String(devCfg.name)
+            const displayName = (devCfg && (devCfg.label || devCfg.name)) ? String(devCfg.label || devCfg.name)
                 : (it.label ? String(it.label) : (meta ? meta.name : "Stream Deck"))
             out.push({
                 wid: String(it.wid),
@@ -1305,7 +1305,7 @@ StudioSection {
                     }
                     readonly property bool hasPageIcon: !!(resolvedIcon && resolvedIcon.found && resolvedIcon.source)
                     readonly property var virtualDecks: {
-                        if (win && win.store) win.store.revision
+                        if (win && win.store) { win.store.ready; win.store.revision }
                         if (listPanel.sdRuntime) listPanel.sdRuntime.configRevision
                         return listPanel.virtualDecksForPage(pid)
                     }

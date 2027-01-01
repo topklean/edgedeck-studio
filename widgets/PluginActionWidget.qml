@@ -24,7 +24,7 @@ Button {
 
     readonly property var sdRuntime: service && service.streamDeckRuntime ? service.streamDeckRuntime : null
     readonly property var prefs: {
-        if (store) store.revision
+        if (store) { store.ready; store.revision }
         return JSON.parse(PluginAction.effective(store, widgetId))
     }
     readonly property var actionParams: PluginAction.parseParams(prefs.paramsJson)

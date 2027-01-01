@@ -32,7 +32,7 @@ Rectangle {
 
     readonly property var sdRuntime: service && service.streamDeckRuntime ? service.streamDeckRuntime : null
     readonly property var prefs: {
-        if (store) store.revision
+        if (store) { store.ready; store.revision }
         return JSON.parse(StreamDeckPad.effective(store, widgetId))
     }
     readonly property bool isFrameless: prefs.frameless === true
@@ -183,7 +183,7 @@ Rectangle {
             spacing: 6
 
             Text {
-                text: pad.title || (pad.devCfg ? (pad.devCfg.name || pad.modelMeta.name) : "")
+                text: pad.title || (pad.devCfg ? (pad.devCfg.label || pad.devCfg.name || pad.modelMeta.name) : "")
                 color: pad.theme.text
                 font.pixelSize: Math.max(11, Math.min(15, Math.round(pad.height * 0.045)))
                 font.bold: true
