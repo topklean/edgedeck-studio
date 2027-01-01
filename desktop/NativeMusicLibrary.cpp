@@ -6,6 +6,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QImage>
+#include <QImageReader>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -18,6 +20,7 @@
 #include <QVariantList>
 #include <algorithm>
 #include <cmath>
+#include <sys/stat.h>
 
 #ifdef EDGEDECK_HAS_SQLITE3
 #include <sqlite3.h>
@@ -96,15 +99,56 @@ static QString thumbnailUrlFor(const QString &coverPath, const QString &cacheRoo
     if (coverPath.isEmpty()) return QString();
     const QFileInfo fi(coverPath);
     if (!fi.exists()) return QString();
-    // Match music_thumbs.py cache key if pre-rendered thumbnail exists, else direct file URL
-    const QString thumbDir = cacheRoot + QStringLiteral("/thumbs");
-    const QByteArray key = (fi.absoluteFilePath() + QLatin1Char('|') + QString::number(fi.lastModified().toMSecsSinceEpoch())).toUtf8();
-    const QString hash = QString::fromLatin1(QCryptographicHash::hash(key, QCryptographicHash::Sha1).toHex());
-    const QString cand = thumbDir + QLatin1Char('/') + hash + QStringLiteral(".jpg");
-    if (QFileInfo::exists(cand)) {
-        return QUrl::fromLocalFile(cand).toString();
+    const QString absPath = fi.absoluteFilePath();
+    if (absPath.endsWith(QStringLiteral(".svg"), Qt::CaseInsensitive) || fi.size() <= 48 * 1024) {
+        return QUrl::fromLocalFile(absPath).toString();
     }
-    return QUrl::fromLocalFile(fi.absoluteFilePath()).toString();
+
+    // Exact match with backend/music_thumbs.py: sha256(f"{abs_path}|{st_size}|{st_mtime_ns}|512")[:24]
+    struct stat st {};
+    if (::stat(absPath.toUtf8().constData(), &st) != 0) {
+        return QUrl::fromLocalFile(absPath).toString();
+    }
+    const qint64 mtimeNs = static_cast<qint64>(st.st_mtim.tv_sec) * 1000000000LL
+                         + static_cast<qint64>(st.st_mtim.tv_nsec);
+    const QByteArray key = QStringLiteral("%1|%2|%3|512")
+        .arg(absPath)
+        .arg(static_cast<qint64>(st.st_size))
+        .arg(mtimeNs)
+        .toUtf8();
+    const QString digest = QString::fromLatin1(
+        QCryptographicHash::hash(key, QCryptographicHash::Sha256).toHex().left(24));
+
+    const QString thumbDir = cacheRoot + QStringLiteral("/thumbs");
+    const QString candJpg = thumbDir + QLatin1Char('/') + digest + QStringLiteral(".jpg");
+    if (QFileInfo::exists(candJpg)) {
+        return QUrl::fromLocalFile(candJpg).toString();
+    }
+    const QString candPng = thumbDir + QLatin1Char('/') + digest + QStringLiteral(".png");
+    if (QFileInfo::exists(candPng)) {
+        return QUrl::fromLocalFile(candPng).toString();
+    }
+
+    // Generate 512px JPEG thumbnail natively via Qt (avoids decoding 4K album covers in QML RAM)
+    QImageReader reader(absPath);
+    reader.setAutoTransform(true);
+    const QSize origSz = reader.size();
+    if (origSz.isValid() && (origSz.width() > 512 || origSz.height() > 512)) {
+        reader.setScaledSize(origSz.scaled(512, 512, Qt::KeepAspectRatio));
+    }
+    const QImage img = reader.read();
+    if (!img.isNull()) {
+        QDir().mkpath(thumbDir);
+        const QString tmp = candJpg + QStringLiteral(".tmp");
+        if (img.save(tmp, "JPEG", 85)) {
+            QFile::remove(candJpg);
+            if (QFile::rename(tmp, candJpg)) {
+                return QUrl::fromLocalFile(candJpg).toString();
+            }
+            QFile::remove(tmp);
+        }
+    }
+    return QUrl::fromLocalFile(absPath).toString();
 }
 
 static QVariantMap rowToTrack(sqlite3_stmt *st, int originalIndex, const QString &cacheRoot) {
@@ -368,7 +412,7 @@ bool NativeMusicLibrary::ensureDbOpen() {
     sqlite3_busy_timeout(conn, 5000);
     sqlite3_create_function(conn, "folder_basename", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr, sqlFolderBasename, nullptr, nullptr);
     sqlite3_create_function(conn, "norm_sort_key", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr, sqlNormSortKey, nullptr, nullptr);
-    sqlite3_exec(conn, "PRAGMA temp_store=MEMORY; PRAGMA cache_size=-16000; PRAGMA mmap_size=67108864;", nullptr, nullptr, nullptr);
+    sqlite3_exec(conn, "PRAGMA temp_store=MEMORY; PRAGMA cache_size=-8000; PRAGMA mmap_size=16777216;", nullptr, nullptr, nullptr);
     m_db = conn;
     m_openDbPath = dbPath;
     return true;
