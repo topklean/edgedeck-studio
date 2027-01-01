@@ -75,8 +75,8 @@ Button {
     background: Design.EdgeButtonFace {
         appearance: control.theme
         baseRadius: Tokens.cardRadius
-        normalColor: control.vis.bg
-        filledColor: control.vis.bg
+        normalColor: "transparent"
+        filledColor: "transparent"
         pressedColor: control.theme.border
         pressed: !control.preview && ((actionGesture.pressed && actionGesture.axis === 0) || control.down)
         focused: !control.preview && control.activeFocus
@@ -93,18 +93,20 @@ Button {
             Number.isFinite(Number(control.prefs.buttonPadding)) ? Math.max(0, Math.min(32, Math.round(Number(control.prefs.buttonPadding)))) : 10
         )
 
-        // True inner padding: button background color stays full-bleed; image, badge, icon & label are padded inside
-        Item {
+        // Padded inner block: border stays fixed on EdgeButtonFace with transparent gap showing page background
+        Rectangle {
             id: btnInnerBg
             anchors.fill: parent
             anchors.margins: Math.max(1, parent.innerPad)
-            readonly property int innerRadius: Math.max(4, Tokens.cardRadius - Math.max(1, Math.round(parent.innerPad * 0.45)))
+            radius: Math.max(4, Tokens.cardRadius - Math.max(1, Math.round(parent.innerPad * 0.45)))
+            color: control.vis.bg
+            clip: true
 
             // Background image (idle/active) clipped to padded inner box
             Design.EdgeRoundedClip {
                 visible: !!control.vis.bgImagePath
                 anchors.fill: parent
-                radius: btnInnerBg.innerRadius
+                radius: btnInnerBg.radius
                 Image {
                     anchors.fill: parent
                     source: control.vis.bgImagePath ? control.iconUrlFor(control.vis.bgImagePath) : ""

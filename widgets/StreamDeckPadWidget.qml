@@ -382,24 +382,26 @@ Rectangle {
                             id: tileFace
                             anchors.fill: parent
                             radius: Math.max(8, Math.min(16, Math.round(width * 0.14)))
-                            color: keyCell.vis.bg
+                            color: "transparent"
                             border.width: keyCell.vis.active ? 2 : 1
                             border.color: keyCell.vis.active ? keyCell.vis.accent : pad.theme.border
                             scale: (!pad.preview && keyMouse.pressed && keyMouse.axis === 0 && keyCell.keyCfg.actionType !== "none") ? 0.95 : 1.0
                             clip: true
                             Behavior on scale { NumberAnimation { duration: 70 } }
 
-                            // True inner padding: button background color stays full-bleed; image, badge, icon & label are padded inside
-                            Item {
+                            // Padded inner block: border stays fixed on tileFace with transparent gap showing page background
+                            Rectangle {
                                 id: tileInnerBg
                                 anchors.fill: parent
                                 anchors.margins: Math.max(1, keyCell.innerPad)
-                                readonly property int innerRadius: Math.max(4, tileFace.radius - Math.max(1, Math.round(keyCell.innerPad * 0.45)))
+                                radius: Math.max(4, tileFace.radius - Math.max(1, Math.round(keyCell.innerPad * 0.45)))
+                                color: keyCell.vis.bg
+                                clip: true
 
                                 Design.EdgeRoundedClip {
                                     visible: !!keyCell.vis.bgImagePath
                                     anchors.fill: parent
-                                    radius: tileInnerBg.innerRadius
+                                    radius: tileInnerBg.radius
                                     Image {
                                         anchors.fill: parent
                                         source: keyCell.vis.bgImagePath ? pad.iconUrlFor(keyCell.vis.bgImagePath) : ""
