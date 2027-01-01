@@ -91,8 +91,10 @@ Dialog {
         return total
     }
 
-    width: Math.min(Math.round(960 * uiZoom), parent ? Math.max(540, parent.width - 48) : 960)
-    height: Math.min(Math.round(640 * uiZoom), parent ? Math.max(420, parent.height - 48) : 640)
+    readonly property real availOverlayW: Overlay.overlay ? Overlay.overlay.width : 1280
+    readonly property real availOverlayH: Overlay.overlay ? Overlay.overlay.height : 800
+    width: Math.min(Math.round(1240 * uiZoom), Math.max(580, Math.round(availOverlayW * 0.88)))
+    height: Math.min(Math.round(800 * uiZoom), Math.max(440, Math.round(availOverlayH * 0.88)))
     padding: 0
 
     Overlay.modal: Rectangle {
@@ -100,14 +102,21 @@ Dialog {
     }
 
     background: Rectangle {
-        radius: 14
+        radius: Math.round(14 * dlg.uiZoom)
         color: dlg.colors.panel
         border.width: 1
         border.color: dlg.colors.border
     }
 
-    contentItem: ColumnLayout {
-        spacing: 0
+    contentItem: Item {
+        clip: true
+
+        ColumnLayout {
+            width: Math.max(420, Math.round(parent.width / dlg.uiZoom))
+            height: Math.max(320, Math.round(parent.height / dlg.uiZoom))
+            scale: dlg.uiZoom
+            transformOrigin: Item.TopLeft
+            spacing: 0
 
         // Top header: Title + Search bar + Shift-click hint + Close button
         Rectangle {
@@ -518,13 +527,13 @@ Dialog {
 
                                     GridLayout {
                                         id: cardGrid
-                                        readonly property real availW: Math.max(190, sectionsCol.width)
-                                        readonly property int cols: Math.max(1, Math.floor((availW + 10) / 210))
-                                        readonly property int cardW: Math.floor((availW - (cols - 1) * 10) / cols)
+                                        readonly property real availW: Math.max(210, sectionsCol.width)
+                                        readonly property int cols: Math.max(2, Math.floor((availW + 12) / 228))
+                                        readonly property int cardW: Math.floor((availW - (cols - 1) * 12) / cols)
                                         Layout.fillWidth: true
                                         columns: cols
-                                        columnSpacing: 10
-                                        rowSpacing: 10
+                                        columnSpacing: 12
+                                        rowSpacing: 12
 
                                         Repeater {
                                             model: secBlock.modelData.items
@@ -535,6 +544,7 @@ Dialog {
                                                     void(dlg.localeTag)
                                                     return CatalogLogic.describeWidget(modelData, false, dlg.i18n)
                                                 }
+                                                readonly property string previewPath: CatalogLogic.widgetPreviewImage(modelData)
                                                 readonly property bool isSensorCard: !!(modelData && modelData.sensorMetricCount > 1)
                                                 readonly property string cardTitle: (modelData && modelData.galleryTitle) ? modelData.galleryTitle : (meta.displayName || modelData.name || modelData.kind)
                                                 readonly property string cardSub: isSensorCard
@@ -546,96 +556,132 @@ Dialog {
 
                                                 objectName: "galleryCard_" + modelData.kind
                                                 Layout.preferredWidth: cardGrid.cardW
-                                                Layout.preferredHeight: 82
+                                                Layout.preferredHeight: 174
 
                                                 Rectangle {
                                                     anchors.fill: parent
-                                                    radius: 10
+                                                    radius: 11
                                                     color: cardRoot.pressed ? dlg.colors.pressed
                                                         : cardRoot.hovered ? dlg.colors.hover
                                                         : dlg.colors.surface
                                                     border.width: cardRoot.hovered ? 1.5 : 1
                                                     border.color: cardRoot.hovered ? dlg.colors.accent : dlg.colors.border
+                                                    clip: true
                                                     Behavior on color { ColorAnimation { duration: 100 } }
                                                     Behavior on border.color { ColorAnimation { duration: 100 } }
 
-                                                    RowLayout {
-                                                        anchors { fill: parent; margins: 10 }
-                                                        spacing: 10
+                                                    ColumnLayout {
+                                                        anchors.fill: parent
+                                                        spacing: 0
 
-                                                        // Icon badge
-                                                        Rectangle {
-                                                            Layout.preferredWidth: 38
-                                                            Layout.preferredHeight: 38
-                                                            Layout.alignment: Qt.AlignVCenter
-                                                            radius: 9
-                                                            color: cardRoot.hovered ? dlg.colors.selected : dlg.colors.bg
-                                                            border.width: 1
-                                                            border.color: cardRoot.hovered ? dlg.colors.accent : dlg.colors.border
+                                                        // Visual PNG preview banner
+                                                        Item {
+                                                            Layout.fillWidth: true
+                                                            Layout.preferredHeight: 106
+                                                            clip: true
+
+                                                            Rectangle {
+                                                                anchors.fill: parent
+                                                                color: "#090e18"
+                                                            }
 
                                                             Image {
-                                                                anchors.centerIn: parent
-                                                                width: 20
-                                                                height: 20
-                                                                source: cardRoot.meta.iconPath ? Qt.resolvedUrl(cardRoot.meta.iconPath) : ""
-                                                                sourceSize: Qt.size(40, 40)
-                                                                fillMode: Image.PreserveAspectFit
+                                                                objectName: "galleryCardPreview_" + cardRoot.modelData.kind
+                                                                anchors.fill: parent
+                                                                source: cardRoot.previewPath ? Qt.resolvedUrl(cardRoot.previewPath) : ""
+                                                                sourceSize: Qt.size(440, 200)
+                                                                fillMode: Image.PreserveAspectCrop
                                                                 smooth: true
-                                                                layer.enabled: !cardRoot.meta.isBrand
-                                                                layer.effect: MultiEffect {
-                                                                    colorization: 1
-                                                                    colorizationColor: cardRoot.hovered ? dlg.colors.accent : dlg.colors.text
-                                                                    autoPaddingEnabled: false
+                                                                asynchronous: true
+                                                            }
+
+                                                            // Subtle bottom divider
+                                                            Rectangle {
+                                                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                                                                height: 1
+                                                                color: dlg.colors.border
+                                                                opacity: 0.6
+                                                            }
+
+                                                            // On-page count badge overlay
+                                                            Rectangle {
+                                                                visible: cardRoot.onPageCount > 0
+                                                                anchors { top: parent.top; right: parent.right; margins: 7 }
+                                                                implicitWidth: onPageTxt.implicitWidth + 12
+                                                                implicitHeight: 18
+                                                                radius: 9
+                                                                color: dlg.colors.accent
+                                                                Text {
+                                                                    id: onPageTxt
+                                                                    anchors.centerIn: parent
+                                                                    text: "×" + cardRoot.onPageCount
+                                                                    font.pixelSize: 10
+                                                                    font.bold: true
+                                                                    color: dlg.colors.onAccent
+                                                                    textFormat: Text.PlainText
                                                                 }
                                                             }
                                                         }
 
-                                                        ColumnLayout {
+                                                        // Footer: icon + title + subtitle
+                                                        RowLayout {
                                                             Layout.fillWidth: true
-                                                            Layout.alignment: Qt.AlignVCenter
-                                                            spacing: 3
+                                                            Layout.fillHeight: true
+                                                            Layout.leftMargin: 10
+                                                            Layout.rightMargin: 10
+                                                            Layout.topMargin: 6
+                                                            Layout.bottomMargin: 6
+                                                            spacing: 8
 
-                                                            RowLayout {
+                                                            Rectangle {
+                                                                Layout.preferredWidth: 28
+                                                                Layout.preferredHeight: 28
+                                                                Layout.alignment: Qt.AlignVCenter
+                                                                radius: 7
+                                                                color: cardRoot.hovered ? dlg.colors.selected : dlg.colors.bg
+                                                                border.width: 1
+                                                                border.color: cardRoot.hovered ? dlg.colors.accent : dlg.colors.border
+
+                                                                Image {
+                                                                    anchors.centerIn: parent
+                                                                    width: 15
+                                                                    height: 15
+                                                                    source: cardRoot.meta.iconPath ? Qt.resolvedUrl(cardRoot.meta.iconPath) : ""
+                                                                    sourceSize: Qt.size(30, 30)
+                                                                    fillMode: Image.PreserveAspectFit
+                                                                    smooth: true
+                                                                    layer.enabled: !cardRoot.meta.isBrand
+                                                                    layer.effect: MultiEffect {
+                                                                        colorization: 1
+                                                                        colorizationColor: cardRoot.hovered ? dlg.colors.accent : dlg.colors.text
+                                                                        autoPaddingEnabled: false
+                                                                    }
+                                                                }
+                                                            }
+
+                                                            ColumnLayout {
                                                                 Layout.fillWidth: true
-                                                                spacing: 6
+                                                                Layout.alignment: Qt.AlignVCenter
+                                                                spacing: 2
 
                                                                 Text {
                                                                     Layout.fillWidth: true
                                                                     text: cardRoot.cardTitle
-                                                                    font.pixelSize: 13
+                                                                    font.pixelSize: 12
                                                                     font.bold: true
                                                                     color: dlg.colors.text
                                                                     elide: Text.ElideRight
                                                                     textFormat: Text.PlainText
                                                                 }
 
-                                                                Rectangle {
-                                                                    visible: cardRoot.onPageCount > 0
-                                                                    implicitWidth: onPageTxt.implicitWidth + 10
-                                                                    implicitHeight: 16
-                                                                    radius: 8
-                                                                    color: dlg.colors.selected
-                                                                    border.width: 1
-                                                                    border.color: dlg.colors.accent
-                                                                    Text {
-                                                                        id: onPageTxt
-                                                                        anchors.centerIn: parent
-                                                                        text: "×" + cardRoot.onPageCount
-                                                                        font.pixelSize: 10
-                                                                        font.bold: true
-                                                                        color: dlg.colors.accentText
-                                                                        textFormat: Text.PlainText
-                                                                    }
+                                                                Text {
+                                                                    Layout.fillWidth: true
+                                                                    text: cardRoot.cardSub
+                                                                    font.pixelSize: 11
+                                                                    color: cardRoot.isSensorCard ? dlg.colors.accent : dlg.colors.muted
+                                                                    elide: Text.ElideRight
+                                                                    textFormat: Text.PlainText
                                                                 }
-                                                            }
-
-                                                            Text {
-                                                                Layout.fillWidth: true
-                                                                text: cardRoot.cardSub
-                                                                font.pixelSize: 11
-                                                                color: cardRoot.isSensorCard ? dlg.colors.accent : dlg.colors.muted
-                                                                elide: Text.ElideRight
-                                                                textFormat: Text.PlainText
                                                             }
                                                         }
                                                     }
@@ -683,14 +729,15 @@ Dialog {
                     color: dlg.colors.accent
                     z: 20
 
-                    Text {
-                        id: toastLabel
-                        anchors.centerIn: parent
-                        text: dlg.toastText
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: dlg.colors.onAccent
-                        textFormat: Text.PlainText
+                        Text {
+                            id: toastLabel
+                            anchors.centerIn: parent
+                            text: dlg.toastText
+                            font.pixelSize: 12
+                            font.bold: true
+                            color: dlg.colors.onAccent
+                            textFormat: Text.PlainText
+                        }
                     }
                 }
             }

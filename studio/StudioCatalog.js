@@ -826,3 +826,100 @@ function buildGallerySections(catalog, categoryId, searchText, showAllProbes, t)
     }
     return sections;
 }
+
+var DIRECT_PREVIEW_BY_KIND = {
+    system: "previews/system.png",
+    monitor_temperatures: "previews/monitor_temperatures.png",
+    monitor_network: "previews/monitor_network.png",
+    monitor_storage: "previews/monitor_storage.png",
+    audio: "previews/audio.png",
+    audio_waveform: "previews/audio_waveform.png",
+    music_player: "previews/music_player.png",
+    video: "previews/video.png",
+    media_controls: "previews/media_controls.png",
+    media_play: "previews/media_play.png",
+    media_previous: "previews/media_previous.png",
+    media_next: "previews/media_next.png",
+    media_info: "previews/media_info.png",
+    favorites: "previews/favorites.png",
+    twitch_favorites: "previews/twitch_favorites.png",
+    twitch: "previews/twitch.png",
+    chat: "previews/chat.png",
+    stream_status: "previews/stream_status.png",
+    viewers: "previews/stream_stat.png",
+    peak: "previews/stream_stat.png",
+    average: "previews/stream_stat.png",
+    duration: "previews/stream_stat.png",
+    streamtitle: "previews/streamtitle.png",
+    obs_scene: "previews/obs_scene.png",
+    obs_scene_grid: "previews/obs_scene_grid.png",
+    obs_source_show: "previews/obs_source.png",
+    obs_source_hide: "previews/obs_source.png",
+    obs_source: "previews/obs_source.png",
+    obs_filter_show: "previews/obs_filter.png",
+    obs_filter_hide: "previews/obs_filter.png",
+    obs_filter_toggle: "previews/obs_filter.png",
+    camera_control: "previews/camera_control.png",
+    camera_image: "previews/camera_image.png",
+    clock: "previews/clock.png",
+    date: "previews/date.png",
+    weather: "previews/weather.png",
+    text: "previews/text.png",
+    group_frame: "previews/group_frame.png",
+    image: "previews/image.png",
+    streamdeck_pad: "previews/streamdeck_pad.png"
+};
+
+var SENSOR_FAMILY_PREVIEW = {
+    CPU: "previews/sensor_cpu.png",
+    GPU: "previews/sensor_gpu.png",
+    RAM: "previews/sensor_ram.png",
+    Stockage: "previews/sensor_storage.png",
+    "Réseau": "previews/sensor_network.png",
+    "Matériel": "previews/sensor_hardware.png",
+    Linux: "previews/sensor_linux.png"
+};
+
+var STYLE_PREVIEW_BY_NAME = {
+    ring: "previews/style_ring.png",
+    bar: "previews/style_bar.png",
+    bars: "previews/style_bars.png",
+    line: "previews/style_line.png",
+    area: "previews/style_area.png",
+    gauge: "previews/style_gauge.png",
+    number: "previews/style_number.png",
+    table: "previews/style_table.png",
+    status: "previews/style_status.png"
+};
+
+function widgetPreviewImage(spec) {
+    if (!spec || !spec.kind) return "previews/sd_action.png";
+    const k = String(spec.kind);
+    if (spec.sensorFamilyGroup && SENSOR_FAMILY_PREVIEW[spec.sensorFamilyGroup])
+        return SENSOR_FAMILY_PREVIEW[spec.sensorFamilyGroup];
+    if (DIRECT_PREVIEW_BY_KIND[k]) return DIRECT_PREVIEW_BY_KIND[k];
+    if (spec.monitor) {
+        const st = String(spec.defaultStyle || "number");
+        if (STYLE_PREVIEW_BY_NAME[st]) return STYLE_PREVIEW_BY_NAME[st];
+        if (spec.group && SENSOR_FAMILY_PREVIEW[spec.group]) return SENSOR_FAMILY_PREVIEW[spec.group];
+    }
+    if (k.indexOf("plugin_action::") === 0) {
+        const actId = k.slice("plugin_action::".length);
+        if (actId === "sys_command") return "previews/sys_command.png";
+        if (actId === "sys_open") return "previews/sys_open.png";
+        if (actId === "sys_url") return "previews/sys_url.png";
+        if (actId === "sys_hotkey" || actId === "sys_hotkey_switch") return "previews/sys_hotkey.png";
+        if (actId === "sys_text") return "previews/sys_text.png";
+        if (actId.indexOf("obs_actions.") === 0) {
+            const sub = obsSubgroupId(k);
+            if (sub === "obs_scenes") return "previews/obs_scene.png";
+            if (sub === "obs_sources") return "previews/obs_source.png";
+            if (sub === "obs_broadcast") return "previews/obs_broadcast.png";
+            if (sub === "obs_audio") return "previews/obs_audio.png";
+            return "previews/obs_tools.png";
+        }
+        if (actId.indexOf("camera.") === 0 || spec.group === "Caméra") return "previews/camera_action.png";
+        return "previews/sd_action.png";
+    }
+    return "previews/sd_action.png";
+}

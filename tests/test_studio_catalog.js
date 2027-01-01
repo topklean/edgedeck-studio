@@ -147,8 +147,18 @@ for (const token of [
     'objectName: "galleryAllProbesToggle"',
     'CatalogLogic.buildGalleryCategories',
     'CatalogLogic.buildGallerySections',
+    'CatalogLogic.widgetPreviewImage',
+    'Overlay.overlay',
+    'scale: dlg.uiZoom',
     'Qt.ShiftModifier'
 ]) ok(galleryQml.includes(token), 'StudioWidgetGalleryDialog wiring: ' + token);
+
+// Verify every catalog widget resolves to an existing PNG preview in studio/previews/.
+for (const spec of catalog) {
+    const rel = StudioCatalog.widgetPreviewImage(spec);
+    ok(rel.startsWith('previews/') && rel.endsWith('.png'), 'valid preview path for ' + spec.kind);
+    ok(fs.existsSync(path.join(root, 'studio', rel)), 'preview PNG exists on disk for ' + spec.kind + ': ' + rel);
+}
 
 for (const token of [
     'objectName: "monitorFamilyCombo"',
