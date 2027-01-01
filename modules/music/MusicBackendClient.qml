@@ -12,16 +12,18 @@ Item {
     property bool autoStart: false
     property var coreDaemon: null
     readonly property bool useCoreMusic: !!(coreDaemon && coreDaemon.ready && Quickshell.env("EDGE_LEGACY_MUSIC") !== "1")
+    readonly property bool useNativeSql: !!(typeof Quickshell.nativeMusicAvailable === "boolean" && Quickshell.nativeMusicAvailable && Quickshell.env("EDGE_LEGACY_MUSIC") !== "1")
     property int idleShutdownMs: 15000
     readonly property string workerScript: Quickshell.shellDir + "/backend/music_worker.py"
-    readonly property bool ready: useCoreMusic || (_workerReady && workerProc.running)
+    readonly property bool ready: useNativeSql || useCoreMusic || (_workerReady && workerProc.running)
     readonly property int inFlightCount: _inFlightCount
 
     property bool _workerReady: false
     property int _nextId: 1
     property int _inFlightCount: 0
     property double _lastWorkerActivityMs: 0
-    property var _pending: ({})      // reqId -> { cb, tag }
+    property var _pending: ({})       // reqId -> { cb, tag }
+    property var _nativePending: ({}) // reqId -> { cb, tag }
     property var _latestByTag: ({})  // tag -> reqId
     property var _outboundQueue: []  // serialized JSON lines waiting for worker ready
     property bool _shuttingDown: false
@@ -114,11 +116,20 @@ Item {
                 })
                 return reqId
             }
-            if (c === "record-play" && !workerProc.running) {
-                // Avoid waking 92 MB Python SQLite worker solely to bump play count during idle playback
-                if (cb) cb({ ok: true, deferred: true })
-                return _nextId++
-            }
+        }
+
+        // Route SQLite library queries directly to native C++ libsqlite3 engine (zero Python!)
+        if (useNativeSql && typeof Quickshell.musicCanHandle === "function" && Quickshell.musicCanHandle(c)) {
+            const reqId = _nextId++
+            _nativePending[reqId] = { cb: cb, tag: tag }
+            if (tag.length > 0) _latestByTag[tag] = reqId
+            Quickshell.musicDispatch(reqId, c, argList, payload !== undefined ? payload : null)
+            return reqId
+        }
+
+        if (useCoreMusic && c === "record-play" && !workerProc.running) {
+            if (cb) cb({ ok: true, deferred: true })
+            return _nextId++
         }
 
         _lastWorkerActivityMs = Date.now()
@@ -210,6 +221,19 @@ Item {
                 ? msg.result
                 : { ok: !!msg.ok, error: msg.error || "invalid-response" }
             entry.cb(res)
+        }
+    }
+
+    Connections {
+        target: Quickshell
+        enabled: client.useNativeSql
+        ignoreUnknownSignals: true
+        function onMusicResponse(reqId, result) {
+            const entry = client._nativePending[reqId]
+            if (!entry) return
+            delete client._nativePending[reqId]
+            if (entry.tag && client._latestByTag[entry.tag] !== reqId) return
+            if (entry.cb) entry.cb(result || { ok: false, error: "empty-native-result" })
         }
     }
 

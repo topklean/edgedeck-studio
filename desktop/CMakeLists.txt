@@ -10,6 +10,7 @@ find_package(Qt6 QUIET COMPONENTS Svg)
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
     pkg_check_modules(PIPEWIRE IMPORTED_TARGET libpipewire-0.3)
+    pkg_check_modules(SQLITE3 IMPORTED_TARGET sqlite3)
     pkg_check_modules(HIDAPI IMPORTED_TARGET hidapi-libusb)
     if(HIDAPI_FOUND)
         set(EDGEDECK_HIDAPI_BACKEND "hidapi-libusb")
@@ -31,6 +32,8 @@ add_executable(edgedeck-desktop
     NativeSystemTray.cpp
     NativeStreamDeckHid.h
     NativeStreamDeckHid.cpp
+    NativeMusicLibrary.h
+    NativeMusicLibrary.cpp
 )
 
 target_link_libraries(edgedeck-desktop PRIVATE
@@ -61,4 +64,12 @@ if(HIDAPI_FOUND)
     message(STATUS "EdgeDeck Desktop: ${EDGEDECK_HIDAPI_BACKEND} enabled (native Stream Deck HID)")
 else()
     message(STATUS "EdgeDeck Desktop: hidapi not found (native Stream Deck HID disabled)")
+endif()
+
+if(SQLITE3_FOUND)
+    target_compile_definitions(edgedeck-desktop PRIVATE EDGEDECK_HAS_SQLITE3=1)
+    target_link_libraries(edgedeck-desktop PRIVATE PkgConfig::SQLITE3)
+    message(STATUS "EdgeDeck Desktop: sqlite3 enabled (native zero-Python music library)")
+else()
+    message(STATUS "EdgeDeck Desktop: sqlite3 not found (music library will fall back to Python)")
 endif()
