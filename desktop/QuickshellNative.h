@@ -53,23 +53,41 @@ public:
     bool nativeTrayAvailable() const { return m_nativeTrayAvailable; }
     void setNativeTrayAvailable(bool available) { m_nativeTrayAvailable = available; }
     bool nativeHidAvailable() const { return m_hid && m_hid->isAvailable(); }
-    void setStreamDeckHid(NativeStreamDeckHid *hid) { m_hid = hid; }
+    void setStreamDeckHid(NativeStreamDeckHid *hid) {
+        m_hid = hid;
+        if (m_hid) {
+            connect(m_hid, &NativeStreamDeckHid::devicesChanged, this, &QuickshellSingleton::streamDeckDevicesChanged);
+            connect(m_hid, &NativeStreamDeckHid::keyEvent, this, &QuickshellSingleton::streamDeckKeyEvent);
+            connect(m_hid, &NativeStreamDeckHid::dialTurn, this, &QuickshellSingleton::streamDeckDialTurn);
+            connect(m_hid, &NativeStreamDeckHid::dialPress, this, &QuickshellSingleton::streamDeckDialPress);
+            connect(m_hid, &NativeStreamDeckHid::touchEvent, this, &QuickshellSingleton::streamDeckTouchEvent);
+        }
+    }
 
     Q_INVOKABLE QString env(const QString &name) const;
     Q_INVOKABLE QString iconPath(const QString &name, bool fallback = true) const;
     Q_INVOKABLE void bindWindowToScreen(QWindow *win, QObject *screenWrapper, bool fullscreen) const;
     Q_INVOKABLE void setTrayLocale(const QString &lang) { emit trayLocaleRequested(lang); }
     Q_INVOKABLE QVariantList enumerateStreamDecks() const { return m_hid ? m_hid->enumerateDevices() : QVariantList(); }
-    Q_INVOKABLE bool setStreamDeckBrightness(const QString &serial, int percent) const { return m_hid ? m_hid->setBrightness(serial, percent) : false; }
-    Q_INVOKABLE bool resetStreamDeck(const QString &serial) const { return m_hid ? m_hid->resetDevice(serial) : false; }
-    Q_INVOKABLE bool setStreamDeckKeyImageBase64(const QString &serial, int keyIndex, const QString &b64) const { return m_hid ? m_hid->setKeyImageBase64(serial, keyIndex, b64) : false; }
-    Q_INVOKABLE bool setStreamDeckKeySvg(const QString &serial, int keyIndex, const QString &svg, int size = 96) const { return m_hid ? m_hid->setKeySvg(serial, keyIndex, svg, size) : false; }
-    Q_INVOKABLE bool clearStreamDeckKey(const QString &serial, int keyIndex) const { return m_hid ? m_hid->clearKey(serial, keyIndex) : false; }
+    Q_INVOKABLE void startStreamDeckMonitor() { if (m_hid) m_hid->startMonitoring(); }
+    Q_INVOKABLE void stopStreamDeckMonitor() { if (m_hid) m_hid->stopMonitoring(); }
+    Q_INVOKABLE bool setStreamDeckBrightness(const QString &serial, int percent) { return m_hid ? m_hid->setBrightness(serial, percent) : false; }
+    Q_INVOKABLE bool resetStreamDeck(const QString &serial) { return m_hid ? m_hid->resetDevice(serial) : false; }
+    Q_INVOKABLE bool setStreamDeckKeyImageBase64(const QString &serial, int keyIndex, const QString &b64) { return m_hid ? m_hid->setKeyImageBase64(serial, keyIndex, b64) : false; }
+    Q_INVOKABLE bool setStreamDeckKeySvg(const QString &serial, int keyIndex, const QString &svg, int size = 96) { return m_hid ? m_hid->setKeySvg(serial, keyIndex, svg, size) : false; }
+    Q_INVOKABLE bool setStreamDeckKeySpec(const QString &serial, int keyIndex, const QVariantMap &spec) { return m_hid ? m_hid->setKeySpec(serial, keyIndex, spec) : false; }
+    Q_INVOKABLE bool setStreamDeckTouchstripSpecs(const QString &serial, const QVariantList &slots) { return m_hid ? m_hid->setTouchstripSpecs(serial, slots) : false; }
+    Q_INVOKABLE bool clearStreamDeckKey(const QString &serial, int keyIndex) { return m_hid ? m_hid->clearKey(serial, keyIndex) : false; }
 
 signals:
     void screensChanged();
     void trayAction(const QString &action);
     void trayLocaleRequested(const QString &lang);
+    void streamDeckDevicesChanged(const QVariantList &devices);
+    void streamDeckKeyEvent(const QString &serial, int keyIndex, bool pressed);
+    void streamDeckDialTurn(const QString &serial, int dialIndex, int delta);
+    void streamDeckDialPress(const QString &serial, int dialIndex, bool pressed);
+    void streamDeckTouchEvent(const QString &serial, const QString &eventType, int x, int y, int x2, int y2);
 
 private:
     void refreshScreens();

@@ -1,12 +1,18 @@
 #pragma once
 
 #include <QByteArray>
+#include <QHash>
+#include <QMutex>
 #include <QObject>
 #include <QString>
+#include <QThread>
 #include <QVariantList>
+#include <QVariantMap>
+#include <atomic>
 
 // Native USB HID bridge for Elgato Stream Deck devices via libhidapi.
-// Provides zero-Python hardware enumeration, brightness, reset & chunked key image upload.
+// Provides zero-Python hardware enumeration, hotplug monitoring, key/dial/touch input events,
+// brightness, reset, chunked Gen2 JPEG key & Stream Deck + touchstrip rendering.
 class NativeStreamDeckHid : public QObject {
     Q_OBJECT
 
@@ -16,12 +22,34 @@ public:
 
     bool isAvailable() const;
     QVariantList enumerateDevices() const;
-    bool setBrightness(const QString &serial, int percent) const;
-    bool resetDevice(const QString &serial) const;
-    bool setKeyImageBase64(const QString &serial, int keyIndex, const QString &base64Bytes) const;
-    bool setKeySvg(const QString &serial, int keyIndex, const QString &svgText, int size = 96) const;
-    bool clearKey(const QString &serial, int keyIndex) const;
+
+    void startMonitoring();
+    void stopMonitoring();
+
+    bool setBrightness(const QString &serial, int percent);
+    bool resetDevice(const QString &serial);
+    bool setKeyImageBase64(const QString &serial, int keyIndex, const QString &base64Bytes);
+    bool setKeySvg(const QString &serial, int keyIndex, const QString &svgText, int size = 96);
+    bool setKeySpec(const QString &serial, int keyIndex, const QVariantMap &spec);
+    bool setTouchstripSpecs(const QString &serial, const QVariantList &slots);
+    bool clearKey(const QString &serial, int keyIndex);
+
+signals:
+    void devicesChanged(const QVariantList &devices);
+    void keyEvent(const QString &serial, int keyIndex, bool pressed);
+    void dialTurn(const QString &serial, int dialIndex, int delta);
+    void dialPress(const QString &serial, int dialIndex, bool pressed);
+    void touchEvent(const QString &serial, const QString &eventType, int x, int y, int x2, int y2);
 
 private:
+    void monitorLoop();
+    bool writeKeyJpegToSerial(const QString &serial, int keyIndex, const QByteArray &jpegBytes);
+    bool writeTouchstripJpegToSerial(const QString &serial, const QByteArray &jpegBytes, int width, int height);
+
     bool m_initialized = false;
+    std::atomic<bool> m_monitoring{false};
+    QThread *m_monitorThread = nullptr;
+    mutable QMutex m_devMutex;
+    QHash<QString, QByteArray> m_keyHashCache;
+    QHash<QString, QByteArray> m_stripHashCache;
 };

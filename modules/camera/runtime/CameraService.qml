@@ -32,12 +32,45 @@ QtObject {
     property bool _configSaving: false
     property bool _pendingReload: false
 
+    readonly property bool useCoreCameraHal: !!(host && host.coreDaemon && host.coreDaemon.ready && Quickshell.env("EDGE_LEGACY_CAMERA") !== "1")
+
     function startup(shellHost) {
         host = shellHost || host
         if (started) return
         started = true
         loadConfig()
-        startWorker()
+        if (Quickshell.env("EDGE_LEGACY_CAMERA") === "1" || !(host && host.coreDaemon)) {
+            startWorker()
+        } else if (host.coreDaemon.ready) {
+            _probeCamerasViaCore()
+        }
+    }
+
+    function _probeCamerasViaCore() {
+        if (!host || !host.coreDaemon || !host.coreDaemon.ready) return
+        host.coreDaemon.rpcCall("hal.camera.list", {}, function(resp) {
+            if (!resp || !resp.ok || !resp.result) {
+                startWorker()
+                return
+            }
+            const raw = Array.isArray(resp.result.cameras) ? resp.result.cameras : []
+            const hasInsta360 = raw.some(c => {
+                const nm = String((c && c.name) || "").toLowerCase()
+                return nm.indexOf("insta360") >= 0 || nm.indexOf("link 2") >= 0 || nm.indexOf("link2") >= 0
+            })
+            if (hasInsta360) {
+                startWorker()
+                return
+            }
+            // No Insta360 XU camera connected: stay zero-Python with Tenor V4L2 HAL.
+            if (worker.running) {
+                _sendWorker({ type: "quit" })
+                worker.running = false
+            }
+            service.workerStatus = { available: true, ready: true, error: "", engine: "tenor-hal" }
+            service.physicalCameras = []
+            service.liveRevision += 1
+        })
     }
 
     function shutdown() {
@@ -256,6 +289,10 @@ QtObject {
     // Hardware commands (M06 worker dispatch)
     // -----------------------------------------------------------------------
     function rescan() {
+        if (useCoreCameraHal && !worker.running) {
+            _probeCamerasViaCore()
+            return true
+        }
         if (!worker.running) {
             startWorker()
             return true
@@ -622,6 +659,16 @@ QtObject {
         interval: 200
         repeat: true
         onTriggered: service._requestObsMirrorFrame()
+    }
+
+    property var _coreCameraConns: Connections {
+        target: service.host && service.host.coreDaemon ? service.host.coreDaemon : null
+        ignoreUnknownSignals: true
+        function onDaemonReady() {
+            if (!service.started || Quickshell.env("EDGE_LEGACY_CAMERA") === "1") return
+            service.loadConfig()
+            service._probeCamerasViaCore()
+        }
     }
 
     property var _hostConns: Connections {

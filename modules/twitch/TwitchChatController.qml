@@ -52,7 +52,7 @@ QtObject {
     onDesiredKeyChanged: changeChannel()
 
     function reconcileChat() {
-        if (useCoreChat) {
+        if (typeof useCoreChat !== "undefined" && useCoreChat) {
             if (chatProc.running) chatProc.running = false
             if (desiredChat && chatForKey !== desiredKey) {
                 chatFor = desiredChat
