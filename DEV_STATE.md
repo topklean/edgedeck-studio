@@ -1,17 +1,18 @@
-# État de développement — v0.8.32
+# État de développement — v0.8.33
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.32` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.32` — **optimisation RAM (`StudioWindow` paresseux + `trimMemory()`, -183 Mo à la fermeture), zéro warning QML au démarrage et packaging natif** (`./scripts/build-all.sh`, `./launch.sh` natif avec `--tray` et `MALLOC_ARENA_MAX=2`, registre plugins via `edgedeck-core`).
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.33` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.33` — **refonte de l'onglet Périphériques (cartes unifiées, renommage inline, caméra multi-colonnes animée) & driver HID Stream Deck natif `hidapi-hidraw` asynchrone**.
 
-## Dernier lot livré — Optimisation RAM, propreté QML & packaging natif (`0.8.32`)
-- **`feat/native-polish-ram` → `main`** :
-  - `shell.qml`, `desktop/{main.cpp,QuickshellNative.h,QuickshellNative.cpp}`, `launch.sh`, `scripts/build-all.sh`, `studio/{StudioWindow,StudioCanvasCatalog,StudioProfileAvatar,StudioDeviceArtworkDialog}.qml`, `core/MusicService.qml`, `modules/{music/MusicBackdrop,twitch/TwitchFavoritesService,streamdeck/StreamDeckPagesEditor}.qml`, `widgets/{MusicPlayerWidget,WidgetHost,PluginActionWidget,ObsFilterWidget,ObsSourceWidget,ObsSceneWidget,ObsMacroWidget}.qml`, `docs/{INSTALLATION,ROADMAP_TENOR}.md`.
-  - Validation : build C++ CMake Release (`538 Ko`, 0 warning), `qmllint`, `qmltestrunner` (`136/136` PASS, `2` SKIP audio), `test_i18n`, `test_streamdeck` (`140`), `test_music_player` (`393`), `test_twitch_chat_controller`, `test_edgedeck_core_poc` (`7/7`), `test_camera` (`15/15`) et recette matérielle réelle (0 warning au démarrage, `-183 Mo VmRSS` / `-147 Mo RssAnon` à la fermeture de Studio) **PASS**.
+## Dernier lot livré — Refonte Périphériques & HID Stream Deck `hidraw` asynchrone (`0.8.33`)
+- **`feat/devices-redesign` → `main`** :
+  - `desktop/{CMakeLists.txt,NativeStreamDeckHid.h,NativeStreamDeckHid.cpp,QuickshellNative.h}`, `core/edgedeck-core/src/{StreamDeckModule,SystemHalModule}.tenor`, `plugins/devices/{DevicesView,StudioPage,runtime/DeviceProbe,runtime/DeviceRuntime}.qml`, `modules/streamdeck/{StreamDeck.js,StreamDeckDevicesSection.qml,StreamDeckHardwarePanel.qml,runtime/StreamDeckRuntime.qml}`, `modules/camera/{Camera.js,camera_config.py,runtime/CameraService.qml,ui/CameraDevicesSection.qml,ui/CameraHardwarePanel.qml}`, `studio/{StudioDeviceCard,StudioInlineRename,StudioResponsiveColumns,StudioSegmentedTab,StudioTabHost,StudioWindow}.qml`, `i18n/{en,fr}.js`, `tests/{test_streamdeck.js,test_camera.js,qml/tst_DevicesView.qml}`.
+  - Validation : `test_i18n`, `test_camera` (`7/7`), `test_streamdeck` (`153`), `qmllint`, `qmltestrunner` (`137` PASS, `0` FAIL, `2` SKIP audio offscreen), smoke offscreen `edgedeck-desktop` et recette matérielle réelle (Stream Deck XL + Stream Deck+ + Insta360) **PASS**.
 
-## Lots précédents — `0.8.31` à `0.8.2`
+## Lots précédents — `0.8.32` à `0.8.2`
+- **`0.8.32`** : optimisation RAM (`StudioWindow` paresseux + `trimMemory()`, `-183 Mo VmRSS` à la fermeture), zéro warning QML au démarrage et packaging natif (`./scripts/build-all.sh`, `./launch.sh` natif `--tray`, registre plugins via `edgedeck-core`).
 - **`0.8.31`** : bascule complète zéro-Python au quotidien (`edgedeck-core` 16 modules Tenor : OBS WS v5 complet, chat Twitch IRC, monitoring HAL, plugins registry, DSP SIMD waveforms/LUFS + `edgedeck-desktop` C++/Qt 6 : `NativeStreamDeckHid` `hidapi-libusb` 250 Hz XL + Plus, `NativeMusicLibrary` `libsqlite3` asynchrone + miniatures `SHA-256[:24]` Qt 512 px, `Pipewire.qml` *leading-edge throttle* 0 ms, porte V4L2 caméra). **0 processus Python** au quotidien.
 - **`0.8.30`** : Web Deck PWA interactif 4 onglets (`/deck`) avec pilotage distant (`deck.command`, `core.webdeckInfo`, opt-in LAN `EDGE_WEBDECK_LAN=1`), lanceur **Ouvrir /deck ↗** dans Studio (`GlobalSettings.qml`, EN/FR), acceptation Elgato `VID 0x0fd9` et `--skip-ddc` par défaut (`device_probe.py`).
 - **`0.8.29`** : socle Tenor `edgedeck-core` (14 modules) + hôte natif Qt 6 `edgedeck-desktop` sans Quickshell (tray natif `QSystemTrayIcon`, VU-mètres `libpipewire-0.3` dBFS, HID `libhidapi`, swipe flick fluide sans freeze, monitoring complet `hal.monitor.sample`, volume musical perceptuel, mini-lecteur Bibliothèque Lot C).

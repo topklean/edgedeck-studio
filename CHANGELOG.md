@@ -2,6 +2,19 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.33` (2027-01-01)
+
+### Refonte de l'onglet Périphériques, driver Stream Deck natif `hidapi-hidraw` asynchrone & Insta360 responsive
+- **Refonte UX de l'onglet Périphériques (`plugins/devices/DevicesView.qml`, `studio/StudioDeviceCard.qml`, `studio/StudioSegmentedTab.qml`, `studio/StudioInlineRename.qml`, `studio/StudioResponsiveColumns.qml`)** :
+  - Cartes unifiées de périphériques (Écrans, Stream Deck, Caméras) avec style commun `StudioDeviceCard`, sélection unique transversale, atténuation forte (50 %+) à la désactivation, switch d'activation/désactivation unifié (masquage Pages & Widgets + mise en veille matérielle Stream Deck/Caméra si non utilisée ailleurs), boutons **Scanner** par famille et confirmation via `DeletionDialog` à la suppression.
+  - Renommage inline par icône crayon (`StudioInlineRename`) sur toutes les cartes et dans l'en-tête principal de chaque panneau de configuration, avec suppression des champs de nom et toggles redondants.
+  - Sous-onglets compacts `StudioSegmentedTab` et réorganisation multi-colonnes responsive animée (`StudioResponsiveColumns`) des 3 onglets de la caméra Insta360 (`CameraHardwarePanel.qml`), avec regroupement des sensibilités PTZ dans la carte **PTZ**.
+- **Driver HID Stream Deck natif (`desktop/NativeStreamDeckHid.cpp/.h`, `desktop/CMakeLists.txt`, `modules/streamdeck/`)** :
+  - Bascule par défaut Linux sur `hidapi-hidraw` (`-DEDGEDECK_PREFER_LIBUSB=ON` en option), file d'écriture USB 100 % asynchrone sans blocage GUI, hotplug `/sys/bus/usb/devices` (`0fd9`) sans trafic USB parasite, lecture du serial firmware Gen2 (`0x06`, 32 octets), réconciliation/dédoublonnage pur `SD.reconcilePhysicalDevices()`, persistance fiabilisée de la luminosité dans `streamdecks.json` et extinction noire véritable (`blankDevice()`) à la désactivation.
+- **Caméra Insta360 (`modules/camera/`)** :
+  - Restauration de la détection en ligne (`hal.camera.list`), test vidéo Studio intégré et veille privacy conditionnelle (uniquement si la caméra n'est pas utilisée par une autre application).
+- **Localisation & validation** : clés EN/FR complètes (`i18n/en.js`, `i18n/fr.js`), `test_i18n`, `test_camera` (`7/7`), `test_streamdeck` (`153`), `qmllint`, `qmltestrunner` (`137` PASS, `0` FAIL, `2` SKIP audio offscreen), smoke offscreen `edgedeck-desktop` et validation matérielle réelle (Stream Deck XL + Stream Deck+ + Insta360) **PASS**.
+
 ## `0.8.32` (2027-01-01)
 
 ### Optimisation RAM (`StudioWindow` paresseux), zéro warning QML & packaging natif
