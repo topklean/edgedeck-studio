@@ -50,10 +50,15 @@ constexpr ElgatoModelInfo kElgatoModels[] = {
     { 0x0060, "original",    "Stream Deck Original",    5, 3, 0, 72,  false, false, true  },
     { 0x006d, "original_v2", "Stream Deck Original V2", 5, 3, 0, 72,  true,  false, true  },
     { 0x0080, "mk2",         "Stream Deck MK.2",        5, 3, 0, 72,  true,  false, true  },
+    { 0x00a5, "mk2",         "Stream Deck MK.2",        5, 3, 0, 72,  true,  false, true  },
+    { 0x00b9, "mk2",         "Stream Deck MK.2",        5, 3, 0, 72,  true,  false, true  },
     { 0x0063, "mini",        "Stream Deck Mini",        3, 2, 0, 80,  false, false, false },
     { 0x0090, "mini_v2",     "Stream Deck Mini V2",     3, 2, 0, 80,  false, false, false },
+    { 0x00b3, "mini_v2",     "Stream Deck Mini",        3, 2, 0, 80,  false, false, false },
+    { 0x00b8, "mini_v2",     "Stream Deck Mini",        3, 2, 0, 80,  false, false, false },
     { 0x006c, "xl",          "Stream Deck XL",          8, 4, 0, 96,  true,  false, true  },
     { 0x008f, "xl_v2",       "Stream Deck XL V2",       8, 4, 0, 96,  true,  false, true  },
+    { 0x00ab, "xl_v2",       "Stream Deck XL",          8, 4, 0, 96,  true,  false, true  },
     { 0x0084, "plus",        "Stream Deck +",           4, 2, 4, 120, true,  true,  false },
     { 0x009a, "neo",         "Stream Deck Neo",         4, 2, 0, 96,  true,  false, false },
     { 0x0086, "pedal",       "Stream Deck Pedal",       3, 1, 0, 72,  true,  false, false },
@@ -64,6 +69,16 @@ const ElgatoModelInfo *findModel(unsigned short pid) {
         if (m.pid == pid) return &m;
     }
     return nullptr;
+}
+
+static bool isStreamDeckDevice(const hid_device_info *cur) {
+    if (!cur) return false;
+    if (findModel(cur->product_id) != nullptr) return true;
+    if (cur->product_string) {
+        const QString prod = QString::fromWCharArray(cur->product_string);
+        if (prod.contains(QStringLiteral("Stream Deck"), Qt::CaseInsensitive)) return true;
+    }
+    return false;
 }
 
 static QString readHardwareSerial(hid_device *handle, const ElgatoModelInfo *info, const QString &fallback) {
@@ -252,6 +267,7 @@ QVariantList NativeStreamDeckHid::enumerateDevices() const {
     if (!m_initialized) return result;
     hid_device_info *devs = hid_enumerate(kElgatoVid, 0x0000);
     for (hid_device_info *cur = devs; cur != nullptr; cur = cur->next) {
+        if (!isStreamDeckDevice(cur)) continue;
         result.append(makeDeviceMap(cur));
     }
     if (devs) hid_free_enumeration(devs);
@@ -298,6 +314,7 @@ void NativeStreamDeckHid::monitorLoop() {
 
             hid_device_info *devs = hid_enumerate(kElgatoVid, 0x0000);
             for (hid_device_info *cur = devs; cur != nullptr; cur = cur->next) {
+                if (!isStreamDeckDevice(cur)) continue;
                 QVariantMap m = makeDeviceMap(cur);
                 const QString pathStr = m.value(QStringLiteral("path")).toString();
                 if (pathStr.isEmpty()) continue;
