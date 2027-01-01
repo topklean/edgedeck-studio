@@ -12,6 +12,11 @@ Item {
     property bool autoStart: false
     property var coreDaemon: null
     readonly property bool useCoreMusic: !!(coreDaemon && coreDaemon.ready && Quickshell.env("EDGE_LEGACY_MUSIC") !== "1")
+    onUseCoreMusicChanged: {
+        if (useCoreMusic && workerProc.running && _inFlightCount === 0 && _outboundQueue.length === 0) {
+            idleShutdownTimer.restart()
+        }
+    }
     property int idleShutdownMs: 15000
     readonly property string workerScript: Quickshell.shellDir + "/backend/music_worker.py"
     readonly property bool ready: useCoreMusic || (_workerReady && workerProc.running)
@@ -240,11 +245,11 @@ Item {
         id: idleShutdownTimer
         interval: Math.max(3000, client.idleShutdownMs)
         repeat: false
-        running: !client._shuttingDown && client.useCoreMusic && workerProc.running && client._inFlightCount === 0 && client._outboundQueue.length === 0
         onTriggered: {
             if (client._shuttingDown || !client.useCoreMusic) return
             if (client._inFlightCount > 0 || client._outboundQueue.length > 0) return
             if (workerProc.running) {
+                console.log("[EdgeDeck Music] idle shutdown music_worker.py (libération RAM)")
                 client._workerReady = false
                 try { workerProc.write(JSON.stringify({ id: 0, cmd: "shutdown" }) + "\n") } catch (e) {}
                 workerProc.running = false
