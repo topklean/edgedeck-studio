@@ -31,6 +31,7 @@ Flickable {
 
     readonly property string studioTestOwnerId: "studio_device_test"
     property string cameraSubTab: "control"
+    property string _lastCameraId: ""
     readonly property bool isPreviewOwner: !!(camera && previewCameraId === camera.id && previewOwnerId === studioTestOwnerId && previewMode !== "none")
     readonly property bool directPreviewActive: visible && cameraSubTab === "control" && isPreviewOwner && previewMode === "direct"
     readonly property bool obsPreviewActive: visible && cameraSubTab === "control" && isPreviewOwner && previewMode === "obs"
@@ -61,14 +62,19 @@ Flickable {
         }
     }
     onCameraChanged: {
-        _streamTestErr = ""
-        _diagRequested = false
+        const nextId = camera ? String(camera.id || "") : ""
+        const switchedCamera = nextId !== _lastCameraId
+        _lastCameraId = nextId
+        if (switchedCamera) {
+            _streamTestErr = ""
+            _diagRequested = false
+        }
         if (previewOwnerId === studioTestOwnerId && previewCameraId && (!camera || camera.id !== previewCameraId)) {
             releasePreviewRequested(previewCameraId)
         }
-        if (camera && !camera.online && (cameraSubTab === "control" || cameraSubTab === "image")) {
+        if (camera && (!camera.online || camera.enabled === false) && (cameraSubTab === "control" || cameraSubTab === "image")) {
             cameraSubTab = "profile"
-        } else if (camera && camera.online && cameraSubTab === "profile") {
+        } else if (switchedCamera && camera && camera.online && camera.enabled !== false) {
             cameraSubTab = "control"
         }
     }
@@ -120,10 +126,10 @@ Flickable {
         readonly property var caps: cam && cam.capabilities ? cam.capabilities : ({})
         readonly property var ctrls: cam && cam.controls ? cam.controls : ({})
 
-        // 1. Contextual header
+        // 1. Modern contextual header (title + tags below, zero redundant subtitle)
         Design.EdgeSurface {
             Layout.fillWidth: true
-            implicitHeight: hdrRow.implicitHeight + 22
+            implicitHeight: hdrRow.implicitHeight + 28
             radius: Tokens.cardRadius
             color: scroller.colors.panel
             border.color: scroller.colors.border
@@ -131,77 +137,122 @@ Flickable {
             RowLayout {
                 id: hdrRow
                 anchors.fill: parent
-                anchors.margins: 12
+                anchors.margins: 14
                 spacing: 12
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: 8
                     Text {
                         objectName: "selectedCameraTitle"
                         Layout.fillWidth: true
                         text: panel.cam ? (panel.cam.label || panel.cam.modelName) : "Insta360"
-                        font.pixelSize: 18
+                        font.pixelSize: 21
                         font.bold: true
                         color: scroller.colors.text
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                     }
-                    Text {
+                    Flow {
                         Layout.fillWidth: true
-                        text: panel.cam
-                            ? ((panel.cam.modelName || "Insta360")
-                                + (panel.cam.devicePath ? (" · " + panel.cam.devicePath) : "")
-                                + (panel.cam.productId ? (" · USB " + panel.cam.vendorId + ":" + panel.cam.productId) : ""))
-                            : ""
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
+                        spacing: 6
+                        Rectangle {
+                            radius: 6
+                            implicitHeight: 22
+                            implicitWidth: hdrBadgeTxt.implicitWidth + 14
+                            readonly property string stCode: panel.cam ? String(panel.cam.status || "offline") : "offline"
+                            color: stCode === "free" ? "#1f3d2b"
+                                : stCode === "preview" ? scroller.colors.selected
+                                : stCode === "busy" ? "#4a3316"
+                                : scroller.colors.surface
+                            border.width: 1
+                            border.color: stCode === "free" ? "#34d399"
+                                : stCode === "preview" ? scroller.colors.accent
+                                : stCode === "busy" ? "#f59e0b"
+                                : scroller.colors.border
+                            Text {
+                                id: hdrBadgeTxt
+                                anchors.centerIn: parent
+                                text: Cam.statusLabel(parent.stCode, (k, p, fb) => scroller.tr(k, p, fb))
+                                font.pixelSize: 11
+                                font.bold: true
+                                color: parent.stCode === "free" ? "#6ee7b7"
+                                    : parent.stCode === "preview" ? scroller.colors.accentText
+                                    : parent.stCode === "busy" ? "#fcd34d"
+                                    : scroller.colors.muted
+                                textFormat: Text.PlainText
+                            }
+                        }
+                        Rectangle {
+                            visible: !!(panel.cam && panel.cam.modelName)
+                            radius: 6
+                            implicitHeight: 22
+                            implicitWidth: camModelTag.implicitWidth + 14
+                            color: scroller.colors.surface
+                            border.width: 1
+                            border.color: scroller.colors.border
+                            Text {
+                                id: camModelTag
+                                anchors.centerIn: parent
+                                font.pixelSize: 11
+                                color: scroller.colors.muted
+                                text: panel.cam ? String(panel.cam.modelName || "") : ""
+                                textFormat: Text.PlainText
+                            }
+                        }
+                        Rectangle {
+                            visible: !!(panel.cam && panel.cam.devicePath)
+                            radius: 6
+                            implicitHeight: 22
+                            implicitWidth: camDevTag.implicitWidth + 14
+                            color: scroller.colors.surface
+                            border.width: 1
+                            border.color: scroller.colors.border
+                            Text {
+                                id: camDevTag
+                                anchors.centerIn: parent
+                                font.pixelSize: 11
+                                color: scroller.colors.muted
+                                text: panel.cam ? String(panel.cam.devicePath || "") : ""
+                                textFormat: Text.PlainText
+                            }
+                        }
+                        Rectangle {
+                            visible: !!(panel.cam && panel.cam.productId)
+                            radius: 6
+                            implicitHeight: 22
+                            implicitWidth: camUsbTag.implicitWidth + 14
+                            color: scroller.colors.surface
+                            border.width: 1
+                            border.color: scroller.colors.border
+                            Text {
+                                id: camUsbTag
+                                anchors.centerIn: parent
+                                font.pixelSize: 11
+                                color: scroller.colors.muted
+                                text: panel.cam && panel.cam.productId ? ("USB " + panel.cam.vendorId + ":" + panel.cam.productId) : ""
+                                textFormat: Text.PlainText
+                            }
+                        }
                     }
                 }
 
-                Rectangle {
-                    radius: 8
-                    implicitHeight: 26
-                    implicitWidth: hdrBadgeTxt.implicitWidth + 16
-                    readonly property string stCode: panel.cam ? String(panel.cam.status || "offline") : "offline"
-                    color: stCode === "free" ? "#1f3d2b"
-                        : stCode === "preview" ? scroller.colors.selected
-                        : stCode === "busy" ? "#4a3316"
-                        : scroller.colors.surface
-                    border.width: 1
-                    border.color: stCode === "free" ? "#34d399"
-                        : stCode === "preview" ? scroller.colors.accent
-                        : stCode === "busy" ? "#f59e0b"
-                        : scroller.colors.border
-                    Text {
-                        id: hdrBadgeTxt
-                        anchors.centerIn: parent
-                        text: Cam.statusLabel(parent.stCode, (k, p, fb) => scroller.tr(k, p, fb))
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: parent.stCode === "free" ? "#6ee7b7"
-                            : parent.stCode === "preview" ? scroller.colors.accentText
-                            : parent.stCode === "busy" ? "#fcd34d"
-                            : scroller.colors.muted
-                        textFormat: Text.PlainText
+                RowLayout {
+                    Layout.alignment: Qt.AlignTop
+                    spacing: 8
+                    Studio.StudioButton {
+                        objectName: "cameraPowerToggleBtn"
+                        visible: panel.isOnline && panel.isEnabled && !!panel.caps.xuAvailable
+                        text: panel.st.privacy
+                            ? scroller.tr("camera.power.turnOn", null, "Allumer")
+                            : scroller.tr("camera.power.sleep", null, "Mettre en veille")
+                        highlighted: !panel.st.privacy
+                        onClicked: if (panel.cam) scroller.powerToggled(panel.cam.id, !!panel.st.privacy)
                     }
-                }
-
-                Studio.StudioButton {
-                    objectName: "cameraPowerToggleBtn"
-                    visible: panel.isOnline && panel.isEnabled && !!panel.caps.xuAvailable
-                    text: panel.st.privacy
-                        ? scroller.tr("camera.power.turnOn", null, "Allumer")
-                        : scroller.tr("camera.power.sleep", null, "Mettre en veille")
-                    highlighted: !panel.st.privacy
-                    onClicked: if (panel.cam) scroller.powerToggled(panel.cam.id, !!panel.st.privacy)
-                }
-
-                Studio.StudioButton {
-                    text: scroller.tr("camera.rescan", null, "Scanner")
-                    onClicked: scroller.rescanRequested()
+                    Studio.StudioButton {
+                        text: scroller.tr("camera.rescan", null, "Scanner")
+                        onClicked: scroller.rescanRequested()
+                    }
                 }
             }
         }
@@ -239,20 +290,20 @@ Flickable {
             }
         }
 
-        // Option A: pill sub-tabs bar for Camera details
+        // Modern segmented sub-tabs bar for Camera details
         Rectangle {
             objectName: "cameraSubTabsBar"
             Layout.fillWidth: true
-            implicitHeight: camTabsRow.implicitHeight + 12
+            implicitHeight: camTabsRow.implicitHeight + 10
             radius: 10
-            color: scroller.colors.panel
+            color: scroller.colors.bg
             border.width: 1
             border.color: scroller.colors.border
 
             RowLayout {
                 id: camTabsRow
                 anchors.fill: parent
-                anchors.margins: 6
+                anchors.margins: 5
                 spacing: 6
 
                 Repeater {
@@ -262,16 +313,13 @@ Flickable {
                         { key: "presets", label: scroller.tr("camera.tab.presets", null, "Presets"), needOnline: false },
                         { key: "profile", label: scroller.tr("camera.tab.profile", null, "Profil & Diagnostic"), needOnline: false }
                     ]
-                    delegate: Studio.StudioButton {
+                    delegate: Studio.StudioSegmentedTab {
                         required property var modelData
                         objectName: "cameraSubTab_" + modelData.key
-                        Layout.fillWidth: false
-                        leftPadding: 14
-                        rightPadding: 14
-                        implicitHeight: 34
+                        colors: scroller.colors
                         text: modelData.label
                         enabled: !modelData.needOnline || (panel.isOnline && panel.isEnabled)
-                        highlighted: scroller.cameraSubTab === modelData.key
+                        active: scroller.cameraSubTab === modelData.key
                         onClicked: scroller.cameraSubTab = modelData.key
                     }
                 }
@@ -850,69 +898,127 @@ Flickable {
                     }
                 }
 
-                // Quick PTZ step buttons + readout
-                Flow {
+                // Modern 3x3 Directional PTZ Pad + Vertical Zoom Column
+                Rectangle {
                     Layout.fillWidth: true
-                    spacing: 6
-                    Studio.StudioButton {
-                        implicitWidth: 92
-                        text: scroller.tr("camera.ptz.panMinusBtn", null, "◀ Pan −")
-                        enabled: !!panel.caps.pan
-                        onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", -1)
-                    }
-                    Studio.StudioButton {
-                        implicitWidth: 92
-                        text: scroller.tr("camera.ptz.panPlusBtn", null, "Pan + ▶")
-                        enabled: !!panel.caps.pan
-                        onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", 1)
-                    }
-                    Studio.StudioButton {
-                        implicitWidth: 92
-                        text: scroller.tr("camera.ptz.tiltPlusBtn", null, "▲ Tilt +")
-                        enabled: !!panel.caps.tilt
-                        onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", 1)
-                    }
-                    Studio.StudioButton {
-                        implicitWidth: 92
-                        text: scroller.tr("camera.ptz.tiltMinusBtn", null, "▼ Tilt −")
-                        enabled: !!panel.caps.tilt
-                        onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", -1)
-                    }
-                    Studio.StudioButton {
-                        implicitWidth: 92
-                        text: scroller.tr("camera.ptz.zoomOut", null, "Zoom −")
-                        enabled: !!panel.caps.zoom
-                        onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", -1)
-                    }
-                    Studio.StudioButton {
-                        implicitWidth: 92
-                        text: scroller.tr("camera.ptz.zoomIn", null, "Zoom +")
-                        enabled: !!panel.caps.zoom
-                        onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", 1)
-                    }
-                }
+                    implicitHeight: ptzStudioRow.implicitHeight + 24
+                    radius: 10
+                    color: scroller.colors.surface
+                    border.width: 1
+                    border.color: scroller.colors.border
 
-                Text {
-                    Layout.fillWidth: true
-                    text: scroller.tr("camera.readout.ptz", {
-                        pan: Cam.formatAxisPercent(panel.ctrls.pan, panel.st.pan),
-                        tilt: Cam.formatAxisPercent(panel.ctrls.tilt, panel.st.tilt),
-                        zoom: Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom)
-                    }, "Pan : " + Cam.formatAxisPercent(panel.ctrls.pan, panel.st.pan)
-                        + "  ·  Tilt : " + Cam.formatAxisPercent(panel.ctrls.tilt, panel.st.tilt)
-                        + "  ·  Zoom : " + Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom))
-                    font.pixelSize: 11
-                    color: scroller.colors.muted
-                    textFormat: Text.PlainText
-                }
+                    RowLayout {
+                        id: ptzStudioRow
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        spacing: 18
 
-                Text {
-                    Layout.fillWidth: true
-                    text: scroller.tr("camera.wakeHint", null, "Note : en veille matérielle, la caméra ne s’active que lorsqu’une application (OBS, aperçu…) ouvre le flux vidéo ou que le mode Privacy est désactivé.")
-                    font.pixelSize: 11
-                    color: scroller.colors.muted
-                    wrapMode: Text.Wrap
-                    textFormat: Text.PlainText
+                        // 3x3 Directional Pad
+                        GridLayout {
+                            columns: 3
+                            rowSpacing: 6
+                            columnSpacing: 6
+
+                            Item { Layout.preferredWidth: 44; Layout.preferredHeight: 44 }
+                            Studio.StudioButton {
+                                objectName: "cameraPtzTiltUpBtn"
+                                Layout.preferredWidth: 44; Layout.preferredHeight: 44
+                                text: "▲"
+                                enabled: !!panel.caps.tilt
+                                onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", 1)
+                            }
+                            Item { Layout.preferredWidth: 44; Layout.preferredHeight: 44 }
+
+                            Studio.StudioButton {
+                                objectName: "cameraPtzPanLeftBtn"
+                                Layout.preferredWidth: 44; Layout.preferredHeight: 44
+                                text: "◀"
+                                enabled: !!panel.caps.pan
+                                onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", -1)
+                            }
+                            Studio.StudioButton {
+                                objectName: "cameraPtzCenterBtn"
+                                Layout.preferredWidth: 44; Layout.preferredHeight: 44
+                                text: "⌖"
+                                highlighted: true
+                                onClicked: if (panel.cam) scroller.centerPtzRequested(panel.cam.id)
+                            }
+                            Studio.StudioButton {
+                                objectName: "cameraPtzPanRightBtn"
+                                Layout.preferredWidth: 44; Layout.preferredHeight: 44
+                                text: "▶"
+                                enabled: !!panel.caps.pan
+                                onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", 1)
+                            }
+
+                            Item { Layout.preferredWidth: 44; Layout.preferredHeight: 44 }
+                            Studio.StudioButton {
+                                objectName: "cameraPtzTiltDownBtn"
+                                Layout.preferredWidth: 44; Layout.preferredHeight: 44
+                                text: "▼"
+                                enabled: !!panel.caps.tilt
+                                onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", -1)
+                            }
+                            Item { Layout.preferredWidth: 44; Layout.preferredHeight: 44 }
+                        }
+
+                        // Vertical Zoom Column
+                        ColumnLayout {
+                            spacing: 6
+                            Layout.alignment: Qt.AlignVCenter
+                            Studio.StudioButton {
+                                objectName: "cameraPtzZoomInBtn"
+                                Layout.preferredWidth: 48; Layout.preferredHeight: 44
+                                text: "+"
+                                enabled: !!panel.caps.zoom
+                                onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", 1)
+                            }
+                            Text {
+                                Layout.alignment: Qt.AlignHCenter
+                                text: Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom)
+                                font.pixelSize: 12
+                                font.bold: true
+                                color: scroller.colors.accentText
+                                textFormat: Text.PlainText
+                            }
+                            Studio.StudioButton {
+                                objectName: "cameraPtzZoomOutBtn"
+                                Layout.preferredWidth: 48; Layout.preferredHeight: 44
+                                text: "−"
+                                enabled: !!panel.caps.zoom
+                                onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", -1)
+                            }
+                        }
+
+                        // Live PTZ telemetry readout
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                            spacing: 6
+                            Text {
+                                text: scroller.tr("camera.readout.ptz", {
+                                    pan: Cam.formatAxisPercent(panel.ctrls.pan, panel.st.pan),
+                                    tilt: Cam.formatAxisPercent(panel.ctrls.tilt, panel.st.tilt),
+                                    zoom: Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom)
+                                }, "Pan : " + Cam.formatAxisPercent(panel.ctrls.pan, panel.st.pan)
+                                    + "  ·  Tilt : " + Cam.formatAxisPercent(panel.ctrls.tilt, panel.st.tilt)
+                                    + "  ·  Zoom : " + Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom))
+                                font.pixelSize: 12
+                                font.bold: true
+                                color: scroller.colors.text
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: scroller.tr("camera.wakeHint", null, "Note : en veille matérielle, la caméra ne s’active que lorsqu’une application (OBS, aperçu…) ouvre le flux vidéo ou que le mode Privacy est désactivé.")
+                                font.pixelSize: 11
+                                color: scroller.colors.muted
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                            }
+                        }
+                    }
                 }
 
                 Text {

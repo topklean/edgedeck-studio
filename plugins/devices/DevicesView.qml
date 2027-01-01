@@ -1195,56 +1195,40 @@ Item {
             Layout.minimumWidth: 0
             spacing: 10
 
-            // Contextual header bar for the currently selected display
+            // Modern contextual header bar for the currently selected display (title + tags below, zero redundant text)
             Design.EdgeSurface {
                 Layout.fillWidth: true
-                implicitHeight: headerRow.implicitHeight + 20
+                implicitHeight: headerCol.implicitHeight + 28
                 radius: Tokens.cardRadius
                 color: page.colors.panel
                 border.color: page.colors.border
 
-                RowLayout {
-                    id: headerRow
+                ColumnLayout {
+                    id: headerCol
                     anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 10
+                    anchors.margins: 14
+                    spacing: 8
 
-                    ColumnLayout {
+                    Text {
+                        objectName: "selectedDisplayTitle"
                         Layout.fillWidth: true
-                        spacing: 2
-                        Text {
-                            objectName: "selectedDisplayTitle"
-                            Layout.fillWidth: true
-                            readonly property string customLabel: page.selectedScreenRow ? Devices.displayLabel(page.selectedScreenRow.name, page.activeDisplays) : ""
-                            text: page.selectedScreenRow
-                                ? (customLabel.length > 0
-                                   ? customLabel + " (" + page.selectedScreenRow.name + ")"
-                                   : (page.selectedScreenRow.details && page.selectedScreenRow.details.model
-                                      ? page.selectedScreenRow.details.model + " (" + page.selectedScreenRow.name + ")"
-                                      : page.tr("devices.displayTitleFallback", { name: page.selectedScreenRow.name }, "Écran " + page.selectedScreenRow.name)))
-                                : (page.edge.target ? page.edge.target.details.model : "Corsair XENEON EDGE")
-                            textFormat: Text.PlainText
-                            font.pixelSize: 18
-                            font.bold: true
-                            color: page.colors.text
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: page.selectedIsNonTouch
-                                ? page.tr("devices.headerNonTouch", { cols: page.selectedRecommendedGrid.cols, rows: page.selectedRecommendedGrid.rows }, "Affichage non tactile (pilotable à la souris) · grille adaptée " + page.selectedRecommendedGrid.cols + " × " + page.selectedRecommendedGrid.rows)
-                                : page.realAvailable
-                                  ? page.tr("devices.headerReal", null, "Réglages réels — confirmation obligatoire (20 s). Les capacités non vérifiées restent en lecture seule.")
-                                  : page.tr("devices.headerUnavailable", null, "Réglages réels indisponibles dans cet environnement.")
-                            color: page.selectedIsNonTouch || page.realAvailable ? page.colors.accentText : page.colors.muted
-                            font.pixelSize: 12
-                            wrapMode: Text.Wrap
-                            textFormat: Text.PlainText
-                        }
+                        readonly property string customLabel: page.selectedScreenRow ? Devices.displayLabel(page.selectedScreenRow.name, page.activeDisplays) : ""
+                        text: page.selectedScreenRow
+                            ? (customLabel.length > 0
+                               ? customLabel + " (" + page.selectedScreenRow.name + ")"
+                               : (page.selectedScreenRow.details && page.selectedScreenRow.details.model
+                                  ? page.selectedScreenRow.details.model + " (" + page.selectedScreenRow.name + ")"
+                                  : page.tr("devices.displayTitleFallback", { name: page.selectedScreenRow.name }, "Écran " + page.selectedScreenRow.name)))
+                            : (page.edge.target ? page.edge.target.details.model : "Corsair XENEON EDGE")
+                        textFormat: Text.PlainText
+                        font.pixelSize: 21
+                        font.bold: true
+                        color: page.colors.text
+                        elide: Text.ElideRight
                     }
 
                     Flow {
-                        Layout.alignment: Qt.AlignVCenter
+                        Layout.fillWidth: true
                         spacing: 6
                         StatusBadge {
                             label: page.selectedDisplayDeckEnabled ? page.tr("devices.modeDeckActiveBadge", null, "Mode Deck : Actif") : page.tr("devices.modeDeckInactiveBadge", null, "Mode Deck : Inactif")
@@ -1265,22 +1249,35 @@ Item {
                             tone: "muted"
                         }
                     }
+
+                    // Keep only non-redundant safety note for XENEON EDGE real hardware settings
+                    Text {
+                        Layout.fillWidth: true
+                        visible: !page.selectedIsNonTouch
+                        text: page.realAvailable
+                              ? page.tr("devices.headerReal", null, "Réglages réels — confirmation obligatoire (20 s). Les capacités non vérifiées restent en lecture seule.")
+                              : page.tr("devices.headerUnavailable", null, "Réglages réels indisponibles dans cet environnement.")
+                        color: page.realAvailable ? page.colors.muted : page.colors.muted
+                        font.pixelSize: 12
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                    }
                 }
             }
 
-            // Option A: natural-width pill sub-tabs + compact Edge quick actions (wraps cleanly on narrow widths)
+            // Modern segmented sub-tabs bar + quick actions for ALL displays
             Rectangle {
                 objectName: "displaySubTabsBar"
                 Layout.fillWidth: true
-                implicitHeight: displayTabsFlow.implicitHeight + 12
+                implicitHeight: displayTabsFlow.implicitHeight + 10
                 radius: 10
-                color: page.colors.panel
+                color: page.colors.bg
                 border.width: 1
                 border.color: page.colors.border
 
                 Flow {
                     id: displayTabsFlow
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 5 }
                     spacing: 6
 
                     Repeater {
@@ -1295,14 +1292,13 @@ Item {
                                 { key: "deck", label: page.tr("devices.tab.deck", null, "Deck & Espace") },
                                 { key: "specs", label: page.tr("devices.tab.specs", null, "Fiche & Diagnostic") }
                               ]
-                        delegate: Studio.StudioButton {
+                        delegate: Studio.StudioSegmentedTab {
                             required property var modelData
                             objectName: "displaySubTab_" + modelData.key
-                            leftPadding: 14
-                            rightPadding: 14
+                            colors: page.colors
                             height: 44
                             text: modelData.label
-                            highlighted: page.displaySubTab === modelData.key
+                            active: page.displaySubTab === modelData.key
                             onClicked: {
                                 page.displaySubTab = modelData.key
                                 viewport.contentY = 0
@@ -1316,15 +1312,15 @@ Item {
                         }
                     }
 
-                    // Compact Edge quick actions (never clipped even on narrow windows)
+                    // Quick actions available for ALL displays (Edge-specific actions shown when Edge is selected)
                     Row {
                         id: quickActionsBar
                         objectName: "devicesQuickActionsBar"
-                        visible: page.selectedIsEdge
                         spacing: 4
 
                         QuickActionButton {
                             objectName: "quickPreferredMode"
+                            visible: page.selectedIsEdge
                             width: 44
                             height: 44
                             iconFile: "preferred-mode.svg"
@@ -1336,6 +1332,7 @@ Item {
                         }
                         QuickActionButton {
                             objectName: "quickRotateNext"
+                            visible: page.selectedIsEdge
                             width: 44
                             height: 44
                             iconFile: "rotate-cw.svg"

@@ -130,9 +130,15 @@ public final class StreamDeckModule {
         if (profileDir == None or profileDir.trim().isEmpty()) {
             return new JSONObject().put("ok", false).put("error", "missing_profile_dir");
         }
-        Path cfgPath = Path.of(profileDir.trim()).resolve("streamdeck.json");
+        Path dir = Path.of(profileDir.trim());
+        Path cfgPath = dir.resolve("streamdecks.json");
         if (not Files.exists(cfgPath)) {
-            return new JSONObject().put("ok", true).put("exists", false).put("path", cfgPath.toString());
+            Path legacyPath = dir.resolve("streamdeck.json");
+            if (Files.exists(legacyPath)) {
+                cfgPath = legacyPath;
+            } else {
+                return new JSONObject().put("ok", true).put("exists", false).put("path", cfgPath.toString());
+            }
         }
         try {
             String raw = Files.readString(cfgPath, StandardCharsets.UTF_8);
@@ -157,8 +163,8 @@ public final class StreamDeckModule {
         try {
             Path dir = Path.of(profileDir.trim());
             Files.createDirectories(dir);
-            Path cfgPath = dir.resolve("streamdeck.json");
-            Path tmpPath = dir.resolve("streamdeck.json.tmp");
+            Path cfgPath = dir.resolve("streamdecks.json");
+            Path tmpPath = dir.resolve("streamdecks.json.tmp");
             Files.writeString(tmpPath, config.toString(), StandardCharsets.UTF_8);
             Files.move(tmpPath, cfgPath, new StandardCopyOption[] [StandardCopyOption.REPLACE_EXISTING]);
             return new JSONObject().put("ok", true).put("path", cfgPath.toString());

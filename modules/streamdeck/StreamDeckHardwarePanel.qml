@@ -36,10 +36,10 @@ ColumnLayout {
 
     spacing: 12
 
-    // Contextual header
+    // Modern contextual header (title + tags below, zero redundant subtitle)
     Design.EdgeSurface {
         Layout.fillWidth: true
-        implicitHeight: sdHdrRow.implicitHeight + 22
+        implicitHeight: sdHdrRow.implicitHeight + 28
         radius: Tokens.cardRadius
         color: panel.colors.panel
         border.color: panel.colors.border
@@ -47,38 +47,85 @@ ColumnLayout {
         RowLayout {
             id: sdHdrRow
             anchors.fill: parent
-            anchors.margins: 12
+            anchors.margins: 14
             spacing: 12
 
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 3
+                spacing: 8
                 Text {
                     objectName: "selectedStreamDeckTitle"
                     Layout.fillWidth: true
                     text: panel.device ? (panel.device.label || panel.device.name) : "Stream Deck"
-                    font.pixelSize: 18
+                    font.pixelSize: 21
                     font.bold: true
                     color: panel.colors.text
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
                 }
-                Text {
+                Flow {
                     Layout.fillWidth: true
-                    text: panel.device
-                        ? (panel.device.name + " · " + panel.device.cols + "×" + panel.device.rows + " ("
-                            + panel.tr("streamdeck.keysCount", { count: panel.device.keys }, panel.device.keys + " touches") + ")"
-                            + " · " + panel.device.serial)
-                        : ""
-                    font.pixelSize: 12
-                    color: panel.colors.muted
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
+                    spacing: 6
+                    visible: !!panel.device
+                    Rectangle {
+                        radius: 6
+                        implicitHeight: 22
+                        implicitWidth: sdTypeTag.implicitWidth + 14
+                        color: (panel.device && !panel.device.virtual && panel.device.connected) ? panel.colors.selected : panel.colors.surface
+                        border.width: 1
+                        border.color: (panel.device && !panel.device.virtual && panel.device.connected) ? panel.colors.accent : panel.colors.border
+                        Text {
+                            id: sdTypeTag
+                            anchors.centerIn: parent
+                            font.pixelSize: 11
+                            font.bold: true
+                            color: (panel.device && !panel.device.virtual && panel.device.connected) ? panel.colors.accentText : panel.colors.muted
+                            text: panel.device && panel.device.virtual
+                                ? panel.tr("streamdeck.badge.virtual", null, "Virtuel")
+                                : (panel.device && panel.device.connected
+                                    ? panel.tr("streamdeck.badge.usb", null, "USB")
+                                    : panel.tr("streamdeck.badge.offline", null, "Hors ligne"))
+                            textFormat: Text.PlainText
+                        }
+                    }
+                    Rectangle {
+                        radius: 6
+                        implicitHeight: 22
+                        implicitWidth: sdMatrixTag.implicitWidth + 14
+                        color: panel.colors.surface
+                        border.width: 1
+                        border.color: panel.colors.border
+                        Text {
+                            id: sdMatrixTag
+                            anchors.centerIn: parent
+                            font.pixelSize: 11
+                            color: panel.colors.muted
+                            text: panel.device ? (panel.device.cols + "×" + panel.device.rows + " · " + panel.tr("streamdeck.keysCount", { count: panel.device.keys }, panel.device.keys + " touches")) : ""
+                            textFormat: Text.PlainText
+                        }
+                    }
+                    Rectangle {
+                        radius: 6
+                        implicitHeight: 22
+                        implicitWidth: sdSerialTag.implicitWidth + 14
+                        color: panel.colors.surface
+                        border.width: 1
+                        border.color: panel.colors.border
+                        Text {
+                            id: sdSerialTag
+                            anchors.centerIn: parent
+                            font.pixelSize: 11
+                            color: panel.colors.muted
+                            text: panel.device ? String(panel.device.serial || "") : ""
+                            textFormat: Text.PlainText
+                        }
+                    }
                 }
             }
 
             Studio.StudioButton {
                 objectName: "sdConfigureKeysBtn"
+                Layout.alignment: Qt.AlignTop
                 text: panel.tr("streamdeck.configureKeys", null, "Configurer les touches →")
                 enabled: !!panel.device && panel.device.enabled !== false
                 onClicked: if (panel.device) panel.configureKeysRequested(panel.device.serial)
@@ -119,20 +166,20 @@ ColumnLayout {
         }
     }
 
-    // Option A: pill sub-tabs bar for Stream Deck details
+    // Modern segmented sub-tabs bar for Stream Deck details
     Rectangle {
         objectName: "sdSubTabsBar"
         Layout.fillWidth: true
-        implicitHeight: sdTabsRow.implicitHeight + 12
+        implicitHeight: sdTabsRow.implicitHeight + 10
         radius: 10
-        color: panel.colors.panel
+        color: panel.colors.bg
         border.width: 1
         border.color: panel.colors.border
 
         RowLayout {
             id: sdTabsRow
             anchors.fill: parent
-            anchors.margins: 6
+            anchors.margins: 5
             spacing: 6
 
             Repeater {
@@ -140,15 +187,12 @@ ColumnLayout {
                     { key: "hardware", label: panel.tr("streamdeck.tab.hardware", null, "Matériel & Profil") },
                     { key: "diagnostic", label: panel.tr("streamdeck.tab.diagnostic", null, "Diagnostic") }
                 ]
-                delegate: Studio.StudioButton {
+                delegate: Studio.StudioSegmentedTab {
                     required property var modelData
                     objectName: "sdSubTab_" + modelData.key
-                    Layout.fillWidth: false
-                    leftPadding: 14
-                    rightPadding: 14
-                    implicitHeight: 34
+                    colors: panel.colors
                     text: modelData.label
-                    highlighted: panel.sdSubTab === modelData.key
+                    active: panel.sdSubTab === modelData.key
                     onClicked: panel.sdSubTab = modelData.key
                 }
             }
