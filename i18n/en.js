@@ -397,6 +397,7 @@ var data = {
   "studio.accounts.youtubeAuthAutoOpened": "The Google sign-in page opened in your browser. Approve access to connect your channel (or click below to reopen it).",
   "studio.accounts.youtubeImportDialogTitle": "Import Google client_secret.json file",
   "studio.accounts.youtubeImportJson": "Import client_secret.json…",
+  "studio.accounts.youtubeOpenConsole": "Google Cloud Console ↗",
   "studio.accounts.youtubeImportJsonHint": "Zero copy-paste: import the JSON file downloaded from Google Cloud Console (shared across all your profiles).",
   "studio.accounts.youtubeAuthPreparing": "Preparing Google OAuth authorization…",
   "studio.accounts.openGoogle": "Open Google",

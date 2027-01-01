@@ -636,8 +636,17 @@ Item {
                                     objectName: "youtubeAddAccountButton"
                                     text: panel.youtubeAccounts.length === 0 ? panel.tr("studio.accounts.connectYoutube", null, "Connecter YouTube") : panel.tr("studio.accounts.addAccount", null, "+ Ajouter un compte")
                                     highlighted: true
-                                    enabled: !!panel.youtubeAccount && panel.youtubeAccount.info.configured === true && !panel.youtubeAccount.busy
-                                    onClicked: panel.youtubeAccount.start(panel.youtubeAccount.info.auth_method === "device" ? "add-device" : "add")
+                                    enabled: !!panel.youtubeAccount && !panel.youtubeAccount.busy
+                                    onClicked: {
+                                        if (!panel.youtubeAccount.info || panel.youtubeAccount.info.configured !== true) {
+                                            panel.ytConfigExpanded = true
+                                            if (panel.fileBrowser && typeof panel.fileBrowser.open === "function") {
+                                                panel.browseYoutubeClientJson()
+                                            }
+                                            return
+                                        }
+                                        panel.youtubeAccount.start(panel.youtubeAccount.info.auth_method === "device" ? "add-device" : "add")
+                                    }
                                 }
                                 StudioButton {
                                     text: panel.tr("studio.accounts.refresh", null, "Actualiser")
@@ -752,6 +761,11 @@ Item {
                                         text: panel.tr("studio.accounts.youtubeImportJson", null, "Importer client_secret.json…")
                                         enabled: !!panel.youtubeAccount && !panel.youtubeAccount.busy
                                         onClicked: panel.browseYoutubeClientJson()
+                                    }
+                                    StudioButton {
+                                        objectName: "youtubeOpenConsoleButton"
+                                        text: panel.tr("studio.accounts.youtubeOpenConsole", null, "Google Cloud Console ↗")
+                                        onClicked: Qt.openUrlExternally("https://console.cloud.google.com/apis/credentials")
                                     }
                                     Note {
                                         Layout.fillWidth: true

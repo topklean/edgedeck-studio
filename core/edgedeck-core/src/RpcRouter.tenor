@@ -308,10 +308,12 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
                     params.optString("token", "")));
         }
         if (method.equals("twitch.chat.disconnect")) {
-            return okResp(id, this.twitchChat.disconnect());
+            return okResp(id, this.twitchChat.disconnect(params.optString("channel", "")));
         }
         if (method.equals("twitch.chat.send")) {
-            return okResp(id, this.twitchChat.sendMessage(params.optString("text", "")));
+            return okResp(id, this.twitchChat.sendMessage(
+                    params.optString("channel", ""),
+                    params.optString("text", "")));
         }
         if (method.equals("plugins.discover")) {
             return okResp(id, this.pluginRegistry.discover(

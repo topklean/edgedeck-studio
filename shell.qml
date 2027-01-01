@@ -535,8 +535,8 @@ ShellRoot {
                 const hh = String(now.getHours()).padStart(2, "0")
                 const mm = String(now.getMinutes()).padStart(2, "0")
                 messages.append({
-                    messageId: "",
-                    replySender: "",
+                    messageId: String(data.messageId || ""),
+                    replySender: String(data.replySender || ""),
                     sender: String(data.user || "viewer"),
                     body: String(data.text || ""),
                     stamp: hh + ":" + mm,
@@ -545,6 +545,8 @@ ShellRoot {
                     badgesJson: "[]"
                 })
                 if (messages.count > 100) messages.remove(0)
+            } else if (eventName === "twitch.chat.status" && data && root.chatChannel) {
+                root.chatStatus = data.connected === true ? ("#" + root.chatChannel) : i18nService.t("shell.chatConnecting", null, "Connexion au chat…")
             }
         }
     }
@@ -651,16 +653,19 @@ ShellRoot {
                 const login = primaryAcc ? String(primaryAcc.login || "").toLowerCase() : ""
                 if (needsChat && login) {
                     if (root.chatChannel !== login) {
+                        const prev = root.chatChannel
                         messages.clear()
                         root.chatChannel = login
                         root.chatStatus = i18nService.t("shell.chatConnecting", null, "Connexion au chat…")
+                        if (prev) coreDaemonClient.rpcCall("twitch.chat.disconnect", { channel: prev }, function() {})
                         coreDaemonClient.rpcCall("twitch.chat.connect", { channel: login }, function(r) {
-                            if (r && r.ok) root.chatStatus = "#" + login
+                            if (r && r.ok && r.connected && root.chatChannel === login) root.chatStatus = "#" + login
                         })
                     }
                 } else if (!needsChat && root.chatChannel) {
+                    const prev = root.chatChannel
                     root.chatChannel = ""
-                    coreDaemonClient.rpcCall("twitch.chat.disconnect", {}, function() {})
+                    coreDaemonClient.rpcCall("twitch.chat.disconnect", { channel: prev }, function() {})
                 }
                 return
             }

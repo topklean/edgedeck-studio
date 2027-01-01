@@ -42,25 +42,40 @@ QtObject {
     readonly property ListModel chatMessages: ListModel { id: messages }
 
     function changeChannel() {
+        const prev = chatFor
         messages.clear()
         chatStatus = tr("shell.chatConnecting", "Connexion au chat…")
         chatFor = ""
         chatForKey = ""
+        if (typeof useCoreChat !== "undefined" && useCoreChat && prev && prev.toLowerCase() !== desiredChat.toLowerCase()) {
+            coreDaemon.rpcCall("twitch.chat.disconnect", { channel: prev }, function() {})
+        }
         if (chatProc.running) chatProc.running = false
         chatSync.restart()
     }
     onDesiredKeyChanged: changeChannel()
+    Component.onDestruction: {
+        if (useCoreChat && chatFor && coreDaemon) {
+            coreDaemon.rpcCall("twitch.chat.disconnect", { channel: chatFor }, function() {})
+        }
+    }
 
     function reconcileChat() {
         if (typeof useCoreChat !== "undefined" && useCoreChat) {
             if (chatProc.running) chatProc.running = false
             if (desiredChat && chatForKey !== desiredKey) {
+                const prev = chatFor
                 chatFor = desiredChat
                 chatForKey = desiredKey
                 messages.clear()
                 chatStatus = tr("shell.chatConnecting", "Connexion au chat…")
-                coreDaemon.rpcCall("twitch.chat.connect", { channel: chatFor }, function(r) {
-                    if (r && r.ok) chatStatus = "#" + chatFor
+                if (prev && prev.toLowerCase() !== chatFor.toLowerCase()) {
+                    coreDaemon.rpcCall("twitch.chat.disconnect", { channel: prev }, function() {})
+                }
+                const targetCh = chatFor
+                coreDaemon.rpcCall("twitch.chat.connect", { channel: targetCh }, function(r) {
+                    if (controller.chatFor !== targetCh) return
+                    if (r && r.ok && r.connected) chatStatus = "#" + targetCh
                 })
             }
             return
@@ -109,13 +124,24 @@ QtObject {
         target: controller.coreDaemon
         enabled: controller.useCoreChat
         function onCoreEvent(ev, data) {
-            if (ev !== "twitch.chat.message" || !data) return
+            if (!data) return
+            if (ev === "twitch.chat.status") {
+                if (!controller.chatFor) return
+                if (data.connected === true) {
+                    controller.chatStatus = "#" + controller.chatFor
+                } else {
+                    controller.chatStatus = controller.tr("shell.chatConnecting", "Connexion au chat…")
+                }
+                return
+            }
+            if (ev !== "twitch.chat.message") return
             if (!controller.chatFor || String(data.channel || "").toLowerCase() !== controller.chatFor.toLowerCase()) return
             const now = new Date()
             const hh = String(now.getHours()).padStart(2, "0")
             const mm = String(now.getMinutes()).padStart(2, "0")
             messages.append({
-                messageId: "", replySender: "",
+                messageId: String(data.messageId || ""),
+                replySender: String(data.replySender || ""),
                 sender: String(data.user || "viewer"),
                 body: String(data.text || ""),
                 stamp: hh + ":" + mm,

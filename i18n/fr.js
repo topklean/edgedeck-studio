@@ -397,6 +397,7 @@ var data = {
   "studio.accounts.youtubeAuthAutoOpened": "La page de connexion Google s’est ouverte dans ton navigateur. Valide l’autorisation pour connecter ta chaîne (ou clique ci-dessous pour la rouvrir).",
   "studio.accounts.youtubeImportDialogTitle": "Importer le fichier client_secret.json Google",
   "studio.accounts.youtubeImportJson": "Importer client_secret.json…",
+  "studio.accounts.youtubeOpenConsole": "Google Cloud Console ↗",
   "studio.accounts.youtubeImportJsonHint": "Zéro copier-coller : importe le fichier JSON téléchargé depuis Google Cloud Console (partagé entre tous tes profils).",
   "studio.accounts.youtubeAuthPreparing": "Préparation de l’autorisation Google OAuth…",
   "studio.accounts.openGoogle": "Ouvrir Google",

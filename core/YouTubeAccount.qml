@@ -209,6 +209,10 @@ Item {
             }
         }
         stdout: SplitParser { onRead: line => { try { ytAccount.receive(JSON.parse(line)) } catch (e) {} } }
+        stderr: SplitParser { onRead: line => {
+            const msg = String(line || "").trim()
+            if (msg && !ytAccount.feedback) ytAccount.feedback = msg
+        } }
         onExited: (code, status) => Qt.callLater(ytAccount.finish)
     }
 
