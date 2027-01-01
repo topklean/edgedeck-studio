@@ -10,6 +10,7 @@ Item {
     property var youtubeAccount: null
     property var obsAccount: null
     property var obsState: null
+    property var fileBrowser: null
     property var i18n: null
     property real popupZoom: 1
     property bool active: false
@@ -80,11 +81,33 @@ Item {
         target: panel.obsAccount
         function onInfoChanged() { panel.syncObsFields() }
     }
+    function browseYoutubeClientJson() {
+        if (!fileBrowser || typeof fileBrowser.open !== "function" || !youtubeAccount) return
+        fileBrowser.open({
+            target: "studio",
+            mode: "file",
+            title: panel.tr("studio.accounts.youtubeImportDialogTitle", null, "Importer le fichier client_secret.json Google"),
+            contextKey: "youtube_client_json",
+            extensions: ["json"],
+            thumbnails: false,
+            layout: "list"
+        }, function(pickedPath) {
+            if (pickedPath && panel.youtubeAccount) {
+                panel.youtubeAccount.importConfigFile(String(pickedPath), panel.ytAuthMethodDraft)
+                panel.ytConfigExpanded = false
+            }
+        })
+    }
     Connections {
         target: panel.youtubeAccount
         function onInfoChanged() {
             if (panel.youtubeAccount && panel.youtubeAccount.info && panel.youtubeAccount.info.auth_method) {
                 panel.ytAuthMethodDraft = panel.youtubeAccount.info.auth_method === "device" ? "device" : "browser"
+            }
+        }
+        function onAuthUrlReady(url) {
+            if (panel.active && url) {
+                Qt.openUrlExternally(url)
             }
         }
     }
@@ -640,7 +663,7 @@ Item {
                                     Note {
                                         visible: !panel.youtubeAccount || !panel.youtubeAccount.deviceFlowActive
                                         text: panel.youtubeAccount && panel.youtubeAccount.authUrl
-                                            ? panel.tr("studio.accounts.youtubeAuthPrompt", null, "Ouvre Google dans ton navigateur, choisis la chaîne YouTube voulue et valide l’autorisation. Le retour se fait automatiquement en local.")
+                                            ? panel.tr("studio.accounts.youtubeAuthAutoOpened", null, "La page de connexion Google s’est ouverte dans ton navigateur. Valide l’autorisation pour connecter ta chaîne (ou clique ci-dessous pour la rouvrir).")
                                             : panel.tr("studio.accounts.youtubeAuthPreparing", null, "Préparation de l’autorisation Google OAuth…")
                                     }
                                     Note {
@@ -720,6 +743,21 @@ Item {
                                 visible: !panel.youtubeAccount || !panel.youtubeAccount.info || panel.youtubeAccount.info.configured !== true || panel.ytConfigExpanded
                                 spacing: 10
                                 Rule {}
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 8
+                                    visible: !!panel.fileBrowser
+                                    StudioButton {
+                                        objectName: "youtubeImportJsonButton"
+                                        highlighted: true
+                                        text: panel.tr("studio.accounts.youtubeImportJson", null, "Importer client_secret.json…")
+                                        enabled: !!panel.youtubeAccount && !panel.youtubeAccount.busy
+                                        onClicked: panel.browseYoutubeClientJson()
+                                    }
+                                    Note {
+                                        Layout.fillWidth: true
+                                        text: panel.tr("studio.accounts.youtubeImportJsonHint", null, "Zéro copier-coller : importe le fichier JSON téléchargé depuis Google Cloud Console (partagé entre tous tes profils).")
+                                    }
+                                }
                                 Note {
                                     text: panel.ytAuthMethodDraft === "device"
                                         ? panel.tr("studio.accounts.youtubeGuideDevice", null, "Dans Google Cloud Console : APIs & Services → Activer YouTube Data API v3 → Identifiants → ID client OAuth 2.0 (TV et appareils à saisie limitée). Enregistré localement en mode 600 (youtube-app.json) dans le profil actif.")

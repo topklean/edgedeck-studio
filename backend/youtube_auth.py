@@ -25,7 +25,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from profile_paths import accounts_config_dir
+from profile_paths import accounts_config_dir, studio_root_dir
 
 try:
     from i18n import tr
@@ -46,8 +46,9 @@ DEFAULT_SCOPES = (SCOPE_READ, SCOPE_WRITE)
 _CHANNEL_ID_RE = re.compile(r'^[A-Za-z0-9_-]{4,64}\Z')
 _CLIENT_ID_RE = re.compile(r'^[A-Za-z0-9._-]{8,256}\Z')
 
-# Optional override for isolated unit tests.
+# Optional overrides for isolated unit tests.
 CONFIG_DIR_OVERRIDE: Path | None = None
+GLOBAL_APP_CONFIG_OVERRIDE: Path | None = None
 
 
 class AuthRequired(Exception):
@@ -62,6 +63,14 @@ def config_dir() -> Path:
 
 def app_config_file() -> Path:
     return config_dir() / 'youtube-app.json'
+
+
+def global_app_config_file() -> Path:
+    if GLOBAL_APP_CONFIG_OVERRIDE is not None:
+        return Path(GLOBAL_APP_CONFIG_OVERRIDE)
+    if CONFIG_DIR_OVERRIDE is not None:
+        return Path(CONFIG_DIR_OVERRIDE) / 'youtube-app.json'
+    return studio_root_dir() / 'youtube-app.json'
 
 
 def accounts_file() -> Path:
@@ -141,10 +150,7 @@ def normalize_auth_method(raw) -> str:
     return 'device' if raw == 'device' else 'browser'
 
 
-def load_app_config() -> dict:
-    path = app_config_file()
-    if not path.exists():
-        raise AuthRequired(tr('backend.youtubeAccount.configureApp', 'Application Google OAuth à configurer (Client ID Desktop).'))
+def _read_app_config_at(path: Path) -> dict:
     _check_private_mode(path, tr('backend.youtubeAccount.appPerms', 'youtube-app.json doit être privé (chmod 600).'))
     raw = json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(raw, dict):
@@ -153,6 +159,16 @@ def load_app_config() -> dict:
     client_secret = normalize_client_secret(raw.get('client_secret', ''))
     auth_method = normalize_auth_method(raw.get('auth_method', 'browser'))
     return {'client_id': client_id, 'client_secret': client_secret, 'auth_method': auth_method}
+
+
+def load_app_config() -> dict:
+    local_path = app_config_file()
+    if local_path.exists():
+        return _read_app_config_at(local_path)
+    global_path = global_app_config_file()
+    if global_path != local_path and global_path.exists():
+        return _read_app_config_at(global_path)
+    raise AuthRequired(tr('backend.youtubeAccount.configureApp', 'Application Google OAuth à configurer (Client ID Desktop).'))
 
 
 def save_app_config(client_id: str, client_secret: str, keep_secret: bool = False, auth_method: str | None = None, keep_client_id: bool = False) -> dict:
@@ -168,12 +184,38 @@ def save_app_config(client_id: str, client_secret: str, keep_secret: bool = Fals
         secret = existing.get('client_secret', '')
     method = normalize_auth_method(auth_method if auth_method is not None else existing.get('auth_method', 'browser'))
     payload = {'schemaVersion': 1, 'client_id': cid, 'client_secret': secret, 'auth_method': method}
-    _write_private_json(app_config_file(), payload, '.youtube-app-')
+    target = global_app_config_file()
+    _write_private_json(target, payload, '.youtube-app-')
+    # Keep profile-local override in sync if one already exists.
+    local_path = app_config_file()
+    if local_path != target and local_path.exists():
+        _write_private_json(local_path, payload, '.youtube-app-')
     return {'client_id': cid, 'client_secret': secret, 'auth_method': method}
+
+
+def import_google_client_json(file_path: str, auth_method: str | None = None) -> dict:
+    if not isinstance(file_path, str) or not file_path.strip():
+        raise ValueError(tr('backend.youtubeAccount.importInvalidFile', 'Fichier JSON Google Cloud invalide ou introuvable.'))
+    src = Path(file_path.strip()).expanduser()
+    if not src.is_file() or src.stat().st_size > 262144:
+        raise ValueError(tr('backend.youtubeAccount.importInvalidFile', 'Fichier JSON Google Cloud invalide ou introuvable.'))
+    try:
+        raw = json.loads(src.read_text(encoding='utf-8'))
+    except Exception:
+        raise ValueError(tr('backend.youtubeAccount.importInvalidJson', 'Impossible de lire ce fichier JSON Google Cloud.')) from None
+    if not isinstance(raw, dict):
+        raise ValueError(tr('backend.youtubeAccount.importInvalidJson', 'Impossible de lire ce fichier JSON Google Cloud.'))
+    block = raw.get('installed') or raw.get('web') or raw
+    if not isinstance(block, dict):
+        raise ValueError(tr('backend.youtubeAccount.importInvalidJson', 'Impossible de lire ce fichier JSON Google Cloud.'))
+    cid = block.get('client_id', '')
+    secret = block.get('client_secret', '')
+    return save_app_config(cid, secret, keep_secret=False, auth_method=auth_method)
 
 
 def clear_app_config():
     app_config_file().unlink(missing_ok=True)
+    global_app_config_file().unlink(missing_ok=True)
 
 
 def load_accounts_store() -> dict:

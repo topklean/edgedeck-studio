@@ -280,6 +280,7 @@ FloatingWindow {
                     popupZoom: win.uiScale
                     anchors.fill:parent; anchors.margins:12
                     visible:win.accountsTab; account:win.service.twitchAccount; youtubeAccount:win.service.youtubeAccount; obsAccount:win.service.obsAccount; obsState:win.service.obs
+                    fileBrowser: win.service ? win.service.fileBrowser : null
                     active:win.accountsTab && win.visible
                     onObsReconnectRequested: win.service.reconnectObs()
                     onManageFavoritesRequested: accountId => win.openFavoriteManager(accountId)

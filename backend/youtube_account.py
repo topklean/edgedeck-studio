@@ -145,6 +145,19 @@ def save_config_from_payload(payload: dict) -> dict:
     return result
 
 
+def import_config_from_payload(payload: dict) -> dict:
+    if not isinstance(payload, dict):
+        raise ValueError(tr('backend.youtubeAccount.importInvalidFile', 'Fichier JSON Google Cloud invalide ou introuvable.'))
+    with auth.account_lock():
+        auth.import_google_client_json(
+            payload.get('path', ''),
+            auth_method=payload.get('auth_method'),
+        )
+    result = inspect()
+    result['feedback'] = tr('backend.youtubeAccount.configImported', 'Fichier Google OAuth importé et enregistré (mode 600, partagé entre profils).')
+    return result
+
+
 def clear_config() -> dict:
     with auth.account_lock():
         auth.clear_app_config()
@@ -189,6 +202,10 @@ def main(argv=None) -> int:
             raw = sys.stdin.readline()
             payload = json.loads(raw) if raw.strip() else {}
             emit(save_config_from_payload(payload))
+        elif operation == ['import-config']:
+            raw = sys.stdin.readline()
+            payload = json.loads(raw) if raw.strip() else {}
+            emit(import_config_from_payload(payload))
         elif operation == ['clear-config']:
             emit(clear_config())
         elif operation in (['authorize'], ['add'], ['authorize-device'], ['add-device'], ['disconnect']):

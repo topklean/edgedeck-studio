@@ -31,6 +31,7 @@ class TestYouTubeAccount(unittest.TestCase):
 
     def tearDown(self):
         youtube_auth.CONFIG_DIR_OVERRIDE = None
+        youtube_auth.GLOBAL_APP_CONFIG_OVERRIDE = None
         self._tmp.cleanup()
 
     def test_save_config_mode_600_and_never_leaks_secret(self):
@@ -199,6 +200,41 @@ class TestYouTubeAccount(unittest.TestCase):
             self.assertEqual(info['channel_id'], 'UC_device_chan_99')
             self.assertEqual(info['handle'], '@tvchan')
             self.assertEqual(events, [{'type': 'device', 'code': 'ABCD-EFGH', 'url': 'https://www.google.com/device'}])
+
+    def test_import_google_client_json_shared_globally_with_isolated_accounts(self):
+        global_app = self.base / 'youtube-app.json'
+        youtube_auth.GLOBAL_APP_CONFIG_OVERRIDE = global_app
+
+        src = self.base / 'client_secret_google.json'
+        src.write_text(json.dumps({
+            'installed': {
+                'client_id': '55555555-imported.apps.googleusercontent.com',
+                'client_secret': 'GOCSPX-imported-secret',
+                'auth_uri': 'https://accounts.google.com/o/oauth2/auth',
+            }
+        }), encoding='utf-8')
+
+        res = youtube_account.import_config_from_payload({'path': str(src), 'auth_method': 'browser'})
+        self.assertTrue(res['configured'])
+        self.assertTrue(res['has_secret'])
+        self.assertNotIn('GOCSPX-imported-secret', json.dumps(res))
+        self.assertEqual(stat.S_IMODE(global_app.stat().st_mode), 0o600)
+
+        # Save a connected account in profile A
+        cfg = youtube_auth.load_app_config()
+        youtube_auth.save_account_token(
+            'UC_profile_a_only',
+            'Profile A Channel',
+            '@profa',
+            {'access_token': 'tok-a', 'refresh_token': 'ref-a', 'expires_in': 3600},
+            cfg,
+        )
+
+        # Switch to profile B: app config is shared (configured=True), but accounts are strictly isolated (empty)!
+        youtube_auth.CONFIG_DIR_OVERRIDE = self.profile_b
+        res_b = youtube_account.inspect()
+        self.assertTrue(res_b['configured'])
+        self.assertEqual(res_b['accounts'], [])
 
 
 if __name__ == '__main__':

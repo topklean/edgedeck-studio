@@ -37,6 +37,7 @@ Item {
     property string feedback: ""
     property int revision: 0
     property var pendingPayload: null
+    signal authUrlReady(string url)
     readonly property bool busy: operation !== ""
     readonly property bool authorizing: operation === "authorize" || operation === "add" || operation === "authorize-device" || operation === "add-device"
     readonly property bool deviceFlowActive: operation === "authorize-device" || operation === "add-device" || (authorizing && info && info.auth_method === "device")
@@ -95,10 +96,10 @@ Item {
 
     function start(mode, arg) {
         if (busy) return
-        if (mode !== "status" && mode !== "save-config" && mode !== "clear-config" && mode !== "authorize" && mode !== "add" && mode !== "authorize-device" && mode !== "add-device" && mode !== "disconnect") return
-        const isConfigOp = (mode === "save-config" || mode === "clear-config")
+        if (mode !== "status" && mode !== "save-config" && mode !== "import-config" && mode !== "clear-config" && mode !== "authorize" && mode !== "add" && mode !== "authorize-device" && mode !== "add-device" && mode !== "disconnect") return
+        const isConfigOp = (mode === "save-config" || mode === "import-config" || mode === "clear-config")
         const target = !isConfigOp && typeof arg === "string" && /^[A-Za-z0-9_-]{4,64}$/.test(arg) ? arg : ""
-        pendingPayload = (mode === "save-config" && arg && typeof arg === "object") ? arg : null
+        pendingPayload = ((mode === "save-config" || mode === "import-config") && arg && typeof arg === "object") ? arg : null
         if (mode !== "status") {
             changing = true
             revision++
@@ -112,7 +113,7 @@ Item {
         }
         operation = mode
         gotResult = false
-        worker.stdinEnabled = (mode === "save-config")
+        worker.stdinEnabled = (mode === "save-config" || mode === "import-config")
         const args = ["python3", "-u", Quickshell.shellDir + "/backend/youtube_account.py", mode]
         if (target && (mode === "authorize" || mode === "authorize-device" || mode === "disconnect")) args.push(target)
         worker.command = args
@@ -127,6 +128,13 @@ Item {
             client_secret: String(clientSecret || ""),
             keep_secret: keepSecret === true,
             keep_client_id: keepClientId === true,
+            auth_method: authMethod === "device" ? "device" : "browser"
+        })
+    }
+
+    function importConfigFile(filePath, authMethod) {
+        start("import-config", {
+            path: String(filePath || ""),
             auth_method: authMethod === "device" ? "device" : "browser"
         })
     }
@@ -146,6 +154,7 @@ Item {
         if (!data || typeof data !== "object") return
         if (data.type === "auth_url" && authorizing && typeof data.url === "string" && data.url.indexOf("https://accounts.google.com/") === 0) {
             authUrl = data.url
+            authUrlReady(data.url)
         } else if (data.type === "device" && authorizing && typeof data.code === "string" && /^[A-Z0-9-]{4,32}$/i.test(data.code)) {
             deviceCode = data.code
             verificationUrl = (typeof data.url === "string" && data.url.indexOf("https://") === 0) ? data.url : "https://www.google.com/device"
@@ -194,7 +203,7 @@ Item {
     Process {
         id: worker
         onStarted: {
-            if (ytAccount.operation === "save-config" && ytAccount.pendingPayload) {
+            if ((ytAccount.operation === "save-config" || ytAccount.operation === "import-config") && ytAccount.pendingPayload) {
                 write(JSON.stringify(ytAccount.pendingPayload) + "\n")
                 ytAccount.pendingPayload = null
             }
