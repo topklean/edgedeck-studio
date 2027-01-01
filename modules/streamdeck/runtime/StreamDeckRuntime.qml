@@ -237,10 +237,16 @@ Singleton {
                     runtime.config = SD.normalizeConfig(resp.result.config)
                     runtime.configLoaded = true
                     runtime.configRevision += 1
+                    if (runtime.useNativeHid && Array.isArray(runtime.physicalDevices) && runtime.physicalDevices.length > 0) {
+                        runtime._reconcilePhysicalDevices(runtime.physicalDevices)
+                    }
                     runtime._ensureWeatherKeysFetched(false)
                     runtime.scheduleSyncKeys()
                 } else {
                     runtime.configLoaded = true
+                    if (runtime.useNativeHid && Array.isArray(runtime.physicalDevices) && runtime.physicalDevices.length > 0) {
+                        runtime._reconcilePhysicalDevices(runtime.physicalDevices)
+                    }
                     runtime._ensureWeatherKeysFetched(false)
                     runtime.scheduleSyncKeys()
                 }
@@ -2221,7 +2227,8 @@ Singleton {
         let nextCfg = runtime.config
         for (let i = 0; i < list.length; ++i) {
             const d = list[i]
-            if (d && d.serial && d.supported !== false && (!nextCfg.devices || !nextCfg.devices[d.serial])) {
+            if (!d || !d.serial || d.supported === false) continue
+            if (!nextCfg.devices || !nextCfg.devices[d.serial]) {
                 // Migrate legacy python-elgato-streamdeck truncated serials (e.g. Stream Deck + "8L1A01793" -> "EL18L1A01793")
                 let migratedFrom = ""
                 if (nextCfg.devices) {
@@ -2244,6 +2251,20 @@ Singleton {
                 } else {
                     nextCfg = SD.ensureDeviceConfig(nextCfg, d.serial, d.model, d.name, false)
                     changed = true
+                }
+            } else if (nextCfg.devices) {
+                // Deduplicate any stale truncated legacy serial that coexists with the full serial
+                const keys = Object.keys(nextCfg.devices)
+                for (let m = 0; m < keys.length; ++m) {
+                    const oldSer = keys[m]
+                    const oldDev = nextCfg.devices[oldSer]
+                    if (oldSer && oldSer.length >= 8 && oldSer !== d.serial && d.serial.endsWith(oldSer)
+                            && oldDev && oldDev.model === d.model && !oldDev.virtual) {
+                        const nextDevs = Object.assign({}, nextCfg.devices)
+                        delete nextDevs[oldSer]
+                        nextCfg = Object.assign({}, nextCfg, { devices: nextDevs })
+                        changed = true
+                    }
                 }
             }
         }

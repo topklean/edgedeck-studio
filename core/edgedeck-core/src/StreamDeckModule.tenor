@@ -132,13 +132,13 @@ public final class StreamDeckModule {
         }
         Path dir = Path.of(profileDir.trim());
         Path cfgPath = dir.resolve("streamdecks.json");
-        if (not Files.exists(cfgPath)) {
-            Path legacyPath = dir.resolve("streamdeck.json");
-            if (Files.exists(legacyPath)) {
-                cfgPath = legacyPath;
-            } else {
-                return new JSONObject().put("ok", true).put("exists", false).put("path", cfgPath.toString());
-            }
+        Path legacyPath = dir.resolve("streamdeck.json");
+        // Prefer legacy streamdeck.json if still present (written by 0.8.31-0.8.32);
+        // saveConfig migrates it to streamdecks.json and removes streamdeck.json.
+        if (Files.exists(legacyPath)) {
+            cfgPath = legacyPath;
+        } else if (not Files.exists(cfgPath)) {
+            return new JSONObject().put("ok", true).put("exists", false).put("path", cfgPath.toString());
         }
         try {
             String raw = Files.readString(cfgPath, StandardCharsets.UTF_8);
@@ -167,6 +167,13 @@ public final class StreamDeckModule {
             Path tmpPath = dir.resolve("streamdecks.json.tmp");
             Files.writeString(tmpPath, config.toString(), StandardCharsets.UTF_8);
             Files.move(tmpPath, cfgPath, new StandardCopyOption[] [StandardCopyOption.REPLACE_EXISTING]);
+            Path legacyPath = dir.resolve("streamdeck.json");
+            if (Files.exists(legacyPath)) {
+                try {
+                    Files.deleteIfExists(legacyPath);
+                } catch (Exception ignoredDel) {
+                }
+            }
             return new JSONObject().put("ok", true).put("path", cfgPath.toString());
         } catch (Exception e) {
             return new JSONObject().put("ok", false).put("error", safeMsg(e));
