@@ -2252,14 +2252,18 @@ Singleton {
                     nextCfg = SD.ensureDeviceConfig(nextCfg, d.serial, d.model, d.name, false)
                     changed = true
                 }
-            } else if (nextCfg.devices) {
-                // Deduplicate any stale truncated legacy serial that coexists with the full serial
+            }
+            if (nextCfg.devices) {
+                // Clean up corrupted / garbage non-virtual serials for the same model
+                // (e.g. USB sysfs paths like "8-5.2:1.0" or 1-char HID report artifacts like "S" / combining marks)
                 const keys = Object.keys(nextCfg.devices)
                 for (let m = 0; m < keys.length; ++m) {
                     const oldSer = keys[m]
                     const oldDev = nextCfg.devices[oldSer]
-                    if (oldSer && oldSer.length >= 8 && oldSer !== d.serial && d.serial.endsWith(oldSer)
-                            && oldDev && oldDev.model === d.model && !oldDev.virtual) {
+                    if (!oldSer || oldSer === d.serial || !oldDev || oldDev.virtual || oldDev.model !== d.model) continue
+                    const isGarbageSerial = oldSer.length < 6 || /[^A-Za-z0-9]/.test(oldSer)
+                    const isTruncatedDup = nextCfg.devices[d.serial] && oldSer.length >= 8 && d.serial.endsWith(oldSer)
+                    if (isGarbageSerial || isTruncatedDup) {
                         const nextDevs = Object.assign({}, nextCfg.devices)
                         delete nextDevs[oldSer]
                         nextCfg = Object.assign({}, nextCfg, { devices: nextDevs })

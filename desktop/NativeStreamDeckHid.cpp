@@ -81,8 +81,42 @@ static bool isStreamDeckDevice(const hid_device_info *cur) {
     return false;
 }
 
+static bool isValidUsbSerial(const QString &s) {
+    if (s.size() < 6 || s.size() > 32) return false;
+    for (QChar ch : s) {
+        const ushort u = ch.unicode();
+        const bool alnum = (u >= '0' && u <= '9') || (u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z');
+        if (!alnum) return false;
+    }
+    return true;
+}
+
+static QString extractAsciiSerial(const unsigned char *buf, int start, int len) {
+    int i = start;
+    // Skip any leading report length / header bytes (e.g. 0x0c / 0x0e on Gen2/Plus)
+    while (i < len && i < start + 6) {
+        const unsigned char c = buf[i];
+        const bool alnum = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        if (alnum) break;
+        ++i;
+    }
+    QByteArray out;
+    while (i < len) {
+        const unsigned char c = buf[i];
+        if (c == 0) break;
+        const bool alnum = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        if (!alnum) break;
+        out.append(static_cast<char>(c));
+        ++i;
+    }
+    return QString::fromLatin1(out);
+}
+
 static QString readHardwareSerial(hid_device *handle, const ElgatoModelInfo *info, const QString &fallback) {
-    if (!handle) return fallback;
+    // Prefer the clean USB descriptor serial from hid_enumerate when valid.
+    const QString cleanFallback = fallback.trimmed();
+    if (isValidUsbSerial(cleanFallback)) return cleanFallback;
+    if (!handle) return cleanFallback;
     const bool gen2 = (!info || info->gen2);
     unsigned char buf[32];
     std::memset(buf, 0, sizeof(buf));
@@ -91,24 +125,18 @@ static QString readHardwareSerial(hid_device *handle, const ElgatoModelInfo *inf
         buf[1] = 0x06;
         const int n = hid_get_feature_report(handle, buf, sizeof(buf));
         if (n > 2) {
-            QByteArray raw(reinterpret_cast<const char *>(buf + 2), n - 2);
-            const int nul = raw.indexOf('\0');
-            if (nul >= 0) raw.truncate(nul);
-            const QString s = QString::fromLatin1(raw).trimmed();
-            if (!s.isEmpty()) return s;
+            const QString s = extractAsciiSerial(buf, 2, n);
+            if (isValidUsbSerial(s)) return s;
         }
     } else {
         buf[0] = 0x03;
         const int n = hid_get_feature_report(handle, buf, 17);
         if (n > 5) {
-            QByteArray raw(reinterpret_cast<const char *>(buf + 5), n - 5);
-            const int nul = raw.indexOf('\0');
-            if (nul >= 0) raw.truncate(nul);
-            const QString s = QString::fromLatin1(raw).trimmed();
-            if (!s.isEmpty()) return s;
+            const QString s = extractAsciiSerial(buf, 5, n);
+            if (isValidUsbSerial(s)) return s;
         }
     }
-    return fallback;
+    return cleanFallback;
 }
 
 struct OpenHidDevice {
