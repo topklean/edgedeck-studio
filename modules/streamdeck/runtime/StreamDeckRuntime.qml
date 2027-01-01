@@ -2174,6 +2174,56 @@ Singleton {
         stderr: SplitParser { onRead: line => {} }
     }
 
+    onConfigLoadedChanged: {
+        if (configLoaded && useNativeHid && Array.isArray(physicalDevices) && physicalDevices.length > 0) {
+            _reconcilePhysicalDevices(physicalDevices)
+        }
+    }
+
+    function _reconcilePhysicalDevices(list) {
+        if (!runtime.configLoaded || !Array.isArray(list)) return
+        let changed = false
+        let nextCfg = runtime.config
+        for (let i = 0; i < list.length; ++i) {
+            const d = list[i]
+            if (d && d.serial && d.supported !== false && (!nextCfg.devices || !nextCfg.devices[d.serial])) {
+                // Migrate legacy python-elgato-streamdeck truncated serials (e.g. Stream Deck + "8L1A01793" -> "EL18L1A01793")
+                let migratedFrom = ""
+                if (nextCfg.devices) {
+                    const keys = Object.keys(nextCfg.devices)
+                    for (let m = 0; m < keys.length; ++m) {
+                        const oldSer = keys[m]
+                        const oldDev = nextCfg.devices[oldSer]
+                        if (oldSer && oldSer.length >= 8 && oldSer !== d.serial && d.serial.endsWith(oldSer) && oldDev && oldDev.model === d.model) {
+                            migratedFrom = oldSer
+                            break
+                        }
+                    }
+                }
+                if (migratedFrom) {
+                    const nextDevs = Object.assign({}, nextCfg.devices)
+                    nextDevs[d.serial] = Object.assign({}, nextDevs[migratedFrom], { serial: d.serial })
+                    delete nextDevs[migratedFrom]
+                    nextCfg = Object.assign({}, nextCfg, { devices: nextDevs })
+                    changed = true
+                } else {
+                    nextCfg = SD.ensureDeviceConfig(nextCfg, d.serial, d.model, d.name, false)
+                    changed = true
+                }
+            }
+        }
+        if (changed) runtime._commitConfig(nextCfg)
+        else runtime.configRevision += 1
+        for (let j = 0; j < list.length; ++j) {
+            const d = list[j]
+            if (d && d.serial && d.supported !== false) {
+                const cfg = runtime.config.devices && runtime.config.devices[d.serial]
+                if (cfg) runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: cfg.brightness })
+            }
+        }
+        runtime.scheduleSyncKeys()
+    }
+
     // Native C++ libhidapi event receiver (zero-Python Stream Deck HID)
     Connections {
         target: Quickshell
@@ -2188,25 +2238,11 @@ Singleton {
             }
             console.log("[EdgeDeck StreamDeck] native devices:", list.length, list.map(d => d.serial + "(" + d.model + ")").join(", "))
             runtime.physicalDevices = list
-            let changed = false
-            let nextCfg = runtime.config
-            for (let i = 0; i < list.length; ++i) {
-                const d = list[i]
-                if (d && d.serial && d.supported !== false && (!nextCfg.devices || !nextCfg.devices[d.serial])) {
-                    nextCfg = SD.ensureDeviceConfig(nextCfg, d.serial, d.model, d.name, false)
-                    changed = true
-                }
+            if (runtime.configLoaded) {
+                runtime._reconcilePhysicalDevices(list)
+            } else {
+                runtime.configRevision += 1
             }
-            if (changed) runtime._commitConfig(nextCfg)
-            else runtime.configRevision += 1
-            for (let j = 0; j < list.length; ++j) {
-                const d = list[j]
-                if (d && d.serial && d.supported !== false) {
-                    const cfg = runtime.config.devices && runtime.config.devices[d.serial]
-                    if (cfg) runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: cfg.brightness })
-                }
-            }
-            runtime.scheduleSyncKeys()
         }
         function onStreamDeckKeyEvent(serial, keyIndex, pressed) {
             if (pressed === true && serial) runtime.triggerKey(String(serial), Number(keyIndex))
