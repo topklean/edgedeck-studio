@@ -169,10 +169,10 @@ Popup {
         close()
     }
 
+    parent: Overlay.overlay
     modal: true
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    anchors.centerIn: Overlay.overlay
     width: Math.min(Math.round(660 * uiScale), Math.max(420, (Overlay.overlay ? Overlay.overlay.width : 660) - 48))
     height: Math.min(Math.round(650 * uiScale), Math.max(420, (Overlay.overlay ? Overlay.overlay.height : 650) - 48))
     padding: 0
@@ -193,24 +193,32 @@ Popup {
         anchors.margins: Math.round(16 * dlg.uiScale)
         spacing: Math.round(10 * dlg.uiScale)
 
-        RowLayout {
+        Item {
             Layout.fillWidth: true
-            spacing: Math.round(8 * dlg.uiScale)
-            Text {
-                Layout.fillWidth: true
-                text: dlg.editingId
-                    ? dlg.tr("studio.themes.editorEditTitle", null, "Modifier le thème personnalisé")
-                    : dlg.tr("studio.themes.editorCreateTitle", null, "Créer un thème personnalisé")
-                font.pixelSize: Math.round(17 * dlg.uiScale)
-                font.bold: true
-                color: dlg.editorColors.text
-                elide: Text.ElideRight
+            implicitHeight: Math.round(34 * dlg.uiScale)
+            StudioDialogDragHandle {
+                anchors.fill: parent
+                dialog: dlg
             }
-            StudioButton {
-                text: "✕"
-                implicitWidth: Math.round(32 * dlg.uiScale)
-                implicitHeight: Math.round(32 * dlg.uiScale)
-                onClicked: dlg.close()
+            RowLayout {
+                anchors.fill: parent
+                spacing: Math.round(8 * dlg.uiScale)
+                Text {
+                    Layout.fillWidth: true
+                    text: dlg.editingId
+                        ? dlg.tr("studio.themes.editorEditTitle", null, "Modifier le thème personnalisé")
+                        : dlg.tr("studio.themes.editorCreateTitle", null, "Créer un thème personnalisé")
+                    font.pixelSize: Math.round(17 * dlg.uiScale)
+                    font.bold: true
+                    color: dlg.editorColors.text
+                    elide: Text.ElideRight
+                }
+                StudioButton {
+                    text: "✕"
+                    implicitWidth: Math.round(32 * dlg.uiScale)
+                    implicitHeight: Math.round(32 * dlg.uiScale)
+                    onClicked: dlg.close()
+                }
             }
         }
 

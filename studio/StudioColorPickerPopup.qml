@@ -77,7 +77,6 @@ Popup {
     modal: true
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    anchors.centerIn: Overlay.overlay
     width: Math.min(Math.round(332 * uiScale), Math.max(260, (Overlay.overlay ? Overlay.overlay.width : 332) - 32))
     padding: 0
     z: 10050
@@ -97,27 +96,35 @@ Popup {
         anchors.margins: Math.round(14 * picker.uiScale)
         spacing: Math.round(10 * picker.uiScale)
 
-        RowLayout {
+        Item {
             Layout.fillWidth: true
             Layout.leftMargin: Math.round(14 * picker.uiScale)
             Layout.rightMargin: Math.round(14 * picker.uiScale)
             Layout.topMargin: Math.round(12 * picker.uiScale)
-            spacing: Math.round(8 * picker.uiScale)
-            Text {
-                Layout.fillWidth: true
-                text: picker.title || picker.tr("studio.colorPicker.title", null, "Sélecteur de couleur")
-                font.pixelSize: Math.round(15 * picker.uiScale)
-                font.bold: true
-                color: picker.editorColors.text
-                elide: Text.ElideRight
+            implicitHeight: Math.round(32 * picker.uiScale)
+            StudioDialogDragHandle {
+                anchors.fill: parent
+                dialog: picker
             }
-            StudioButton {
-                text: "✕"
-                implicitWidth: Math.round(30 * picker.uiScale)
-                implicitHeight: Math.round(30 * picker.uiScale)
-                leftPadding: 4
-                rightPadding: 4
-                onClicked: picker.close()
+            RowLayout {
+                anchors.fill: parent
+                spacing: Math.round(8 * picker.uiScale)
+                Text {
+                    Layout.fillWidth: true
+                    text: picker.title || picker.tr("studio.colorPicker.title", null, "Sélecteur de couleur")
+                    font.pixelSize: Math.round(15 * picker.uiScale)
+                    font.bold: true
+                    color: picker.editorColors.text
+                    elide: Text.ElideRight
+                }
+                StudioButton {
+                    text: "✕"
+                    implicitWidth: Math.round(30 * picker.uiScale)
+                    implicitHeight: Math.round(30 * picker.uiScale)
+                    leftPadding: 4
+                    rightPadding: 4
+                    onClicked: picker.close()
+                }
             }
         }
 

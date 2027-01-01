@@ -47,10 +47,10 @@ Popup {
     property bool feedbackError: false
     property var feedbackWarnings: []
 
+    parent: Overlay.overlay
     modal: true
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    anchors.centerIn: Overlay.overlay
     width: Math.min(Math.round(760 * uiScale), Math.max(360, (Overlay.overlay ? Overlay.overlay.width : 960) - 36))
     height: Math.min(Math.round(640 * uiScale), Math.max(320, (Overlay.overlay ? Overlay.overlay.height : 760) - 36))
     padding: 0
@@ -323,32 +323,41 @@ Popup {
                 Layout.margins: 20
                 spacing: 14
 
-                // Header + mode Copy / Move toggle
-                RowLayout {
+                // Header + mode Copy / Move toggle (draggable)
+                Item {
                     Layout.fillWidth: true
-                    spacing: 12
-                    Text {
-                        Layout.fillWidth: true
-                        text: dlg.tr("studio.transfer.title", null, "Transférer des éléments entre profils")
-                        color: dlg.editorColors.text
-                        font.pixelSize: 20
-                        font.bold: true
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
+                    implicitHeight: transferHeaderRow.implicitHeight
+                    StudioDialogDragHandle {
+                        anchors.fill: parent
+                        dialog: dlg
                     }
                     RowLayout {
-                        spacing: 6
-                        StudioButton {
-                            objectName: "transferModeCopyButton"
-                            text: dlg.tr("studio.transfer.copy", null, "Copier")
-                            highlighted: dlg.mode === "copy"
-                            onClicked: dlg.mode = "copy"
+                        id: transferHeaderRow
+                        anchors.fill: parent
+                        spacing: 12
+                        Text {
+                            Layout.fillWidth: true
+                            text: dlg.tr("studio.transfer.title", null, "Transférer des éléments entre profils")
+                            color: dlg.editorColors.text
+                            font.pixelSize: 20
+                            font.bold: true
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
                         }
-                        StudioButton {
-                            objectName: "transferModeMoveButton"
-                            text: dlg.tr("studio.transfer.move", null, "Déplacer")
-                            highlighted: dlg.mode === "move"
-                            onClicked: dlg.mode = "move"
+                        RowLayout {
+                            spacing: 6
+                            StudioButton {
+                                objectName: "transferModeCopyButton"
+                                text: dlg.tr("studio.transfer.copy", null, "Copier")
+                                highlighted: dlg.mode === "copy"
+                                onClicked: dlg.mode = "copy"
+                            }
+                            StudioButton {
+                                objectName: "transferModeMoveButton"
+                                text: dlg.tr("studio.transfer.move", null, "Déplacer")
+                                highlighted: dlg.mode === "move"
+                                onClicked: dlg.mode = "move"
+                            }
                         }
                     }
                 }

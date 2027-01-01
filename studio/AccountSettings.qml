@@ -954,8 +954,22 @@ Item {
     Dialog {
         palette: panel.palette
         id: disconnectDialog
+        parent: Overlay.overlay
         scale: Math.max(0.75, Math.min(2.0, Number.isFinite(panel.popupZoom) ? panel.popupZoom : 1))
-        title: panel.pendingDisconnectLogin ? panel.tr("studio.accounts.disconnectTitleLogin", { login: panel.pendingDisconnectLogin }, "Déconnecter @" + panel.pendingDisconnectLogin + " ?") : panel.tr("studio.accounts.disconnectTitleGeneric", null, "Déconnecter le compte Twitch ?"); standardButtons: Dialog.Yes | Dialog.No; modal: true; anchors.centerIn: parent
+        title: panel.pendingDisconnectLogin ? panel.tr("studio.accounts.disconnectTitleLogin", { login: panel.pendingDisconnectLogin }, "Déconnecter @" + panel.pendingDisconnectLogin + " ?") : panel.tr("studio.accounts.disconnectTitleGeneric", null, "Déconnecter le compte Twitch ?"); standardButtons: Dialog.Yes | Dialog.No; modal: true
+        header: Item {
+            implicitHeight: twitchDiscTitle.implicitHeight + 16
+            StudioDialogDragHandle { anchors.fill: parent; dialog: disconnectDialog }
+            Text {
+                id: twitchDiscTitle
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 16; rightMargin: 16 }
+                text: disconnectDialog.title
+                color: panel.editorColors.text
+                font.pixelSize: 15
+                font.bold: true
+                elide: Text.ElideRight
+            }
+        }
         // Fix the Dialog implicit width itself, independent of wrapped Text sizing.
         implicitWidth: 350 + leftPadding + rightPadding
         objectName: "twitchDisconnectDialog"
@@ -971,11 +985,25 @@ Item {
     Dialog {
         palette: panel.palette
         id: youtubeDisconnectDialog
+        parent: Overlay.overlay
         scale: Math.max(0.75, Math.min(2.0, Number.isFinite(panel.popupZoom) ? panel.popupZoom : 1))
         title: panel.pendingYtDisconnectLabel
             ? panel.tr("studio.accounts.youtubeDisconnectTitleLabel", { name: panel.pendingYtDisconnectLabel }, "Déconnecter " + panel.pendingYtDisconnectLabel + " ?")
             : panel.tr("studio.accounts.youtubeDisconnectTitleGeneric", null, "Déconnecter le compte YouTube ?")
-        standardButtons: Dialog.Yes | Dialog.No; modal: true; anchors.centerIn: parent
+        standardButtons: Dialog.Yes | Dialog.No; modal: true
+        header: Item {
+            implicitHeight: ytDiscTitle.implicitHeight + 16
+            StudioDialogDragHandle { anchors.fill: parent; dialog: youtubeDisconnectDialog }
+            Text {
+                id: ytDiscTitle
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 16; rightMargin: 16 }
+                text: youtubeDisconnectDialog.title
+                color: panel.editorColors.text
+                font.pixelSize: 15
+                font.bold: true
+                elide: Text.ElideRight
+            }
+        }
         implicitWidth: 350 + leftPadding + rightPadding
         objectName: "youtubeDisconnectDialog"
         contentItem: Text {

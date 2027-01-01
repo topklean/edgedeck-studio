@@ -657,17 +657,22 @@ FloatingWindow {
             return win.service.twitchFavorites
         }
         parent: studioRoot
-        anchors.centerIn: parent
         width: Math.max(1, Math.min(1150, parent.width - 32))
         height: Math.max(1, parent.height - 32)
         modal: true; focus: true; padding: 12
         popupType: Popup.Item
         background: Rectangle { color: editorTheme.colors.panel; border.color: editorTheme.colors.border; radius: 10 }
-        header: Text {
-            text: favoriteManager.managedAccount && favoriteManager.managedAccount.login
-                ? win.tr("studio.favorites.titleAccount", { login: favoriteManager.managedAccount.login }, "Favoris Twitch · @" + favoriteManager.managedAccount.login)
-                : win.tr("studio.favorites.titleGeneric", null, "Gestion des favoris Twitch")
-            color: editorTheme.colors.text; font.pixelSize: 22; font.bold: true; padding: 12; elide: Text.ElideRight; textFormat: Text.PlainText
+        header: Item {
+            implicitHeight: favHeaderTxt.implicitHeight
+            StudioDialogDragHandle { anchors.fill: parent; dialog: favoriteManager }
+            Text {
+                id: favHeaderTxt
+                anchors.fill: parent
+                text: favoriteManager.managedAccount && favoriteManager.managedAccount.login
+                    ? win.tr("studio.favorites.titleAccount", { login: favoriteManager.managedAccount.login }, "Favoris Twitch · @" + favoriteManager.managedAccount.login)
+                    : win.tr("studio.favorites.titleGeneric", null, "Gestion des favoris Twitch")
+                color: editorTheme.colors.text; font.pixelSize: 22; font.bold: true; padding: 12; elide: Text.ElideRight; textFormat: Text.PlainText
+            }
         }
         footer: StudioButton { readonly property var studioThemeScope: editorTheme; text: win.tr("studio.favorites.close", null, "Fermer"); onClicked: favoriteManager.close() }
         contentItem: Widgets.TwitchFavoritesWidget {
@@ -877,5 +882,27 @@ FloatingWindow {
             uiScale: win.uiScale
         }
     }
-    Dialog { id:resetDialog; palette:studioRoot.palette; scale: win.uiScale; title:win.tr("studio.resetInvalidTitle", null, "Remplacer la configuration invalide ?"); standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
+    Dialog {
+        id: resetDialog
+        parent: studioRoot
+        palette: studioRoot.palette
+        scale: win.uiScale
+        title: win.tr("studio.resetInvalidTitle", null, "Remplacer la configuration invalide ?")
+        standardButtons: Dialog.Yes | Dialog.No
+        modal: true
+        onAccepted: win.store.resetBroken()
+        header: Item {
+            implicitHeight: resetDialogTitle.implicitHeight + 16
+            StudioDialogDragHandle { anchors.fill: parent; dialog: resetDialog }
+            Text {
+                id: resetDialogTitle
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 16; rightMargin: 16 }
+                text: resetDialog.title
+                color: editorTheme.colors.text
+                font.pixelSize: 15
+                font.bold: true
+                elide: Text.ElideRight
+            }
+        }
+    }
 }

@@ -13,6 +13,8 @@
 - **Thèmes v2 (`core/ThemeSchema.js`, `core/DashboardStore.qml`, `core/DeckCanvas.qml`, `studio/StudioThemeSettings.qml`, `studio/StudioThemeEditorDialog.qml`)** :
   - Couleurs sémantiques optionnelles (`success`, `warning`, `danger`, `live`), fond dégradé optionnel sur le Deck (`bgGradient`), et préréglages de style facultatifs (`preset`) appliqués uniquement en mode opt-in (*« Appliquer aussi le style du thème »*).
   - Localisation complète EN/FR (`i18n/en.js`, `i18n/fr.js`).
+- **Boîtes de dialogue centrées à l’ouverture & déplaçables (`studio/StudioDialogDragHandle.qml`, `core/DeletionDialog.qml`)** :
+  - Composant partagé `StudioDialogDragHandle.qml` (centrage auto à `onAboutToShow`, drag multi-zoom borné dans l’overlay, double-clic recentre) déployé sur **les 13 dialogues statiques** (`StudioColorPickerPopup`, `StudioThemeEditorDialog`, `StudioProfileDialog`, `StudioProfileTransferDialog`, `StudioPageIconDialog`, `StudioAppPickerDialog`, `StudioDeviceArtworkDialog`, `favoriteManager`, `resetDialog`, `resetGlobalsDialog`, `disconnectDialog`, `youtubeDisconnectDialog` + `core/DeletionDialog` autonome).
 
 ## Dernier lot livré — Catalogue de 16 thèmes & thèmes personnalisés JSON (`0.8.40`)
 - **`feat/themes-catalog-json` → `main`** :

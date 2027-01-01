@@ -476,11 +476,26 @@ Item {
     }
     Dialog {
         palette: panel.palette
-        id:resetGlobalsDialog; anchors.centerIn:parent; modal:true
+        id: resetGlobalsDialog
+        parent: Overlay.overlay
+        modal: true
         scale: Math.max(0.75, Math.min(2.0, panel.zoom / 100))
-        title:panel.tr("studio.global.resetDialogTitle", null, "Réinitialiser les réglages globaux ?")
-        standardButtons:Dialog.Yes|Dialog.No
-        Label {text:panel.tr("studio.global.resetDialogBody", null, "Les thèmes du dashboard et de Studio, le design des boutons, widgets, icônes et réglettes, le zoom, son raccourci et le choix du tiroir seront également réinitialisés.\nLes pages et les widgets ne seront pas modifiés."); wrapMode:Text.WordWrap}
-        onAccepted:{panel.editorThemeContext.reset();panel.store.resetGlobals();panel.zoomRequested(125);panel.zoomModifierRequested("ctrl");panel.canvasGridSizeRequested("half");panel.headerTabStyleRequested("label")}
+        title: panel.tr("studio.global.resetDialogTitle", null, "Réinitialiser les réglages globaux ?")
+        standardButtons: Dialog.Yes | Dialog.No
+        header: Item {
+            implicitHeight: resetGlobalsTitle.implicitHeight + 16
+            StudioDialogDragHandle { anchors.fill: parent; dialog: resetGlobalsDialog }
+            Text {
+                id: resetGlobalsTitle
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 16; rightMargin: 16 }
+                text: resetGlobalsDialog.title
+                color: panel.editorColors.text
+                font.pixelSize: 15
+                font.bold: true
+                elide: Text.ElideRight
+            }
+        }
+        Label { text: panel.tr("studio.global.resetDialogBody", null, "Les thèmes du dashboard et de Studio, le design des boutons, widgets, icônes et réglettes, le zoom, son raccourci et le choix du tiroir seront également réinitialisés.\nLes pages et les widgets ne seront pas modifiés."); wrapMode: Text.WordWrap }
+        onAccepted: { panel.editorThemeContext.reset(); panel.store.resetGlobals(); panel.zoomRequested(125); panel.zoomModifierRequested("ctrl"); panel.canvasGridSizeRequested("half"); panel.headerTabStyleRequested("label") }
     }
 }

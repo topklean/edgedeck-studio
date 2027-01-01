@@ -35,10 +35,10 @@ Popup {
 
     signal manageThemesRequested()
 
+    parent: Overlay.overlay
     modal: true
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    anchors.centerIn: Overlay.overlay
     width: Math.min(Math.round(620 * uiScale), Math.max(420, (Overlay.overlay ? Overlay.overlay.width : 620) - 48))
     height: Math.min(Math.round(540 * uiScale), Math.max(380, (Overlay.overlay ? Overlay.overlay.height : 540) - 48))
     padding: 0
@@ -108,40 +108,49 @@ Popup {
                 Layout.margins: 16
                 spacing: 12
 
-        // Header
-        RowLayout {
+        // Header (draggable)
+        Item {
             Layout.fillWidth: true
-            spacing: 10
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 2
-                Text {
-                    Layout.fillWidth: true
-                    text: dlg.tr("studio.pageIcons.pickerTitle", { name: dlg.targetPageName || dlg.tr("studio.pageIcons.defaultPageName", null, "Page") }, "Icône de la page « " + (dlg.targetPageName || "Page") + " »")
-                    color: dlg.editorColors.text
-                    font.pixelSize: 17
-                    font.bold: true
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: dlg.tr("studio.pageIcons.pickerSubtitle", {
-                        theme: dlg.activeThemeObj ? dlg.activeThemeObj.name : "EdgeDeck Minimal",
-                        icons: dlg.trn("studio.pageIcons.iconCount", dlg.filteredIcons.length, null, "{count} icône", "{count} icônes")
-                    }, "Thème actif : " + (dlg.activeThemeObj ? dlg.activeThemeObj.name : "EdgeDeck Minimal") + " · " + dlg.filteredIcons.length + " icône" + (dlg.filteredIcons.length > 1 ? "s" : ""))
-                    color: dlg.editorColors.muted
-                    font.pixelSize: 12
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
-                }
+            implicitHeight: pageIconHeaderRow.implicitHeight
+            StudioDialogDragHandle {
+                anchors.fill: parent
+                dialog: dlg
             }
-            StudioButton {
-                objectName: "pageIconPickerManageThemesButton"
-                text: dlg.tr("studio.pageIcons.manageThemes", null, "Thèmes d’icônes…")
-                onClicked: {
-                    dlg.close()
-                    dlg.manageThemesRequested()
+            RowLayout {
+                id: pageIconHeaderRow
+                anchors.fill: parent
+                spacing: 10
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Text {
+                        Layout.fillWidth: true
+                        text: dlg.tr("studio.pageIcons.pickerTitle", { name: dlg.targetPageName || dlg.tr("studio.pageIcons.defaultPageName", null, "Page") }, "Icône de la page « " + (dlg.targetPageName || "Page") + " »")
+                        color: dlg.editorColors.text
+                        font.pixelSize: 17
+                        font.bold: true
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: dlg.tr("studio.pageIcons.pickerSubtitle", {
+                            theme: dlg.activeThemeObj ? dlg.activeThemeObj.name : "EdgeDeck Minimal",
+                            icons: dlg.trn("studio.pageIcons.iconCount", dlg.filteredIcons.length, null, "{count} icône", "{count} icônes")
+                        }, "Thème actif : " + (dlg.activeThemeObj ? dlg.activeThemeObj.name : "EdgeDeck Minimal") + " · " + dlg.filteredIcons.length + " icône" + (dlg.filteredIcons.length > 1 ? "s" : ""))
+                        color: dlg.editorColors.muted
+                        font.pixelSize: 12
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                }
+                StudioButton {
+                    objectName: "pageIconPickerManageThemesButton"
+                    text: dlg.tr("studio.pageIcons.manageThemes", null, "Thèmes d’icônes…")
+                    onClicked: {
+                        dlg.close()
+                        dlg.manageThemesRequested()
+                    }
                 }
             }
         }

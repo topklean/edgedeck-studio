@@ -7,8 +7,8 @@ import "StudioPalette.js" as StudioPalette
 Dialog {
     id: dlg
     objectName: "studioAppPickerDialog"
+    parent: Overlay.overlay
     modal: true
-    anchors.centerIn: Overlay.overlay
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
 
     property var coreDaemon: null
@@ -158,50 +158,59 @@ Dialog {
         anchors.fill: parent
         spacing: 0
 
-        // Header
-        RowLayout {
+        // Header (draggable)
+        Item {
             Layout.fillWidth: true
             Layout.margins: 14
             Layout.bottomMargin: 10
-            spacing: 10
-
-            Text {
-                Layout.fillWidth: true
-                text: dlg.tr("studio.appPicker.title", null, "Applications installées")
-                color: dlg.colors.text
-                font.pixelSize: 18
-                font.bold: true
-                textFormat: Text.PlainText
+            implicitHeight: appPickerHeaderRow.implicitHeight
+            StudioDialogDragHandle {
+                anchors.fill: parent
+                dialog: dlg
             }
+            RowLayout {
+                id: appPickerHeaderRow
+                anchors.fill: parent
+                spacing: 10
 
-            Rectangle {
-                implicitWidth: countTxt.implicitWidth + 14
-                implicitHeight: 22
-                radius: 11
-                color: dlg.colors.surface
-                border.width: 1
-                border.color: dlg.colors.border
                 Text {
-                    id: countTxt
-                    anchors.centerIn: parent
-                    text: String(dlg.filteredApps.length)
-                    color: dlg.colors.muted
-                    font.pixelSize: 11
+                    Layout.fillWidth: true
+                    text: dlg.tr("studio.appPicker.title", null, "Applications installées")
+                    color: dlg.colors.text
+                    font.pixelSize: 18
                     font.bold: true
                     textFormat: Text.PlainText
                 }
-            }
 
-            StudioButton {
-                text: dlg.tr("studio.appPicker.refresh", null, "Actualiser")
-                enabled: !dlg.loading
-                onClicked: dlg.loadApps(true)
-            }
+                Rectangle {
+                    implicitWidth: countTxt.implicitWidth + 14
+                    implicitHeight: 22
+                    radius: 11
+                    color: dlg.colors.surface
+                    border.width: 1
+                    border.color: dlg.colors.border
+                    Text {
+                        id: countTxt
+                        anchors.centerIn: parent
+                        text: String(dlg.filteredApps.length)
+                        color: dlg.colors.muted
+                        font.pixelSize: 11
+                        font.bold: true
+                        textFormat: Text.PlainText
+                    }
+                }
 
-            StudioButton {
-                text: "×"
-                implicitWidth: 32
-                onClicked: dlg.close()
+                StudioButton {
+                    text: dlg.tr("studio.appPicker.refresh", null, "Actualiser")
+                    enabled: !dlg.loading
+                    onClicked: dlg.loadApps(true)
+                }
+
+                StudioButton {
+                    text: "×"
+                    implicitWidth: 32
+                    onClicked: dlg.close()
+                }
             }
         }
 

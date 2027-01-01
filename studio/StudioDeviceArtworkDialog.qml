@@ -8,9 +8,9 @@ import "StudioPalette.js" as StudioPalette
 Popup {
     id: dlg
     objectName: "studioDeviceArtworkDialog"
+    parent: Overlay.overlay
     modal: true
     focus: true
-    anchors.centerIn: Overlay.overlay
     property real popupZoom: 1
     readonly property real uiScale: Math.max(0.75, Math.min(2.0, Number.isFinite(popupZoom) ? popupZoom : 1))
     width: Math.min(Math.round(860 * uiScale), Math.max(420, (Overlay.overlay ? Overlay.overlay.width : 960) - 32))
@@ -147,19 +147,28 @@ Popup {
                 Layout.margins: 18
                 spacing: 12
 
-                // Header
-                RowLayout {
-                    Layout.fillWidth: true; spacing: 10
-                    Text {
-                        Layout.fillWidth: true
-                        text: dlg.tr("studio.deviceArt.title", { name: dlg.deviceTitle }, "Visuel · " + dlg.deviceTitle)
-                        font.pixelSize: 17; font.bold: true
-                        color: dlg.colors.text
-                        elide: Text.ElideRight; textFormat: Text.PlainText
+                // Header (draggable)
+                Item {
+                    Layout.fillWidth: true
+                    implicitHeight: deviceArtHeaderRow.implicitHeight
+                    StudioDialogDragHandle {
+                        anchors.fill: parent
+                        dialog: dlg
                     }
-                    StudioButton {
-                        implicitWidth: 34; implicitHeight: 34; text: "×"; font.pixelSize: 16
-                        onClicked: dlg.close()
+                    RowLayout {
+                        id: deviceArtHeaderRow
+                        anchors.fill: parent; spacing: 10
+                        Text {
+                            Layout.fillWidth: true
+                            text: dlg.tr("studio.deviceArt.title", { name: dlg.deviceTitle }, "Visuel · " + dlg.deviceTitle)
+                            font.pixelSize: 17; font.bold: true
+                            color: dlg.colors.text
+                            elide: Text.ElideRight; textFormat: Text.PlainText
+                        }
+                        StudioButton {
+                            implicitWidth: 34; implicitHeight: 34; text: "×"; font.pixelSize: 16
+                            onClicked: dlg.close()
+                        }
                     }
                 }
 

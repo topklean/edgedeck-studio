@@ -4,7 +4,7 @@
 
 ## Sources de vérité
 - **Deck** : `design/Tokens.js`, `design/EdgeSurface.qml`, `design/EdgeRoundedClip.qml`, `design/EdgeButtonFace.qml`, `design/EdgeSliderTrack.qml`, `design/EdgeSliderHandle.qml`, `design/EdgeStereoMeter.qml`, `design/EdgeCommandIcon.qml`.
-- **Studio** : `studio/StudioPalette.js` (indépendant du thème Deck sauf option *Suivre le thème du dashboard*), `StudioControlBackground.qml`, `StudioButton.qml`, `StudioNavButton.qml`, `StudioSwitch.qml`, `StudioComboBox.qml`, `StudioSlider.qml`, `StudioFold.qml`, `StudioSection.qml`, `StudioColorPickerPopup.qml`, `StudioColorField.qml`.
+- **Studio** : `studio/StudioPalette.js` (indépendant du thème Deck sauf option *Suivre le thème du dashboard*), `StudioControlBackground.qml`, `StudioButton.qml`, `StudioNavButton.qml`, `StudioSwitch.qml`, `StudioComboBox.qml`, `StudioSlider.qml`, `StudioFold.qml`, `StudioSection.qml`, `StudioColorPickerPopup.qml`, `StudioColorField.qml`, `StudioDialogDragHandle.qml`.
 
 ## Invariants UI
 - **Aucun contrôle Qt natif non habillé** : tout bouton, switch, menu, tooltip ou scrollbar utilise les composants du Design System.

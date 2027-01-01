@@ -169,10 +169,10 @@ Popup {
         }
     }
 
+    parent: Overlay.overlay
     modal: true
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    anchors.centerIn: Overlay.overlay
     width: Math.min(Math.round(740 * uiScale), Math.max(360, (Overlay.overlay ? Overlay.overlay.width : 960) - 36))
     height: Math.min(
         Math.round((mode === "create" ? 600 : 640) * uiScale),
@@ -286,40 +286,49 @@ Popup {
                 Layout.margins: 20
                 spacing: 14
 
-                // Header + mode tabs
-                RowLayout {
+                // Header + mode tabs (draggable)
+                Item {
                     Layout.fillWidth: true
-                    spacing: 12
-                    Text {
-                        Layout.fillWidth: true
-                        text: dlg.mode === "create" ? dlg.tr("studio.profiles.titleCreate", null, "Nouveau profil de configuration")
-                            : dlg.mode === "clone" ? dlg.tr("studio.profiles.titleClone", null, "Cloner un profil")
-                            : dlg.tr("studio.profiles.titleManage", null, "Gérer les profils")
-                        color: dlg.editorColors.text
-                        font.pixelSize: 20
-                        font.bold: true
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
+                    implicitHeight: profileHeaderRow.implicitHeight
+                    StudioDialogDragHandle {
+                        anchors.fill: parent
+                        dialog: dlg
                     }
                     RowLayout {
-                        spacing: 6
-                        StudioButton {
-                            objectName: "profileTabManage"
-                            text: dlg.tr("studio.profiles.tabProfiles", null, "Profils")
-                            highlighted: dlg.mode === "manage"
-                            onClicked: dlg.openManage()
+                        id: profileHeaderRow
+                        anchors.fill: parent
+                        spacing: 12
+                        Text {
+                            Layout.fillWidth: true
+                            text: dlg.mode === "create" ? dlg.tr("studio.profiles.titleCreate", null, "Nouveau profil de configuration")
+                                : dlg.mode === "clone" ? dlg.tr("studio.profiles.titleClone", null, "Cloner un profil")
+                                : dlg.tr("studio.profiles.titleManage", null, "Gérer les profils")
+                            color: dlg.editorColors.text
+                            font.pixelSize: 20
+                            font.bold: true
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
                         }
-                        StudioButton {
-                            objectName: "profileTabCreate"
-                            text: dlg.tr("studio.profiles.tabNew", null, "+ Nouveau")
-                            highlighted: dlg.mode === "create"
-                            onClicked: dlg.openCreate()
-                        }
-                        StudioButton {
-                            objectName: "profileTabClone"
-                            text: dlg.tr("studio.profiles.tabClone", null, "Cloner")
-                            highlighted: dlg.mode === "clone"
-                            onClicked: dlg.openClone(dlg.activeProfileId)
+                        RowLayout {
+                            spacing: 6
+                            StudioButton {
+                                objectName: "profileTabManage"
+                                text: dlg.tr("studio.profiles.tabProfiles", null, "Profils")
+                                highlighted: dlg.mode === "manage"
+                                onClicked: dlg.openManage()
+                            }
+                            StudioButton {
+                                objectName: "profileTabCreate"
+                                text: dlg.tr("studio.profiles.tabNew", null, "+ Nouveau")
+                                highlighted: dlg.mode === "create"
+                                onClicked: dlg.openCreate()
+                            }
+                            StudioButton {
+                                objectName: "profileTabClone"
+                                text: dlg.tr("studio.profiles.tabClone", null, "Cloner")
+                                highlighted: dlg.mode === "clone"
+                                onClicked: dlg.openClone(dlg.activeProfileId)
+                            }
                         }
                     }
                 }

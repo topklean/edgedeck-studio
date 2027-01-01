@@ -38,18 +38,54 @@ Popup {
     readonly property real unit: Math.min(zoomFactor, Math.max(.5, ((parent ? parent.width : 436) - 16) / 420),
                                           Math.max(.5, ((parent ? parent.height : 296) - 16) / 280))
     parent: Overlay.overlay
-    anchors.centerIn: parent
     width: Math.round(420 * unit)
     padding: Math.round(18 * unit)
     modal: true
     focus: true
     dim: true
     closePolicy: Popup.CloseOnEscape
+    property bool userMoved: false
+    function recenter() {
+        userMoved = false
+        const cw = parent ? parent.width : 1280
+        const ch = parent ? parent.height : 800
+        const dw = width > 0 ? width : implicitWidth
+        const dh = height > 0 ? height : implicitHeight
+        x = Math.max(0, Math.round((cw - dw) / 2))
+        y = Math.max(0, Math.round((ch - dh) / 2))
+    }
+    onAboutToShow: { recenter(); Qt.callLater(recenter) }
+    onWidthChanged: if (visible && !userMoved) recenter()
+    onHeightChanged: if (visible && !userMoved) recenter()
     Overlay.modal: Rectangle { color: "#99000000" }
     background: Rectangle {
         color: box.theme.panel
         radius: Tokens.cardRadius * box.unit
         border.color: box.theme.border
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            property real startX: 0
+            property real startY: 0
+            property real origX: 0
+            property real origY: 0
+            onPressed: function(mouse) {
+                if (!box.parent) return
+                const pt = mapToItem(box.parent, mouse.x, mouse.y)
+                startX = pt.x; startY = pt.y
+                origX = box.x; origY = box.y
+            }
+            onPositionChanged: function(mouse) {
+                if (!pressed || !box.parent) return
+                const pt = mapToItem(box.parent, mouse.x, mouse.y)
+                const maxX = Math.max(0, box.parent.width - box.width)
+                const maxY = Math.max(0, box.parent.height - box.height)
+                box.x = Math.max(0, Math.min(maxX, Math.round(origX + (pt.x - startX))))
+                box.y = Math.max(0, Math.min(maxY, Math.round(origY + (pt.y - startY))))
+                box.userMoved = true
+            }
+            onDoubleClicked: box.recenter()
+        }
     }
 
     function request(kind, id, overview) {
