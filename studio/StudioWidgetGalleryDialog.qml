@@ -9,8 +9,10 @@ import "StudioCatalog.js" as CatalogLogic
 Dialog {
     id: dlg
     objectName: "studioWidgetGalleryDialog"
+    parent: Overlay.overlay
     modal: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    onAboutToShow: recenter()
 
     property bool userMoved: false
 
@@ -41,8 +43,8 @@ Dialog {
 
     function recenter() {
         userMoved = false
-        x = Math.max(8, Math.round((availOverlayW - width) / 2))
-        y = Math.max(8, Math.round((availOverlayH - height) / 2))
+        x = Math.max(0, Math.round((availOverlayW - width) / 2))
+        y = Math.max(0, Math.round((availOverlayH - height) / 2))
     }
 
     function openGallery(initialCategory) {
