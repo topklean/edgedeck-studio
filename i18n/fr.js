@@ -3148,6 +3148,8 @@ var data = {
   "studio.streamDeckPad.showHeader": "Afficher l’en-tête et les pages",
   "studio.streamDeckPad.frameless": "Sans cadre (bord à bord)",
   "studio.streamDeckPad.showDials": "Afficher la bande tactile et molettes (SD+)",
+  "studio.streamDeckPad.keyPadding": "Marge intérieure des touches",
+  "studio.pluginAction.buttonPadding": "Marge intérieure du bouton",
   "studio.streamDeckPad.configureKeys": "Configurer les touches ↗",
   "studio.streamDeckPad.fillPage": "Remplir toute la page (plein écran)",
   "streamdeck.backToDeck": "← Retour au Deck",

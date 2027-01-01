@@ -37,6 +37,12 @@ function _normalizeBool(v) {
     return typeof v === "boolean" ? v : undefined
 }
 
+function _normalizePadding(v) {
+    const n = Number(v)
+    if (!Number.isFinite(n)) return undefined
+    return Math.max(0, Math.min(32, Math.round(n)))
+}
+
 var contract = {
     kind: "plugin_action",
     version: 1,
@@ -49,7 +55,8 @@ var contract = {
         bgColor:           _normalizeHex,
         activeColor:       _normalizeHex,
         bgImagePath:       _normalizeImagePath,
-        activeBgImagePath: _normalizeImagePath
+        activeBgImagePath: _normalizeImagePath,
+        buttonPadding:     _normalizePadding
     }
 }
 
@@ -73,6 +80,7 @@ function preferences(rawJson) {
     const ac = typeof raw.activeColor === "string" && /^#[0-9a-fA-F]{6}$/.test(raw.activeColor) ? raw.activeColor : ""
     const bgImg = _normalizeImagePath(raw.bgImagePath)
     const activeBgImg = _normalizeImagePath(raw.activeBgImagePath)
+    const bp = _normalizePadding(raw.buttonPadding)
     return JSON.stringify({
         actionId: typeof raw.actionId === "string" ? raw.actionId.trim().slice(0, 64) : "",
         paramsJson: JSON.stringify(parseParams(raw.paramsJson)),
@@ -82,7 +90,8 @@ function preferences(rawJson) {
         bgColor: bg,
         activeColor: ac,
         bgImagePath: bgImg !== undefined ? bgImg : "",
-        activeBgImagePath: activeBgImg !== undefined ? activeBgImg : ""
+        activeBgImagePath: activeBgImg !== undefined ? activeBgImg : "",
+        buttonPadding: bp !== undefined ? bp : 10
     })
 }
 

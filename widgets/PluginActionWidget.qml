@@ -129,11 +129,16 @@ Button {
 
         // Centered icon (auto-hidden when bgImagePath is set unless explicit iconPath)
         Item {
+            readonly property int innerPad: Math.min(
+                Math.floor(Math.min(parent.width, parent.height) * 0.35),
+                Number.isFinite(Number(control.prefs.buttonPadding)) ? Math.max(0, Math.min(32, Math.round(Number(control.prefs.buttonPadding)))) : 10
+            )
+            readonly property int contentSpan: Math.max(16, Math.min(parent.width, parent.height) - innerPad * 2)
             visible: !!control.vis.iconPath
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: (!control.vis.hideLabel && control.vis.label) ? -10 : 0
-            width: Math.max(20, Math.min(44, Math.round(Math.min(parent.width, parent.height) * 0.36)))
+            anchors.verticalCenterOffset: (!control.vis.hideLabel && control.vis.label) ? -Math.round(contentSpan * 0.14) : 0
+            width: Math.max(16, Math.min(52, Math.round(contentSpan * ((!control.vis.hideLabel && control.vis.label) ? 0.50 : 0.64))))
             height: width
             readonly property bool tintSvg: control.isSvgPath(control.vis.iconPath) && control.vis.iconPath.indexOf("/") !== 0 && control.vis.iconPath.indexOf("icons/brands/") < 0
             Image {
@@ -156,11 +161,17 @@ Button {
 
         // Label (hidden when hideLabel is true)
         Text {
+            readonly property int innerPad: Math.min(
+                Math.floor(Math.min(parent.width, parent.height) * 0.35),
+                Number.isFinite(Number(control.prefs.buttonPadding)) ? Math.max(0, Math.min(32, Math.round(Number(control.prefs.buttonPadding)))) : 10
+            )
             visible: !control.vis.hideLabel
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: Math.max(10, Math.round(Math.min(parent.width, parent.height) * 0.10))
+            anchors.leftMargin: innerPad
+            anchors.rightMargin: innerPad
+            anchors.bottomMargin: innerPad
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             font.pixelSize: Math.max(11, Math.min(15, Math.round(Math.min(parent.width, parent.height) * 0.14)))

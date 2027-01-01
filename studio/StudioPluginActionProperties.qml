@@ -393,6 +393,39 @@ ColumnLayout {
             }
         }
 
+        // Inner button padding
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            RowLayout {
+                Layout.fillWidth: true
+                StudioFieldLabel {
+                    Layout.fillWidth: true
+                    theme: panel.editorColors
+                    text: panel.tr("studio.pluginAction.buttonPadding", null, "Marge intérieure du bouton")
+                }
+                Text {
+                    text: String(Math.round(buttonPaddingSlider.value)) + " px"
+                    font.pixelSize: 12
+                    font.bold: true
+                    color: panel.editorColors.accentText
+                    textFormat: Text.PlainText
+                }
+            }
+            StudioSlider {
+                id: buttonPaddingSlider
+                objectName: "pluginActionButtonPaddingSlider"
+                Layout.fillWidth: true
+                from: 0
+                to: 32
+                stepSize: 1
+                snapMode: Slider.SnapAlways
+                enabled: panel.editable
+                value: Number.isFinite(Number(panel.prefs.buttonPadding)) ? Number(panel.prefs.buttonPadding) : 10
+                onMoved: panel.setPref("buttonPadding", Math.round(value))
+            }
+        }
+
         // Idle icon
         ColumnLayout {
             Layout.fillWidth: true; spacing: 4

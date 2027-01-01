@@ -38,6 +38,7 @@ Rectangle {
     readonly property bool isFrameless: prefs.frameless === true
     readonly property bool showHeaderBar: prefs.showHeader !== false
     readonly property bool showDialsBar: prefs.showDials !== false
+    readonly property int configuredKeyPadding: Number.isFinite(Number(prefs.keyPadding)) ? Math.max(0, Math.min(32, Math.round(Number(prefs.keyPadding)))) : 10
 
     readonly property var allDevices: {
         if (!sdRuntime) return []
@@ -360,7 +361,7 @@ Rectangle {
                         required property int index
                         width: keyGridContainer.tileSize
                         height: keyGridContainer.tileSize
-                        readonly property int innerPad: Math.max(8, Math.round(width * 0.11))
+                        readonly property int innerPad: Math.min(Math.floor(width * 0.35), pad.configuredKeyPadding)
 
                         readonly property var keyCfg: {
                             if (pad.sdRuntime) pad.sdRuntime.configRevision

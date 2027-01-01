@@ -3148,6 +3148,8 @@ var data = {
   "studio.streamDeckPad.showHeader": "Show header and pages",
   "studio.streamDeckPad.frameless": "Frameless (edge-to-edge)",
   "studio.streamDeckPad.showDials": "Show touchstrip and dials (SD+)",
+  "studio.streamDeckPad.keyPadding": "Key inner padding",
+  "studio.pluginAction.buttonPadding": "Button inner padding",
   "studio.streamDeckPad.configureKeys": "Configure keys ↗",
   "studio.streamDeckPad.fillPage": "Fill entire page (fullscreen)",
   "streamdeck.backToDeck": "← Back to Deck",

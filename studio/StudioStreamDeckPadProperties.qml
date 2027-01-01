@@ -134,6 +134,38 @@ ColumnLayout {
             onToggled: panel.setPref("showDials", checked)
         }
 
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            RowLayout {
+                Layout.fillWidth: true
+                StudioFieldLabel {
+                    Layout.fillWidth: true
+                    theme: panel.editorColors
+                    text: panel.tr("studio.streamDeckPad.keyPadding", null, "Marge intérieure des touches")
+                }
+                Text {
+                    text: String(Math.round(keyPaddingSlider.value)) + " px"
+                    font.pixelSize: 12
+                    font.bold: true
+                    color: panel.editorColors.accentText
+                    textFormat: Text.PlainText
+                }
+            }
+            StudioSlider {
+                id: keyPaddingSlider
+                objectName: "streamDeckPadKeyPaddingSlider"
+                Layout.fillWidth: true
+                from: 0
+                to: 32
+                stepSize: 1
+                snapMode: Slider.SnapAlways
+                enabled: panel.editable
+                value: Number.isFinite(Number(panel.prefs.keyPadding)) ? Number(panel.prefs.keyPadding) : 10
+                onMoved: panel.setPref("keyPadding", Math.round(value))
+            }
+        }
+
         StudioButton {
             objectName: "streamDeckPadFillPageButton"
             Layout.fillWidth: true
