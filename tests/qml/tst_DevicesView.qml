@@ -676,6 +676,10 @@ Item {
             page.selectedStreamDeckSerial = ""
             page.selectedCameraId = "insta360_link2_1"
 
+            // Selecting a camera must deselect any previously selected display card
+            const dp3Btn = findChild(page, "choose_DP-3")
+            verify(!!dp3Btn && dp3Btn.parent && dp3Btn.parent.isSelected === false)
+
             tryVerify(() => !!findChild(page, "cameraPowerToggleBtn"))
             const powerBtn = findChild(page, "cameraPowerToggleBtn")
             verify(powerBtn.visible)

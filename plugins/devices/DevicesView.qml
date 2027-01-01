@@ -728,7 +728,7 @@ Item {
                             delegate: Design.EdgeSurface {
                                 id: screenCard
                                 required property var modelData
-                                readonly property bool isSelected: !page.selectedStreamDeckDevice && page.requestedOutput === modelData.name
+                                readonly property bool isSelected: !page.selectedStreamDeckDevice && !page.selectedCameraDevice && page.requestedOutput === modelData.name
                                 readonly property bool isEdgeScreen: !!modelData.details && modelData.details.isEdge === true
                                 readonly property bool isDeckOn: Devices.isDisplayDeckEnabled(modelData.name, page.activeDisplays, page.activeDeckOutput)
                                 readonly property int cardZoom: Devices.displayZoomPercent(modelData.name, page.activeDisplays, isEdgeScreen)
