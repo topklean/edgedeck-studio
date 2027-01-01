@@ -790,6 +790,123 @@ function nextVirtualSerial(cfg) {
     return "virtual-" + n
 }
 
+function isValidHardwareSerial(serial) {
+    const s = typeof serial === "string" ? serial.trim() : ""
+    return /^[A-Za-z0-9]{6,32}$/.test(s)
+}
+
+function isTruncatedSerialMatch(a, b) {
+    const sa = typeof a === "string" ? a.trim() : ""
+    const sb = typeof b === "string" ? b.trim() : ""
+    if (!sa || !sb || sa === sb) return false
+    const shorter = sa.length <= sb.length ? sa : sb
+    const longer = sa.length <= sb.length ? sb : sa
+    if (shorter.length < 6) return false
+    return longer.endsWith(shorter) || longer.indexOf(shorter) >= 0
+}
+
+function deviceConfigRichness(dev) {
+    if (!dev || typeof dev !== "object") return 0
+    let score = 0
+    const pages = Array.isArray(dev.pages) ? dev.pages : []
+    if (pages.length > 1) score += (pages.length - 1) * 10
+    for (let i = 0; i < pages.length; ++i) {
+        const p = pages[i]
+        if (!p) continue
+        if (p.keys && typeof p.keys === "object") score += Object.keys(p.keys).length * 5
+        if (p.dials && typeof p.dials === "object") score += Object.keys(p.dials).length * 5
+    }
+    const defaultName = modelInfo(dev.model).name
+    if (dev.label && dev.label.trim() && dev.label.trim() !== defaultName) score += 2
+    if (Number.isFinite(Number(dev.brightness)) && Number(dev.brightness) !== 75) score += 1
+    return score
+}
+
+function reconcilePhysicalDevices(cfg, physicalList) {
+    let next = cloneConfig(cfg)
+    let changed = false
+    const list = Array.isArray(physicalList) ? physicalList : []
+    const connectedSet = {}
+    for (let i = 0; i < list.length; ++i) {
+        const d = list[i]
+        if (d && d.serial && d.supported !== false) connectedSet[String(d.serial)] = true
+    }
+
+    for (let i = 0; i < list.length; ++i) {
+        const d = list[i]
+        if (!d || !d.serial || d.supported === false) continue
+        const ser = String(d.serial).trim()
+        const modelId = modelInfo(d.model).id
+        if (!ser) continue
+
+        // Collect offline non-virtual entries of the same model that are truncated duplicates or corrupted serials
+        const dupMatches = []
+        const garbageKeys = []
+        const existingKeys = Object.keys(next.devices || {})
+        for (let m = 0; m < existingKeys.length; ++m) {
+            const oldSer = existingKeys[m]
+            const oldDev = next.devices[oldSer]
+            if (!oldSer || oldSer === ser || connectedSet[oldSer] || !oldDev || oldDev.virtual || oldDev.model !== modelId) continue
+            if (isTruncatedSerialMatch(ser, oldSer)) {
+                dupMatches.push(oldSer)
+            } else if (!isValidHardwareSerial(oldSer)) {
+                garbageKeys.push(oldSer)
+            }
+        }
+
+        // Pick the richest truncated duplicate if any
+        let bestDupSer = ""
+        let bestDupScore = -1
+        for (let k = 0; k < dupMatches.length; ++k) {
+            const sc = deviceConfigRichness(next.devices[dupMatches[k]])
+            if (sc > bestDupScore) {
+                bestDupScore = sc
+                bestDupSer = dupMatches[k]
+            }
+        }
+
+        if (!next.devices[ser]) {
+            if (bestDupSer) {
+                next.devices[ser] = normalizeDevice(ser, Object.assign({}, next.devices[bestDupSer], { serial: ser, model: modelId, virtual: false }))
+                changed = true
+            } else {
+                next = ensureDeviceConfig(next, ser, modelId, d.name || modelInfo(modelId).name, false)
+                changed = true
+            }
+        } else if (bestDupSer) {
+            // Preserve user's pages/keys/dials if the existing entry under the full serial is poorer/empty
+            const curScore = deviceConfigRichness(next.devices[ser])
+            if (bestDupScore > curScore) {
+                const src = next.devices[bestDupSer]
+                const cur = next.devices[ser]
+                next.devices[ser] = normalizeDevice(ser, Object.assign({}, src, {
+                    serial: ser,
+                    model: modelId,
+                    virtual: false,
+                    enabled: cur.enabled !== false || src.enabled !== false
+                }))
+                changed = true
+            }
+        }
+
+        // Remove migrated truncated duplicates and corrupted serials (e.g. "8-5.2:1.0", "S", combining marks)
+        for (let k = 0; k < dupMatches.length; ++k) {
+            if (next.devices[dupMatches[k]]) {
+                delete next.devices[dupMatches[k]]
+                changed = true
+            }
+        }
+        for (let g = 0; g < garbageKeys.length; ++g) {
+            if (next.devices[garbageKeys[g]]) {
+                delete next.devices[garbageKeys[g]]
+                changed = true
+            }
+        }
+    }
+
+    return { config: next, changed: changed }
+}
+
 function getDevicePage(devCfg, pageId) {
     if (!devCfg || !Array.isArray(devCfg.pages) || devCfg.pages.length === 0)
         return defaultPage("page-1", "Page 1")

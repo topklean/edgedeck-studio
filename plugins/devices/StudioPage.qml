@@ -41,6 +41,7 @@ DevicesView {
     sdRescanReal: sdReady ? (() => sdRuntime.rescan()) : null
     sdAddVirtualReal: sdReady ? ((modelId, label) => sdRuntime.addVirtualDevice(modelId, label)) : null
     sdRemoveVirtualReal: sdReady ? (serial => sdRuntime.removeVirtualDevice(serial)) : null
+    sdRemoveOfflineReal: sdReady ? (serial => sdRuntime.removeOfflineDevice(serial)) : null
     sdSetLabelReal: sdReady ? ((serial, label) => sdRuntime.setDeviceLabel(serial, label)) : null
     sdSetBrightnessReal: sdReady ? ((serial, b) => sdRuntime.setDeviceBrightness(serial, b)) : null
     sdSetEnabledReal: sdReady ? ((serial, en) => sdRuntime.setDeviceEnabled(serial, en)) : null

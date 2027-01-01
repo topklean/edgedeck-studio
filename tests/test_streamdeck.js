@@ -482,4 +482,69 @@ const sdAllSections = SD.groupActionsByCategory(sdCatalogWithObs, null, "all");
 const sdObsInAll = sdAllSections.find(s => s.id === "obs");
 check(sdObsInAll && sdObsInAll.items.length === 24 && !sdObsInAll.isSubgroup, "In All view Stream Deck OBS stays 1 ordered section");
 
+// Regression tests: Stream Deck serial reconciliation, richness-preserving migration & garbage cleanup.
+check(SD.isValidHardwareSerial("CL26L3A02375") === true, "Valid XL hardware serial accepted");
+check(SD.isValidHardwareSerial("AL18L1A01793") === true, "Valid Plus hardware serial accepted");
+check(SD.isValidHardwareSerial("8-5.2:1.0") === false, "USB sysfs path rejected as hardware serial");
+check(SD.isValidHardwareSerial("S") === false, "1-char HID artifact rejected as hardware serial");
+check(SD.isValidHardwareSerial("\u0304") === false, "Combining-mark HID artifact rejected as hardware serial");
+
+// Scenario 1: real-world migration from legacy truncated serial + garbage artifacts -> single clean Plus entry
+let dirtyCfg = SD.defaultConfig();
+dirtyCfg = SD.ensureDeviceConfig(dirtyCfg, "CL26L3A02375", "xl", "Stream Deck XL", false);
+dirtyCfg.devices["CL26L3A02375"].brightness = 35;
+dirtyCfg = SD.ensureDeviceConfig(dirtyCfg, "8L1A01793", "plus", "Mon SD+", false);
+dirtyCfg = SD.setKeyConfig(dirtyCfg, "8L1A01793", "page-1", 0, { actionType: "obs_scene", label: "Live", params: { sceneName: "Main" } });
+dirtyCfg = SD.setDialConfig(dirtyCfg, "8L1A01793", "page-1", 0, { actionType: "audio_volume", label: "Mic", params: { nodeKey: "mic-1" } });
+dirtyCfg.devices["8L1A01793"].brightness = 65;
+dirtyCfg = SD.ensureDeviceConfig(dirtyCfg, "8-5.2:1.0", "plus", "Stream Deck +", false);
+dirtyCfg = SD.ensureDeviceConfig(dirtyCfg, "\u0304", "plus", "Stream Deck +", false);
+dirtyCfg = SD.ensureDeviceConfig(dirtyCfg, "S", "plus", "Stream Deck +", false);
+dirtyCfg = SD.ensureDeviceConfig(dirtyCfg, "virtual-1", "plus", "Virtuel +", true);
+
+const rec1 = SD.reconcilePhysicalDevices(dirtyCfg, [
+    { serial: "CL26L3A02375", model: "xl", name: "Stream Deck XL", supported: true },
+    { serial: "AL18L1A01793", model: "plus", name: "Stream Deck +", supported: true }
+]);
+check(rec1.changed === true, "reconcilePhysicalDevices marks config changed when migrating and purging");
+const rec1Keys = Object.keys(rec1.config.devices).sort();
+check(
+    JSON.stringify(rec1Keys) === JSON.stringify(["AL18L1A01793", "CL26L3A02375", "virtual-1"]),
+    "reconcilePhysicalDevices migrates 8L1A01793 -> AL18L1A01793, purges garbage, keeps virtual & XL"
+);
+check(
+    rec1.config.devices["AL18L1A01793"].label === "Mon SD+"
+    && rec1.config.devices["AL18L1A01793"].brightness === 65
+    && rec1.config.devices["AL18L1A01793"].pages[0].keys["0"].actionType === "obs_scene"
+    && rec1.config.devices["AL18L1A01793"].pages[0].dials["0"].actionType === "audio_volume",
+    "reconcilePhysicalDevices preserves label, brightness, keys and dials on migration"
+);
+
+// Scenario 2: full serial already existed empty while truncated serial held user config -> promote richer config
+let splitCfg = SD.defaultConfig();
+splitCfg = SD.ensureDeviceConfig(splitCfg, "AL18L1A01793", "plus", "Stream Deck +", false);
+splitCfg = SD.ensureDeviceConfig(splitCfg, "8L1A01793", "plus", "Studio Plus", false);
+splitCfg = SD.setKeyConfig(splitCfg, "8L1A01793", "page-1", 2, { actionType: "music_play_pause", label: "Play" });
+splitCfg = SD.ensureDeviceConfig(splitCfg, "DL9988776655", "plus", "Second Plus", false);
+const rec2 = SD.reconcilePhysicalDevices(splitCfg, [
+    { serial: "AL18L1A01793", model: "plus", name: "Stream Deck +", supported: true }
+]);
+check(rec2.changed === true, "reconcilePhysicalDevices promotes richer truncated config when full serial is empty");
+check(
+    !rec2.config.devices["8L1A01793"]
+    && rec2.config.devices["AL18L1A01793"].pages[0].keys["2"].actionType === "music_play_pause"
+    && rec2.config.devices["AL18L1A01793"].label === "Studio Plus",
+    "reconcilePhysicalDevices copies keys & label before deleting truncated duplicate"
+);
+check(
+    !!rec2.config.devices["DL9988776655"],
+    "reconcilePhysicalDevices keeps unrelated valid offline physical device intact"
+);
+
+// Static protocol & rescan regressions
+const nativeHidSrc = fs.readFileSync(path.join(repoRoot, "desktop/NativeStreamDeckHid.cpp"), "utf8");
+check(nativeHidSrc.indexOf("buf[0] = 0x06;") >= 0 && nativeHidSrc.indexOf("buf[1] = 0x06;") < 0, "NativeStreamDeckHid uses Gen2 GET Feature Report ID 0x06 (not 0x03 0x06)");
+const runtimeQmlSrc = fs.readFileSync(path.join(repoRoot, "modules/streamdeck/runtime/StreamDeckRuntime.qml"), "utf8");
+check(runtimeQmlSrc.indexOf("Quickshell.rescanStreamDecks") >= 0, "StreamDeckRuntime rescan() uses native rescanStreamDecks when useNativeHid is active");
+
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

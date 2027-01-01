@@ -31,6 +31,7 @@ Item {
     property var sdRescanReal: null
     property var sdAddVirtualReal: null
     property var sdRemoveVirtualReal: null
+    property var sdRemoveOfflineReal: null
     property var sdSetLabelReal: null
     property var sdSetBrightnessReal: null
     property var sdSetEnabledReal: null
@@ -1010,6 +1011,12 @@ Item {
                                     if (page.selectedStreamDeckSerial === serial) page.selectedStreamDeckSerial = ""
                                 }
                             }
+                            onRemoveOfflineRequested: serial => {
+                                if (typeof page.sdRemoveOfflineReal === "function") {
+                                    page.sdRemoveOfflineReal(serial)
+                                    if (page.selectedStreamDeckSerial === serial) page.selectedStreamDeckSerial = ""
+                                }
+                            }
                             onToggleEnabledRequested: (serial, en) => {
                                 if (typeof page.sdSetEnabledReal === "function") page.sdSetEnabledReal(serial, en)
                             }
@@ -1128,6 +1135,12 @@ Item {
             onRemoveVirtualRequested: serial => {
                 if (typeof page.sdRemoveVirtualReal === "function") {
                     page.sdRemoveVirtualReal(serial)
+                    if (page.selectedStreamDeckSerial === serial) page.selectedStreamDeckSerial = ""
+                }
+            }
+            onRemoveOfflineRequested: serial => {
+                if (typeof page.sdRemoveOfflineReal === "function") {
+                    page.sdRemoveOfflineReal(serial)
                     if (page.selectedStreamDeckSerial === serial) page.selectedStreamDeckSerial = ""
                 }
             }

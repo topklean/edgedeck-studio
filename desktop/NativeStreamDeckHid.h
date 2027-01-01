@@ -25,6 +25,7 @@ public:
 
     void startMonitoring();
     void stopMonitoring();
+    void rescan();
 
     bool setBrightness(const QString &serial, int percent);
     bool resetDevice(const QString &serial);
@@ -50,6 +51,7 @@ private:
     QString m_rootDir;
     bool m_initialized = false;
     std::atomic<bool> m_monitoring{false};
+    std::atomic<bool> m_forceRescan{false};
     QThread *m_monitorThread = nullptr;
     mutable QMutex m_devMutex;
     QHash<QString, QByteArray> m_keyHashCache;

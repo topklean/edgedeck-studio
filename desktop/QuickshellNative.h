@@ -83,6 +83,7 @@ public:
     Q_INVOKABLE QVariantList enumerateStreamDecks() const { return m_hid ? m_hid->enumerateDevices() : QVariantList(); }
     Q_INVOKABLE void startStreamDeckMonitor() { if (m_hid) m_hid->startMonitoring(); }
     Q_INVOKABLE void stopStreamDeckMonitor() { if (m_hid) m_hid->stopMonitoring(); }
+    Q_INVOKABLE void rescanStreamDecks() { if (m_hid) m_hid->rescan(); }
     Q_INVOKABLE bool setStreamDeckBrightness(const QString &serial, int percent) { return m_hid ? m_hid->setBrightness(serial, percent) : false; }
     Q_INVOKABLE bool resetStreamDeck(const QString &serial) { return m_hid ? m_hid->resetDevice(serial) : false; }
     Q_INVOKABLE bool setStreamDeckKeyImageBase64(const QString &serial, int keyIndex, const QString &b64) { return m_hid ? m_hid->setKeyImageBase64(serial, keyIndex, b64) : false; }

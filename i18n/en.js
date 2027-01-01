@@ -2614,6 +2614,7 @@ var data = {
   "streamdeck.toolbar.paste": "Paste",
   "streamdeck.virtual.add": "+ Virtual",
   "streamdeck.virtual.remove": "Remove this virtual device",
+  "streamdeck.offline.remove": "Forget this offline device",
   "streamdeck.actionDesc.none": "Empty key",
   "streamdeck.actionDesc.obs_scene": "Switch active OBS scene (PGM/PRV)",
   "streamdeck.actionDesc.obs_source_toggle": "Show or hide an OBS source",

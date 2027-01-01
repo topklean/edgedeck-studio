@@ -21,6 +21,7 @@ Rectangle {
     signal rescanRequested()
     signal addVirtualRequested(string modelId)
     signal removeVirtualRequested(string serial)
+    signal removeOfflineRequested(string serial)
     signal toggleEnabledRequested(string serial, bool enabled)
 
     property string newVirtualModel: "mk2"
@@ -204,12 +205,15 @@ Rectangle {
                         textFormat: Text.PlainText
                     }
                     Studio.StudioButton {
-                        visible: !!sdCard.modelData.virtual
-                        objectName: "removeSdVirtual_" + sdCard.modelData.serial
+                        visible: !!sdCard.modelData.virtual || !sdCard.modelData.connected
+                        objectName: sdCard.modelData.virtual ? ("removeSdVirtual_" + sdCard.modelData.serial) : ("removeSdOffline_" + sdCard.modelData.serial)
                         text: "×"
                         implicitWidth: 26
                         implicitHeight: 24
-                        onClicked: section.removeVirtualRequested(sdCard.modelData.serial)
+                        onClicked: {
+                            if (sdCard.modelData.virtual) section.removeVirtualRequested(sdCard.modelData.serial)
+                            else section.removeOfflineRequested(sdCard.modelData.serial)
+                        }
                     }
                     Studio.StudioSwitch {
                         objectName: "sdEnableSwitch_" + sdCard.modelData.serial

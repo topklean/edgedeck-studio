@@ -73,6 +73,8 @@ const ElgatoModelInfo *findModel(unsigned short pid) {
 
 static bool isStreamDeckDevice(const hid_device_info *cur) {
     if (!cur) return false;
+    // Elgato Stream Decks expose HID control on interface 0 (interface_number == -1 means unknown).
+    if (cur->interface_number > 0) return false;
     if (findModel(cur->product_id) != nullptr) return true;
     if (cur->product_string) {
         const QString prod = QString::fromWCharArray(cur->product_string);
@@ -93,7 +95,7 @@ static bool isValidUsbSerial(const QString &s) {
 
 static QString extractAsciiSerial(const unsigned char *buf, int start, int len) {
     int i = start;
-    // Skip any leading report length / header bytes (e.g. 0x0c / 0x0e on Gen2/Plus)
+    // Skip any leading report length / NUL / whitespace padding bytes
     while (i < len && i < start + 6) {
         const unsigned char c = buf[i];
         const bool alnum = (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
@@ -112,23 +114,28 @@ static QString extractAsciiSerial(const unsigned char *buf, int start, int len) 
     return QString::fromLatin1(out);
 }
 
-static QString readHardwareSerial(hid_device *handle, const ElgatoModelInfo *info, const QString &fallback) {
-    // Prefer the clean USB descriptor serial from hid_enumerate when valid.
-    const QString cleanFallback = fallback.trimmed();
-    if (isValidUsbSerial(cleanFallback)) return cleanFallback;
-    if (!handle) return cleanFallback;
+static QString readFirmwareSerial(hid_device *handle, const ElgatoModelInfo *info) {
+    if (!handle) return QString();
     const bool gen2 = (!info || info->gen2);
     unsigned char buf[32];
     std::memset(buf, 0, sizeof(buf));
     if (gen2) {
-        buf[0] = 0x03;
-        buf[1] = 0x06;
+        // Elgato Gen2 / Expanded protocol (MK.2, XL, Plus, Neo, Pedal):
+        // GET Feature Report ID 0x06 (32 bytes) -> [0]=0x06, [1]=len (0x0c/0x0e), [2..2+len-1]=ASCII serial.
+        // Note: 0x03 is only for SET reports (reset/brightness), never for GET serial.
+        buf[0] = 0x06;
         const int n = hid_get_feature_report(handle, buf, sizeof(buf));
-        if (n > 2) {
-            const QString s = extractAsciiSerial(buf, 2, n);
+        if (n > 2 && buf[0] == 0x06) {
+            const int declaredLen = static_cast<int>(buf[1]);
+            const int end = (declaredLen >= 6 && declaredLen <= 30 && (2 + declaredLen) <= n)
+                ? (2 + declaredLen)
+                : n;
+            const QString s = extractAsciiSerial(buf, 2, end);
             if (isValidUsbSerial(s)) return s;
         }
     } else {
+        // Elgato Gen1 protocol (Original, Mini):
+        // GET Feature Report ID 0x03 (17 bytes) -> [5..]=ASCII serial.
         buf[0] = 0x03;
         const int n = hid_get_feature_report(handle, buf, 17);
         if (n > 5) {
@@ -136,7 +143,18 @@ static QString readHardwareSerial(hid_device *handle, const ElgatoModelInfo *inf
             if (isValidUsbSerial(s)) return s;
         }
     }
-    return cleanFallback;
+    return QString();
+}
+
+static QString resolveHardwareSerial(hid_device *handle, const ElgatoModelInfo *info, const QString &usbSerial, const QString &pathFallback, QString *outFwSerial = nullptr) {
+    // Prefer the authoritative firmware serial (Feature Report 0x06 on Gen2, 0x03 on Gen1),
+    // matching python-elgato-streamdeck v0.9.7+, then fall back to a valid USB descriptor serial.
+    const QString fwSerial = readFirmwareSerial(handle, info);
+    if (outFwSerial) *outFwSerial = fwSerial;
+    if (isValidUsbSerial(fwSerial)) return fwSerial;
+    const QString cleanUsb = usbSerial.trimmed();
+    if (isValidUsbSerial(cleanUsb)) return cleanUsb;
+    return pathFallback.trimmed();
 }
 
 struct OpenHidDevice {
@@ -170,6 +188,8 @@ static QVariantMap makeDeviceMap(const hid_device_info *cur) {
     item.insert(QStringLiteral("supported"), true);
     item.insert(QStringLiteral("connected"), true);
     item.insert(QStringLiteral("path"), cur->path ? QString::fromUtf8(cur->path) : QString());
+    item.insert(QStringLiteral("usbSerial"), serial);
+    item.insert(QStringLiteral("interfaceNumber"), cur->interface_number);
     item.insert(QStringLiteral("serial"), fallbackSerial);
     return item;
 }
@@ -328,53 +348,47 @@ void NativeStreamDeckHid::stopMonitoring() {
 #endif
 }
 
+void NativeStreamDeckHid::rescan() {
+#ifdef EDGEDECK_HAS_HIDAPI
+    if (!m_initialized) return;
+    m_forceRescan.store(true);
+    if (!m_monitoring.load()) {
+        startMonitoring();
+    }
+#endif
+}
+
 void NativeStreamDeckHid::monitorLoop() {
 #ifdef EDGEDECK_HAS_HIDAPI
     int scanTicks = 500; // Force immediate first scan
     QStringList lastSerials;
 
     while (m_monitoring.load()) {
-        if (scanTicks >= 500) {
+        const bool forcedRescan = m_forceRescan.exchange(false);
+        if (scanTicks >= 500 || forcedRescan) {
             scanTicks = 0;
-            QVariantList currentList;
-            QStringList currentSerials;
-            std::map<QString, std::pair<QString, unsigned short>> found;
+            QVariantList candidates;
+            std::map<QString, unsigned short> foundPaths;
 
             hid_device_info *devs = hid_enumerate(kElgatoVid, 0x0000);
             for (hid_device_info *cur = devs; cur != nullptr; cur = cur->next) {
                 if (!isStreamDeckDevice(cur)) continue;
                 QVariantMap m = makeDeviceMap(cur);
                 const QString pathStr = m.value(QStringLiteral("path")).toString();
-                if (pathStr.isEmpty()) continue;
-                QString ser = m.value(QStringLiteral("serial")).toString();
-                // Check if already open by path to reuse hardware serial
-                {
-                    QMutexLocker locker(&m_devMutex);
-                    for (const auto &existing : g_openDevices) {
-                        if (existing.second.path == pathStr) {
-                            ser = existing.first;
-                            break;
-                        }
-                    }
-                }
-                if (ser.isEmpty() || found.count(ser)) continue;
-                m.insert(QStringLiteral("serial"), ser);
-                found[ser] = { pathStr, cur->product_id };
-                currentList.append(m);
-                currentSerials.append(ser);
+                if (pathStr.isEmpty() || foundPaths.count(pathStr)) continue;
+                foundPaths[pathStr] = cur->product_id;
+                candidates.append(m);
             }
             if (devs) hid_free_enumeration(devs);
 
+            QVariantList openedList;
+            QStringList openedSerials;
             bool topologyChanged = false;
             {
                 QMutexLocker locker(&m_devMutex);
                 // Close removed devices (by path)
                 for (auto it = g_openDevices.begin(); it != g_openDevices.end(); ) {
-                    bool stillPresent = false;
-                    for (const auto &kv : found) {
-                        if (kv.second.first == it->second.path) { stillPresent = true; break; }
-                    }
-                    if (!stillPresent) {
+                    if (!foundPaths.count(it->second.path)) {
                         qInfo() << "[EdgeDeck HID] déconnecté" << it->first;
                         if (it->second.handle) hid_close(it->second.handle);
                         it = g_openDevices.erase(it);
@@ -383,20 +397,26 @@ void NativeStreamDeckHid::monitorLoop() {
                         ++it;
                     }
                 }
-                // Open newly connected devices and read true firmware serial
-                for (int idx = 0; idx < currentList.size(); ++idx) {
-                    QVariantMap m = currentList[idx].toMap();
+                // Reuse already open devices or open newly connected devices and read true firmware serial
+                for (int idx = 0; idx < candidates.size(); ++idx) {
+                    QVariantMap m = candidates[idx].toMap();
                     const QString pathStr = m.value(QStringLiteral("path")).toString();
-                    bool alreadyOpen = false;
+                    QString existingSerial;
                     for (const auto &existing : g_openDevices) {
                         if (existing.second.path == pathStr) {
-                            alreadyOpen = true;
-                            m.insert(QStringLiteral("serial"), existing.first);
-                            currentList[idx] = m;
+                            existingSerial = existing.first;
                             break;
                         }
                     }
-                    if (alreadyOpen) continue;
+                    if (!existingSerial.isEmpty()) {
+                        if (!openedSerials.contains(existingSerial)) {
+                            m.insert(QStringLiteral("serial"), existingSerial);
+                            openedList.append(m);
+                            openedSerials.append(existingSerial);
+                        }
+                        continue;
+                    }
+
                     hid_device *h = hid_open_path(pathStr.toUtf8().constData());
                     if (!h) {
                         qWarning() << "[EdgeDeck HID] échec hid_open_path:" << pathStr;
@@ -404,10 +424,18 @@ void NativeStreamDeckHid::monitorLoop() {
                     }
                     const unsigned short pid = static_cast<unsigned short>(m.value(QStringLiteral("pid")).toInt());
                     const ElgatoModelInfo *info = findModel(pid);
-                    const QString hwSerial = readHardwareSerial(h, info, m.value(QStringLiteral("serial")).toString());
+                    const QString usbSerial = m.value(QStringLiteral("usbSerial")).toString();
+                    const int ifaceNum = m.value(QStringLiteral("interfaceNumber")).toInt();
+                    QString fwSerial;
+                    const QString hwSerial = resolveHardwareSerial(h, info, usbSerial, pathStr, &fwSerial);
+                    if (hwSerial.isEmpty() || g_openDevices.count(hwSerial)) {
+                        qWarning() << "[EdgeDeck HID] interface ignorée (serial vide ou déjà ouvert):"
+                                   << hwSerial << "path=" << pathStr << "iface=" << ifaceNum;
+                        hid_close(h);
+                        continue;
+                    }
                     hid_set_nonblocking(h, 1);
                     m.insert(QStringLiteral("serial"), hwSerial);
-                    currentList[idx] = m;
 
                     OpenHidDevice od;
                     od.handle = h;
@@ -420,24 +448,25 @@ void NativeStreamDeckHid::monitorLoop() {
                     const int dialCount = info ? info->dials : 0;
                     od.prevDialPush.assign(static_cast<size_t>(dialCount), 0);
                     g_openDevices[hwSerial] = std::move(od);
+                    openedList.append(m);
+                    openedSerials.append(hwSerial);
                     topologyChanged = true;
                     qInfo() << "[EdgeDeck HID] ouvert" << m.value(QStringLiteral("name")).toString()
                             << "pid=0x" + QString::number(pid, 16)
                             << "serial=" << hwSerial
+                            << "(usb=" << usbSerial << "fw=" << fwSerial << "path=" << pathStr << "iface=" << ifaceNum << ")"
                             << "keys=" << keyCount << "dials=" << dialCount;
                 }
             }
-            currentSerials.clear();
-            for (const auto &v : currentList) currentSerials.append(v.toMap().value(QStringLiteral("serial")).toString());
-            currentSerials.sort();
-            if (topologyChanged || currentSerials != lastSerials) {
-                lastSerials = currentSerials;
+            openedSerials.sort();
+            if (forcedRescan || topologyChanged || openedSerials != lastSerials) {
+                lastSerials = openedSerials;
                 {
                     QMutexLocker locker(&m_devMutex);
                     m_keyHashCache.clear();
                     m_stripHashCache.clear();
                 }
-                emit devicesChanged(currentList);
+                emit devicesChanged(openedList);
             }
         }
 

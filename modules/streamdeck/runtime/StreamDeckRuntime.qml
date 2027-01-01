@@ -408,6 +408,13 @@ Singleton {
 
     function rescan() {
         if (!available) return false
+        if (useNativeHid) {
+            if (typeof Quickshell.rescanStreamDecks === "function") {
+                Quickshell.rescanStreamDecks()
+                return true
+            }
+            return false
+        }
         if (!worker.running) {
             worker.running = true
             return true
@@ -548,6 +555,19 @@ Singleton {
         const next = SD.cloneConfig(config)
         if (!next.devices[serial] || !next.devices[serial].virtual) return false
         delete next.devices[serial]
+        _commitConfig(next)
+        return true
+    }
+
+    function removeOfflineDevice(serial) {
+        const s = String(serial || "").trim()
+        if (!s || !config.devices || !config.devices[s] || config.devices[s].virtual) return false
+        const phys = Array.isArray(physicalDevices) ? physicalDevices : []
+        for (let i = 0; i < phys.length; ++i) {
+            if (phys[i] && String(phys[i].serial || "") === s) return false
+        }
+        const next = SD.cloneConfig(config)
+        delete next.devices[s]
         _commitConfig(next)
         return true
     }
@@ -2143,6 +2163,9 @@ Singleton {
                     runtime.config = SD.normalizeConfig(msg.config)
                     runtime.configLoaded = true
                     runtime.configRevision += 1
+                    if (runtime.useNativeHid && Array.isArray(runtime.physicalDevices) && runtime.physicalDevices.length > 0) {
+                        runtime._reconcilePhysicalDevices(runtime.physicalDevices)
+                    }
                     runtime._ensureWeatherKeysFetched(false)
                     runtime.scheduleSyncKeys()
                 }
@@ -2223,56 +2246,8 @@ Singleton {
 
     function _reconcilePhysicalDevices(list) {
         if (!runtime.configLoaded || !Array.isArray(list)) return
-        let changed = false
-        let nextCfg = runtime.config
-        for (let i = 0; i < list.length; ++i) {
-            const d = list[i]
-            if (!d || !d.serial || d.supported === false) continue
-            if (!nextCfg.devices || !nextCfg.devices[d.serial]) {
-                // Migrate legacy python-elgato-streamdeck truncated serials (e.g. Stream Deck + "8L1A01793" -> "EL18L1A01793")
-                let migratedFrom = ""
-                if (nextCfg.devices) {
-                    const keys = Object.keys(nextCfg.devices)
-                    for (let m = 0; m < keys.length; ++m) {
-                        const oldSer = keys[m]
-                        const oldDev = nextCfg.devices[oldSer]
-                        if (oldSer && oldSer.length >= 8 && oldSer !== d.serial && d.serial.endsWith(oldSer) && oldDev && oldDev.model === d.model) {
-                            migratedFrom = oldSer
-                            break
-                        }
-                    }
-                }
-                if (migratedFrom) {
-                    const nextDevs = Object.assign({}, nextCfg.devices)
-                    nextDevs[d.serial] = Object.assign({}, nextDevs[migratedFrom], { serial: d.serial })
-                    delete nextDevs[migratedFrom]
-                    nextCfg = Object.assign({}, nextCfg, { devices: nextDevs })
-                    changed = true
-                } else {
-                    nextCfg = SD.ensureDeviceConfig(nextCfg, d.serial, d.model, d.name, false)
-                    changed = true
-                }
-            }
-            if (nextCfg.devices) {
-                // Clean up corrupted / garbage non-virtual serials for the same model
-                // (e.g. USB sysfs paths like "8-5.2:1.0" or 1-char HID report artifacts like "S" / combining marks)
-                const keys = Object.keys(nextCfg.devices)
-                for (let m = 0; m < keys.length; ++m) {
-                    const oldSer = keys[m]
-                    const oldDev = nextCfg.devices[oldSer]
-                    if (!oldSer || oldSer === d.serial || !oldDev || oldDev.virtual || oldDev.model !== d.model) continue
-                    const isGarbageSerial = oldSer.length < 6 || /[^A-Za-z0-9]/.test(oldSer)
-                    const isTruncatedDup = nextCfg.devices[d.serial] && oldSer.length >= 8 && d.serial.endsWith(oldSer)
-                    if (isGarbageSerial || isTruncatedDup) {
-                        const nextDevs = Object.assign({}, nextCfg.devices)
-                        delete nextDevs[oldSer]
-                        nextCfg = Object.assign({}, nextCfg, { devices: nextDevs })
-                        changed = true
-                    }
-                }
-            }
-        }
-        if (changed) runtime._commitConfig(nextCfg)
+        const res = SD.reconcilePhysicalDevices(runtime.config, list)
+        if (res.changed) runtime._commitConfig(res.config)
         else runtime.configRevision += 1
         for (let j = 0; j < list.length; ++j) {
             const d = list[j]
@@ -2322,8 +2297,17 @@ Singleton {
         }
         function onStreamDeckTouchEvent(serial, eventType, x, y, x2, y2) {
             if (!serial) return
+            const ev = String(eventType || "")
+            if (ev === "drag") {
+                const dx = Number(x2) - Number(x)
+                if (Math.abs(dx) >= 40) {
+                    runtime.handleTouchEvent(String(serial), { event: "swipe", delta: dx > 0 ? -1 : 1, x: x, y: y, x2: x2, y2: y2 })
+                }
+                return
+            }
+            const mapped = (ev === "short") ? "tap" : ev
             const slot = Math.max(0, Math.min(3, Math.floor(Number(x) / 200)))
-            runtime.handleTouchEvent(String(serial), { event: String(eventType), x: x, y: y, x2: x2, y2: y2, slot: slot })
+            runtime.handleTouchEvent(String(serial), { event: mapped, x: x, y: y, x2: x2, y2: y2, slot: slot })
         }
     }
 

@@ -21,6 +21,7 @@ ColumnLayout {
     signal toggleEnabledRequested(string serial, bool enabled)
     signal configureKeysRequested(string serial)
     signal removeVirtualRequested(string serial)
+    signal removeOfflineRequested(string serial)
     signal rescanRequested()
 
     readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
@@ -310,14 +311,21 @@ ColumnLayout {
                 }
             }
 
-            // Virtual delete row
+            // Virtual or offline delete row
             RowLayout {
-                visible: !!(panel.device && panel.device.virtual)
+                visible: !!(panel.device && (panel.device.virtual || !panel.device.connected))
                 Layout.fillWidth: true
                 Item { Layout.fillWidth: true }
                 Studio.StudioButton {
-                    text: panel.tr("streamdeck.virtual.remove", null, "Supprimer cet appareil virtuel")
-                    onClicked: if (panel.device) panel.removeVirtualRequested(panel.device.serial)
+                    objectName: "sdRemoveDeviceBtn"
+                    text: panel.device && panel.device.virtual
+                        ? panel.tr("streamdeck.virtual.remove", null, "Supprimer cet appareil virtuel")
+                        : panel.tr("streamdeck.offline.remove", null, "Oublier cet appareil hors ligne")
+                    onClicked: {
+                        if (!panel.device) return
+                        if (panel.device.virtual) panel.removeVirtualRequested(panel.device.serial)
+                        else panel.removeOfflineRequested(panel.device.serial)
+                    }
                 }
             }
         }
