@@ -1,17 +1,18 @@
-# État de développement — v0.8.36
+# État de développement — v0.8.37
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.36` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.36` — **galerie de widgets modale avec vignettes PNG, sondes Monitoring configurables, inspecteur rétractable à modales par catégorie & padding intérieur des boutons Deck**.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.37` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.37` — **Monitoring HAL v2 (94 sondes Linux multi-sources, processus temps réel, courbes vivantes) & inspecteur de Monitoring homogène**.
 
-## Dernier lot livré — Galerie de widgets, Inspecteur rétractable & Padding boutons (`0.8.36`)
-- **`feat/widget-gallery-redesign` → `main`** :
-  - `studio/{StudioWidgetGalleryDialog.qml,StudioCanvasCatalog.qml,StudioCatalog.js,MonitorProperties.qml,StudioPageList.qml,StudioPages.qml,StudioWidgetProperties.qml,StudioPreferences.qml,StudioWindow.qml,StudioStreamDeckPadProperties.qml,StudioPluginActionProperties.qml}`, `studio/previews/*.png` (`59` vignettes), `scripts/generate-widget-previews.py`, `core/DashboardStore.qml`, `widgets/{StreamDeckPad.js,StreamDeckPadWidget.qml,PluginAction.js,PluginActionWidget.qml}`, `i18n/{en,fr}.js`, `tests/{test_studio_catalog.js,test_i18n.js,test_obs_stream.py}`.
-  - Validation : `test_studio_catalog.js` (`709`), `test_i18n.js`, `test_streamdeck.js` (`158`), `qmllint` et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP audio offscreen) **PASS**.
+## Dernier lot livré — Monitoring HAL v2 & Inspecteur homogène (`0.8.37`)
+- **`feat/monitoring-hal-v2` → `main`** :
+  - `core/edgedeck-core/src/{MonitorHalTypes.tenor,LinuxMonitorProvider.tenor,SystemHalModule.tenor,RpcRouter.tenor}`, `core/{DashboardCollectors.qml,MonitorSummary.js}`, `widgets/MonitorSummary.qml`, `shell.qml`, `studio/{StudioCatalog.js,MonitorProperties.qml}`, `i18n/{en,fr}.js`, `scripts/test-monitor-live.py`, `tests/test_studio_catalog.js`.
+  - Validation : compilation Tenor `edgedeck-core` (`19` modules, `0` warning), test live `scripts/test-monitor-live.py` sur Arch réel (`72/94` sondes actives en `34,6 ms`), `test_studio_catalog.js` (`717`), `test_i18n.js`, `test_streamdeck.js` (`158`), `qmllint` et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP audio offscreen) **PASS**.
 
-## Lots précédents — `0.8.35` à `0.8.2`
+## Lots précédents — `0.8.36` à `0.8.2`
+- **`0.8.36`** : galerie de widgets modale (~88 %, zoomée, déplaçable, 59 vignettes PNG), sondes Monitoring consolidées en 7 capteurs configurables, colonne Pages & inspecteur rétractable à modales par catégorie, et padding intérieur transparent sur les boutons Deck.
 - **`0.8.35`** : sélecteur d'applications `.desktop` natif Tenor, Stream Deck virtuel embarqué (`streamdeck_pad`), Wayland `wlr-layer-shell` natif exclusif (`edgedeck-desktop`) & bascule automatique du focus Niri hors Deck au lancement d'applications.
 - **`0.8.34`** : compte YouTube OAuth 2.0 (import JSON + 1 clic PKCE + Device Code), onglets Studio responsifs/configurables & chat Twitch EventSub natif Tenor (historique, subs/raids/annonces, bandeau épinglé).
 - **`0.8.33`** : refonte de l'onglet Périphériques (cartes unifiées `StudioDeviceCard`, renommage inline `StudioInlineRename`, caméra multi-colonnes animée `StudioResponsiveColumns`, sous-onglets `StudioSegmentedTab`) & driver HID Stream Deck natif `hidapi-hidraw` asynchrone avec hotplug sysfs et `blankDevice()`.

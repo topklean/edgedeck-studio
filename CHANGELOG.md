@@ -2,6 +2,19 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.37` (2027-01-01)
+
+### Refonte Monitoring HAL v2 (94 sondes Linux multi-sources, processus temps réel, courbes vivantes) & Inspecteur homogène
+- **Socle HAL Multiplateforme & correctifs critiques (`core/edgedeck-core/src/MonitorHalTypes.tenor`, `LinuxMonitorProvider.tenor`, `SystemHalModule.tenor`, `RpcRouter.tenor`, `core/DashboardCollectors.qml`, `shell.qml`)** :
+  - Correction du gel définitif des sondes après le 1er échantillon dans `DashboardCollectors.qml`, ajout obligatoire du timestamp `stamp` sur 100 % des sondes (courbes `line`/`area` et `monitor_network` rétablies), correction des noms de champs top-level pour `system` (*Monitoring complet*) et cadence `1 s` (`coreHalTimer`).
+  - Nouvel endpoint JSON-RPC `hal.monitor.capabilities` et séparation en 3 cadences (`FAST` 1 s / `MEDIUM` 5 s / `SLOW` 60–300 s, ~12–35 ms par échantillon).
+- **Couverture complète des 94 sondes Linux & multi-sources réelles** :
+  - **Processus temps réel rétablis** : `top_cpu` (delta CPU par PID) et `top_ram` (RSS Mio) + `process_count`.
+  - **Multi-sources** : tous les cœurs (`cpu0..cpuN` + `cpu_cores`), `cpu_freq` par cœur, `cpu_iowait`, `psi_*`, tous les volumes montés (`disk*`), tous les disques physiques (`/proc/diskstats` : lecture, écriture, IOPS, latence, activité), toutes les interfaces réseau (`rx`/`tx`, totaux, erreurs, drops, `net_state`, `net_speed`, `local_ip`), multi-GPU NVIDIA groupé + AMD/Intel DRM, tous les capteurs `hwmon` (dédoublonnés par `hwmonN` pour multi-NVMe, typo `fan_rpm` corrigée), `zram*`, `wifi*`, `battery*`, `power_profile`, `systemd` (`service_state`, `services_failed`), `journal_errors`, `packages_updates`, `containers`, `vms` et sondes ciblées (`ping`, `jitter`, `packet_loss`, `dns_latency`).
+- **Inspecteur de Monitoring homogène (`studio/MonitorProperties.qml`, `studio/StudioCatalog.js`, `widgets/MonitorSummary.qml`, `core/MonitorSummary.js`)** :
+  - Typage par widget (`numeric`, `bars`, `table`, `status`, `text`, `summary`) : masquage des options hors-sujet (anneaux, zones, simulation 0–100, seuils) sur les tableaux, textes et états ; suppression des doublons (`Couleur #RRGGBB`, `Masquer le titre`), sélecteur d’interface réseau sur `monitor_network` et compteur de sources détectées.
+- **Validation** : compilation Tenor `edgedeck-core` (`19` modules, `0` warning), script de test live 3 ticks `scripts/test-monitor-live.py` validé sur machine Arch réelle (**72 / 94 sondes actives en 34,6 ms**, RTX 4090 + 32 threads + multi-NVMe + `hwmon`), `test_studio_catalog.js` (`717`), `test_i18n.js` (EN/FR), `test_streamdeck.js` (`158`), `qmllint` et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP audio offscreen) **PASS**.
+
 ## `0.8.36` (2027-01-01)
 
 ### Galerie de widgets modale avec aperçus PNG, sondes Monitoring configurables, inspecteur rétractable à modales & padding intérieur des boutons
