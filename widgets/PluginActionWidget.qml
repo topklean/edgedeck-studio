@@ -129,7 +129,7 @@ Button {
             anchors.verticalCenterOffset: (!control.vis.hideLabel && control.vis.label) ? -10 : 0
             width: Math.max(20, Math.min(44, Math.round(Math.min(parent.width, parent.height) * 0.36)))
             height: width
-            readonly property bool tintSvg: control.isSvgPath(control.vis.iconPath) && control.vis.iconPath.indexOf("/") !== 0
+            readonly property bool tintSvg: control.isSvgPath(control.vis.iconPath) && control.vis.iconPath.indexOf("/") !== 0 && control.vis.iconPath.indexOf("icons/brands/") < 0
             Image {
                 id: btnIcon
                 anchors.fill: parent

@@ -1011,7 +1011,10 @@ bool NativeStreamDeckHid::setKeySpec(const QString &serial, int keyIndex, const 
     const QString badge = (spec.contains(QStringLiteral("badge"))
         ? spec.value(QStringLiteral("badge")).toString()
         : spec.value(QStringLiteral("subtitle")).toString()).trimmed();
-    const QString iconPath = resolveAssetPath(spec.value(QStringLiteral("iconPath")).toString());
+    const QString rawIconPath = spec.value(QStringLiteral("iconPath")).toString().trimmed();
+    const QString iconPath = resolveAssetPath(rawIconPath);
+    const bool tintSvg = !rawIconPath.startsWith(QLatin1Char('/'))
+        && !rawIconPath.contains(QStringLiteral("icons/brands/"), Qt::CaseInsensitive);
     bool drewIcon = false;
 
     // Badge top-right (matching streamdeck_worker.py)
@@ -1044,8 +1047,10 @@ bool NativeStreamDeckHid::setKeySpec(const QString &serial, int keyIndex, const 
                 iconBuf.fill(Qt::transparent);
                 QPainter ip(&iconBuf);
                 r.render(&ip);
-                ip.setCompositionMode(QPainter::CompositionMode_SourceIn);
-                ip.fillRect(iconBuf.rect(), fg);
+                if (tintSvg) {
+                    ip.setCompositionMode(QPainter::CompositionMode_SourceIn);
+                    ip.fillRect(iconBuf.rect(), fg);
+                }
                 ip.end();
                 p.drawImage(ix, iy, iconBuf);
                 drewIcon = true;

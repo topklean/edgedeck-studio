@@ -310,7 +310,7 @@ Dialog {
                             Item {
                                 Layout.alignment: Qt.AlignHCenter
                                 width: 40; height: 40
-                                readonly property string previewIcon: String(appCell.modelData.icon64Path || appCell.modelData.iconPath || "")
+                                readonly property string previewIcon: dlg.pickBestIconPath(appCell.modelData, dlg.targetIconPx, dlg.prefer64)
                                 readonly property bool hasRealIcon: previewIcon.length > 0
 
                                 Image {

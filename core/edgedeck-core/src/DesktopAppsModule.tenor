@@ -328,7 +328,7 @@ public final class DesktopAppsModule {
                 Path candidate = base.resolve(iconKey + exts[e]);
                 if (Files.exists(candidate)) {
                     String pathStr = candidate.toString();
-                    if (not isSymbolicPath(pathStr)) {
+                    if ((not isSymbolicPath(pathStr)) and (not isMonochromeSvg(candidate, pathStr))) {
                         return pathStr;
                     }
                 }
@@ -342,6 +342,25 @@ public final class DesktopAppsModule {
         (boolean hasSymFile, uint64 i1) = low.indexOf("-symbolic.");
         (boolean hasSymDir, uint64 i2) = low.indexOf("/symbolic/");
         return hasSymFile or hasSymDir;
+    }
+
+    private static boolean isMonochromeSvg(Path p, String pathStr) {
+        if (not pathStr.toLowerCase().endsWith(".svg")) {
+            return false;
+        }
+        String raw = readSmallFile(p);
+        if (raw.isEmpty()) {
+            return false;
+        }
+        (boolean hasCur, uint64 i1) = raw.indexOf("currentColor");
+        (boolean hasScheme, uint64 i2) = raw.indexOf("ColorScheme-Text");
+        if (not (hasCur or hasScheme)) {
+            return false;
+        }
+        // Only treat as monochrome if it does not also define explicit non-neutral hex fills.
+        (boolean hasGrad, uint64 i3) = raw.indexOf("linearGradient");
+        (boolean hasRad, uint64 i4) = raw.indexOf("radialGradient");
+        return (not hasGrad) and (not hasRad);
     }
 
     private static String cleanExecCommand(String raw) {
@@ -452,8 +471,17 @@ public final class DesktopAppsModule {
         String home = System.getenv("HOME");
         String folder = sizeBucket.equals("scalable") ? "scalable" : (sizeBucket + "x" + sizeBucket);
 
-        // 1. User full-color themes first
-        String[] colorThemes = new String[] ["Papirus", "Papirus-Dark", "Tela", "Colloid", "breeze", "breeze-dark", "hicolor"];
+        // 1. Official full-color app icons first (hicolor + Flatpak user & system)
+        if (home != None and (not home.trim().isEmpty())) {
+            String h = home.trim();
+            addIfExists(dirs, h + "/.local/share/icons/hicolor/" + folder + "/apps");
+            addIfExists(dirs, h + "/.local/share/flatpak/exports/share/icons/hicolor/" + folder + "/apps");
+        }
+        addIfExists(dirs, "/usr/share/icons/hicolor/" + folder + "/apps");
+        addIfExists(dirs, "/var/lib/flatpak/exports/share/icons/hicolor/" + folder + "/apps");
+
+        // 2. Colorful icon themes (Papirus / Tela / Colloid / Breeze)
+        String[] colorThemes = new String[] ["Papirus", "Papirus-Dark", "Tela", "Colloid", "breeze"];
         if (home != None and (not home.trim().isEmpty())) {
             String h = home.trim();
             for (uint64 t = 0; t < colorThemes.length; t = t + 1) {
@@ -462,19 +490,15 @@ public final class DesktopAppsModule {
                     addIfExists(dirs, h + "/.local/share/icons/" + colorThemes[t] + "/apps/" + sizeBucket);
                 }
             }
-            addIfExists(dirs, h + "/.local/share/flatpak/exports/share/icons/hicolor/" + folder + "/apps");
         }
-
-        // 2. System full-color themes (Papirus / Tela / Colloid / Breeze / hicolor)
         for (uint64 t = 0; t < colorThemes.length; t = t + 1) {
             addIfExists(dirs, "/usr/share/icons/" + colorThemes[t] + "/" + folder + "/apps");
             if (not sizeBucket.equals("scalable")) {
                 addIfExists(dirs, "/usr/share/icons/" + colorThemes[t] + "/apps/" + sizeBucket);
             }
         }
-        addIfExists(dirs, "/var/lib/flatpak/exports/share/icons/hicolor/" + folder + "/apps");
 
-        // 3. Adwaita last (often monochrome in scalable)
+        // 3. Adwaita last
         addIfExists(dirs, "/usr/share/icons/Adwaita/" + folder + "/apps");
         return dirs;
     }

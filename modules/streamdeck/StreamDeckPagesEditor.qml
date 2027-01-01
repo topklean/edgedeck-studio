@@ -929,6 +929,10 @@ SplitView {
         return typeof relPath === "string" && relPath.toLowerCase().endsWith(".svg")
     }
 
+    function shouldTintSvg(relPath) {
+        return isSvgPath(relPath) && !relPath.startsWith("/") && relPath.indexOf("icons/brands/") < 0
+    }
+
     function fileNameOf(p) {
         if (!p || p === "none") return ""
         const s = String(p)
@@ -2498,7 +2502,7 @@ SplitView {
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 anchors.verticalCenterOffset: keyTile.vis.label ? -8 : 0
                                                 width: Math.max(18, Math.round(keyTile.width * 0.40)); height: width
-                                                readonly property bool tintSvg: editor.isSvgPath(keyTile.vis.iconPath)
+                                                readonly property bool tintSvg: editor.shouldTintSvg(keyTile.vis.iconPath)
                                                 Image {
                                                     id: tileIconImg; anchors.fill: parent
                                                     source: editor.iconUrlFor(keyTile.vis.iconPath)
@@ -3392,7 +3396,7 @@ SplitView {
                 visible: !!(editor.dragVisual && editor.dragVisual.iconPath)
                 anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -7
                 width: Math.round(parent.width * 0.38); height: width
-                readonly property bool tintSvg: !!(editor.dragVisual && editor.isSvgPath(editor.dragVisual.iconPath))
+                readonly property bool tintSvg: !!(editor.dragVisual && editor.shouldTintSvg(editor.dragVisual.iconPath))
                 Image { id: ghostIcon; anchors.fill: parent; source: editor.dragVisual ? editor.iconUrlFor(editor.dragVisual.iconPath) : ""; sourceSize: Qt.size(width * 2, height * 2); fillMode: Image.PreserveAspectFit; smooth: true; visible: !parent.tintSvg }
                 MultiEffect { visible: parent.tintSvg; anchors.fill: ghostIcon; source: ghostIcon; colorization: 1.0; colorizationColor: editor.dragVisual ? editor.dragVisual.fg : "#ffffff" }
             }
