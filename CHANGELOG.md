@@ -2,6 +2,19 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.39` (2027-01-01)
+
+### Focus clavier Wayland `OnDemand` sur le Deck, reprise de session musicale & rigueur d'analyse
+- **Clavier sur le Deck plein écran (`desktop/NativeLayerShell.cpp`, `shell.qml`)** :
+  - Correction de l'inversion entre `WlrKeyboardFocus.OnDemand` (`1`) / `Exclusive` (`2`) et les constantes `zwlr_layer_shell_v1` dans `NativeLayerShell.cpp`, et passage du `PanelWindow` plein écran à `WlrKeyboardFocus.OnDemand`.
+  - Rétablit la saisie clavier dans la barre de recherche du lecteur musical et le chat Twitch tout en conservant le Deck exclu de la vue d'ensemble Niri et l'ouverture des applications lancées sur l'écran principal.
+- **Reprise de session du lecteur musical au démarrage (`core/MusicService.qml`, `core/edgedeck-core/src/MusicLibraryModule.tenor`, `desktop/NativeMusicLibrary.cpp`)** :
+  - Horodatage systématique `updatedAt` à l'écriture de `music-state.json` côté QML, Tenor (`edgedeck-core`) et C++ (`NativeMusicLibrary`), lecture prioritaire dans `activeProfileDir()` et tolérance de lecture sur les sessions déjà présentes sur disque sans `updatedAt`.
+  - Rétablit la restauration automatique du dernier morceau, de sa position et de la vue/album/répertoire actif au démarrage.
+- **Gouvernance (`AGENTS.md`)** :
+  - Ajout de la directive permanente exigeant des analyses vérifiées dans le code/protocoles/tests, l'évaluation du niveau de confiance (`0.0 – 1.0`) et l'analyse explicite des effets de bord pour chaque solution proposée.
+- **Validation** : compilations `edgedeck-desktop` (C++/Qt6) et `edgedeck-core` (Tenor), `tests/test_music_player.js` (`401` assertions dont `+7` gardes de régression), `tests/test_i18n.js`, `qmllint` et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP) **PASS**.
+
 ## `0.8.38` (2027-01-01)
 
 ### Framework HAL Monitoring Multiplateforme (Linux, Windows, macOS, BSD, Android) & filtrage automatique par OS
