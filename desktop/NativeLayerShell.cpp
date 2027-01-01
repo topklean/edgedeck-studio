@@ -52,13 +52,27 @@ public:
             ? qwin->property("_edLayerShellNamespace").toString()
             : QStringLiteral("edgedeck-deck");
 
+        const QString wantedScreenName = qwin ? qwin->property("_edLayerShellScreenName").toString() : QString();
         wl_output *wlOut = nullptr;
         QString targetName = QStringLiteral("<null>");
-        QScreen *targetScreen = qwin ? qwin->screen() : nullptr;
-        if (targetScreen) {
-            targetName = targetScreen->name();
-            if (auto *ws = dynamic_cast<QWaylandScreen *>(targetScreen->handle())) {
-                wlOut = ws->output();
+        if (!wantedScreenName.isEmpty()) {
+            for (QScreen *s : QGuiApplication::screens()) {
+                if (s && s->name() == wantedScreenName) {
+                    if (auto *ws = dynamic_cast<QWaylandScreen *>(s->handle())) {
+                        wlOut = ws->output();
+                        targetName = s->name();
+                    }
+                    break;
+                }
+            }
+        }
+        if (!wlOut) {
+            QScreen *targetScreen = qwin ? qwin->screen() : nullptr;
+            if (targetScreen) {
+                targetName = targetScreen->name();
+                if (auto *ws = dynamic_cast<QWaylandScreen *>(targetScreen->handle())) {
+                    wlOut = ws->output();
+                }
             }
         }
         if (!wlOut) {
@@ -250,6 +264,7 @@ bool attachFullscreenDeckWindow(
         return false;
     }
 
+    win->setProperty("_edLayerShellScreenName", screen->name());
     win->setProperty("_edLayerShellLayer", layer);
     win->setProperty("_edLayerShellKeyboardFocus", keyboardFocus);
     win->setProperty("_edLayerShellExclusiveZone", exclusiveZone);
