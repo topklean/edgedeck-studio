@@ -32,6 +32,12 @@ Popup {
         bg: "#090e18", panel: "#121c2c", surface: "#192437", border: "#40516a",
         text: "#e2edf9", muted: "#9baec8", accent: "#63e6e2", secondary: "#b7a0ff", black: "#070a10"
     })
+    property string draftBgGradient: ""
+    property var draftSemantic: ({
+        success: "#56d6a0", warning: "#e5a34d", danger: "#ef6667", live: "#56d6a0"
+    })
+    property bool includeCurrentStylePreset: false
+    property var existingPreset: null
     property bool applyOnSave: true
     property string errorText: ""
 
@@ -49,6 +55,13 @@ Popup {
         { key: "black", label: dlg.tr("studio.themes.roleBlack", null, "Noir profond (black)") }
     ]
 
+    readonly property var semanticFields: [
+        { key: "success", label: dlg.tr("studio.themes.semSuccess", null, "Succès (success)") },
+        { key: "warning", label: dlg.tr("studio.themes.semWarning", null, "Avertissement (warning)") },
+        { key: "danger", label: dlg.tr("studio.themes.semDanger", null, "Critique (danger)") },
+        { key: "live", label: dlg.tr("studio.themes.semLive", null, "En direct (live)") }
+    ]
+
     readonly property var modeChoices: [
         { value: "auto", label: dlg.tr("studio.themes.modeAuto", null, "Automatique") },
         { value: "dark", label: dlg.tr("studio.themes.modeDark", null, "Sombre") },
@@ -58,14 +71,15 @@ Popup {
     readonly property real textContrast: ThemeSchema.contrastRatio(draftColors.text, draftColors.panel)
     readonly property real accentContrast: ThemeSchema.contrastRatio(draftColors.accent, draftColors.panel)
 
-    function openCreate(baseTheme) {
-        const src = baseTheme && typeof baseTheme === "object" ? baseTheme : (store && store.theme ? store.theme : {})
-        editingId = ""
-        draftName = src.name
-            ? tr("studio.themes.copyName", { name: src.name }, src.name + " (Copie)")
-            : tr("studio.themes.newDefaultName", null, "Mon thème")
-        draftAuthor = ""
-        draftMode = "auto"
+    function _loadFromSource(src, isEdit) {
+        editingId = isEdit ? (src.id || "") : ""
+        draftName = isEdit
+            ? (src.name || "")
+            : (src.name
+                ? tr("studio.themes.copyName", { name: src.name }, src.name + " (Copie)")
+                : tr("studio.themes.newDefaultName", null, "Mon thème"))
+        draftAuthor = isEdit ? (src.author || "") : ""
+        draftMode = isEdit && (src.mode === "light" || src.mode === "dark") ? src.mode : "auto"
         draftColors = {
             bg: ThemeSchema.normalizeHex(src.bg) || "#090e18",
             panel: ThemeSchema.normalizeHex(src.panel) || "#121c2c",
@@ -77,10 +91,20 @@ Popup {
             secondary: ThemeSchema.normalizeHex(src.secondary) || "#b7a0ff",
             black: ThemeSchema.normalizeHex(src.black) || "#070a10"
         }
-        applyOnSave = true
+        draftBgGradient = ThemeSchema.normalizeHex(src.bgGradient) || ""
+        const sem = ThemeSchema.normalizeSemantic(src.semantic)
+        draftSemantic = { success: sem.success, warning: sem.warning, danger: sem.danger, live: sem.live }
+        existingPreset = ThemeSchema.normalizePreset(src.preset)
+        includeCurrentStylePreset = !!existingPreset
+        applyOnSave = !isEdit
         errorText = ""
         open()
         Qt.callLater(function() { nameInput.forceActiveFocus() })
+    }
+
+    function openCreate(baseTheme) {
+        const src = baseTheme && typeof baseTheme === "object" ? baseTheme : (store && store.theme ? store.theme : {})
+        _loadFromSource(src, false)
     }
 
     function openEdit(themeObj) {
@@ -88,25 +112,7 @@ Popup {
             openCreate(themeObj)
             return
         }
-        editingId = themeObj.id || ""
-        draftName = themeObj.name || ""
-        draftAuthor = themeObj.author || ""
-        draftMode = (themeObj.mode === "light" || themeObj.mode === "dark") ? themeObj.mode : "auto"
-        draftColors = {
-            bg: ThemeSchema.normalizeHex(themeObj.bg) || "#090e18",
-            panel: ThemeSchema.normalizeHex(themeObj.panel) || "#121c2c",
-            surface: ThemeSchema.normalizeHex(themeObj.surface) || "#192437",
-            border: ThemeSchema.normalizeHex(themeObj.border) || "#40516a",
-            text: ThemeSchema.normalizeHex(themeObj.text) || "#e2edf9",
-            muted: ThemeSchema.normalizeHex(themeObj.muted) || "#9baec8",
-            accent: ThemeSchema.normalizeHex(themeObj.accent) || "#63e6e2",
-            secondary: ThemeSchema.normalizeHex(themeObj.secondary) || "#b7a0ff",
-            black: ThemeSchema.normalizeHex(themeObj.black) || "#070a10"
-        }
-        applyOnSave = false
-        errorText = ""
-        open()
-        Qt.callLater(function() { nameInput.forceActiveFocus() })
+        _loadFromSource(themeObj, true)
     }
 
     function updateColor(key, value) {
@@ -116,6 +122,29 @@ Popup {
         errorText = ""
     }
 
+    function updateSemantic(key, value) {
+        const next = Object.assign({}, draftSemantic)
+        next[key] = value
+        draftSemantic = next
+        errorText = ""
+    }
+
+    function _captureStylePreset() {
+        if (!includeCurrentStylePreset) return null
+        if (existingPreset && editingId) return existingPreset
+        const g = store && store.globalSettings ? store.globalSettings : null
+        if (!g) return null
+        return ThemeSchema.normalizePreset({
+            buttonShape: g.buttonShape,
+            buttonStyle: g.buttonStyle,
+            widgetShape: g.widgetShape,
+            widgetStyle: g.widgetStyle,
+            widgetOpacity: g.widgetOpacity,
+            iconWeight: g.iconWeight,
+            sliderHandleStyle: g.sliderHandleStyle
+        })
+    }
+
     function commitSave() {
         if (!store || typeof store.saveCustomTheme !== "function") return
         const payload = {
@@ -123,7 +152,10 @@ Popup {
             name: draftName.trim(),
             author: draftAuthor.trim(),
             mode: draftMode === "auto" ? undefined : draftMode,
-            colors: draftColors
+            colors: draftColors,
+            bgGradient: draftBgGradient,
+            semantic: draftSemantic,
+            preset: _captureStylePreset()
         }
         const res = store.saveCustomTheme(payload, editingId)
         if (!res || !res.ok) {
@@ -131,7 +163,7 @@ Popup {
             return
         }
         if (applyOnSave && res.theme && res.theme.id && typeof store.setThemeById === "function") {
-            store.setThemeById(res.theme.id)
+            store.setThemeById(res.theme.id, false)
         }
         themeSaved(res.theme ? res.theme.id : "")
         close()
@@ -141,8 +173,8 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     anchors.centerIn: Overlay.overlay
-    width: Math.min(Math.round(640 * uiScale), Math.max(420, (Overlay.overlay ? Overlay.overlay.width : 640) - 48))
-    height: Math.min(Math.round(620 * uiScale), Math.max(420, (Overlay.overlay ? Overlay.overlay.height : 620) - 48))
+    width: Math.min(Math.round(660 * uiScale), Math.max(420, (Overlay.overlay ? Overlay.overlay.width : 660) - 48))
+    height: Math.min(Math.round(650 * uiScale), Math.max(420, (Overlay.overlay ? Overlay.overlay.height : 650) - 48))
     padding: 0
 
     Overlay.modal: Rectangle {
@@ -193,14 +225,26 @@ Popup {
                 width: parent.width
                 spacing: Math.round(10 * dlg.uiScale)
 
-                // Live preview card
+                // Live preview card (supports optional bgGradient)
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: Math.round(82 * dlg.uiScale)
+                    implicitHeight: Math.round(86 * dlg.uiScale)
                     radius: Tokens.cardRadius
                     color: ThemeSchema.isHexColor(dlg.draftColors.bg) ? dlg.draftColors.bg : dlg.editorColors.bg
                     border.width: 1
                     border.color: ThemeSchema.isHexColor(dlg.draftColors.border) ? dlg.draftColors.border : dlg.editorColors.border
+                    clip: true
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        radius: Math.max(0, Tokens.cardRadius - 1)
+                        visible: ThemeSchema.isHexColor(dlg.draftBgGradient)
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: ThemeSchema.isHexColor(dlg.draftColors.bg) ? dlg.draftColors.bg : dlg.editorColors.bg }
+                            GradientStop { position: 1.0; color: ThemeSchema.isHexColor(dlg.draftBgGradient) ? dlg.draftBgGradient : dlg.editorColors.bg }
+                        }
+                    }
 
                     RowLayout {
                         anchors.fill: parent
@@ -265,19 +309,26 @@ Popup {
                                         color: ThemeSchema.isLightColor(dlg.draftColors.accent) ? "#11111b" : "#ffffff"
                                     }
                                 }
-                                Rectangle {
+                                Row {
                                     Layout.alignment: Qt.AlignHCenter
-                                    width: Math.round(48 * dlg.uiScale)
-                                    height: Math.round(6 * dlg.uiScale)
-                                    radius: 3
-                                    color: ThemeSchema.isHexColor(dlg.draftColors.secondary) ? dlg.draftColors.secondary : dlg.editorColors.secondary
+                                    spacing: 4
+                                    Repeater {
+                                        model: [dlg.draftSemantic.success, dlg.draftSemantic.warning, dlg.draftSemantic.danger, dlg.draftColors.secondary]
+                                        Rectangle {
+                                            required property string modelData
+                                            width: Math.round(10 * dlg.uiScale)
+                                            height: Math.round(6 * dlg.uiScale)
+                                            radius: 3
+                                            color: ThemeSchema.isHexColor(modelData) ? modelData : dlg.editorColors.accent
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                // Name + Author + Mode
+                // Name + Mode
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 2
@@ -338,7 +389,7 @@ Popup {
                     }
                 }
 
-                // Color roles grid
+                // Core 9 color roles with visual StudioColorField picker
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 2
@@ -347,47 +398,105 @@ Popup {
 
                     Repeater {
                         model: dlg.colorFields
-                        RowLayout {
+                        ColumnLayout {
                             required property var modelData
-                            readonly property string currentHex: dlg.draftColors[modelData.key] || ""
-                            readonly property bool validHex: ThemeSchema.isHexColor(currentHex)
                             Layout.fillWidth: true
-                            spacing: Math.round(6 * dlg.uiScale)
-
-                            Rectangle {
-                                Layout.preferredWidth: Math.round(24 * dlg.uiScale)
-                                Layout.preferredHeight: Math.round(24 * dlg.uiScale)
-                                radius: 5
-                                color: validHex ? currentHex : "transparent"
-                                border.width: 1
-                                border.color: validHex ? dlg.editorColors.border : dlg.editorColors.danger
-                            }
-
+                            spacing: 3
                             Text {
                                 Layout.fillWidth: true
                                 text: modelData.label
                                 font.pixelSize: Math.round(12 * dlg.uiScale)
-                                color: dlg.editorColors.text
+                                color: dlg.editorColors.muted
                                 elide: Text.ElideRight
                             }
+                            StudioColorField {
+                                Layout.fillWidth: true
+                                studioThemeScope: dlg.studioThemeScope
+                                popupZoom: dlg.popupZoom
+                                i18n: dlg.i18n
+                                value: dlg.draftColors[modelData.key] || ""
+                                fallbackColor: dlg.draftColors[modelData.key] || "#090e18"
+                                pickerTitle: modelData.label
+                                allowEmpty: false
+                                swatchSize: Math.round(26 * dlg.uiScale)
+                                onColorCommitted: hex => dlg.updateColor(modelData.key, hex)
+                            }
+                        }
+                    }
+                }
 
-                            TextField {
-                                id: hexField
-                                Layout.preferredWidth: Math.round(92 * dlg.uiScale)
-                                Layout.preferredHeight: Math.round(32 * dlg.uiScale)
-                                text: currentHex
-                                maximumLength: 7
-                                font.pixelSize: Math.round(12 * dlg.uiScale)
-                                color: validHex ? dlg.editorColors.text : dlg.editorColors.danger
-                                onTextEdited: dlg.updateColor(modelData.key, text.trim())
-                                background: StudioControlBackground {
-                                    owner: hexField
-                                    ink: dlg.editorColors
-                                    radius: 6
-                                    focused: hexField.activeFocus
-                                    down: false
+                // Themes v2 optional extras (gradient, semantic colors, style preset)
+                StudioFold {
+                    Layout.fillWidth: true
+                    title: dlg.tr("studio.themes.v2ExtrasFold", null, "Options avancées (Dégradé, sémantique & style)")
+                    expanded: false
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: Math.round(8 * dlg.uiScale)
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: dlg.tr("studio.themes.bgGradientLabel", null, "Couleur de dégradé du fond Deck (optionnelle)")
+                            font.pixelSize: Math.round(12 * dlg.uiScale)
+                            color: dlg.editorColors.muted
+                        }
+                        StudioColorField {
+                            Layout.fillWidth: true
+                            studioThemeScope: dlg.studioThemeScope
+                            popupZoom: dlg.popupZoom
+                            i18n: dlg.i18n
+                            value: dlg.draftBgGradient
+                            fallbackColor: dlg.draftColors.bg
+                            pickerTitle: dlg.tr("studio.themes.bgGradientLabel", null, "Couleur de dégradé du fond Deck")
+                            placeholderText: dlg.tr("studio.themes.bgGradientPlaceholder", null, "Vide = fond uni")
+                            allowEmpty: true
+                            showResetButton: true
+                            resetLabel: dlg.tr("studio.themes.bgGradientReset", null, "Uni")
+                            swatchSize: Math.round(26 * dlg.uiScale)
+                            onColorCommitted: hex => { dlg.draftBgGradient = hex; dlg.errorText = "" }
+                        }
+
+                        GridLayout {
+                            Layout.fillWidth: true
+                            columns: 2
+                            columnSpacing: Math.round(10 * dlg.uiScale)
+                            rowSpacing: Math.round(8 * dlg.uiScale)
+
+                            Repeater {
+                                model: dlg.semanticFields
+                                ColumnLayout {
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    spacing: 3
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: modelData.label
+                                        font.pixelSize: Math.round(12 * dlg.uiScale)
+                                        color: dlg.editorColors.muted
+                                        elide: Text.ElideRight
+                                    }
+                                    StudioColorField {
+                                        Layout.fillWidth: true
+                                        studioThemeScope: dlg.studioThemeScope
+                                        popupZoom: dlg.popupZoom
+                                        i18n: dlg.i18n
+                                        value: dlg.draftSemantic[modelData.key] || ""
+                                        fallbackColor: dlg.draftSemantic[modelData.key] || "#56d6a0"
+                                        pickerTitle: modelData.label
+                                        allowEmpty: false
+                                        swatchSize: Math.round(26 * dlg.uiScale)
+                                        onColorCommitted: hex => dlg.updateSemantic(modelData.key, hex)
+                                    }
                                 }
                             }
+                        }
+
+                        StudioSwitch {
+                            Layout.fillWidth: true
+                            text: dlg.tr("studio.themes.includeStylePreset", null, "Inclure le style d’apparence actuel (formes, faders, opacité) dans ce thème")
+                            checked: dlg.includeCurrentStylePreset
+                            onToggled: dlg.includeCurrentStylePreset = checked
                         }
                     }
                 }

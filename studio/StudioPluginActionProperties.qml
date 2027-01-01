@@ -294,15 +294,29 @@ ColumnLayout {
                     }
                 }
             }
-            TextField {
-                Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12; color: panel.editorColors.text; placeholderTextColor: panel.editorColors.muted
-                placeholderText: "#181b29"
-                text: panel.prefs.bgColor || ""
-                background: StudioControlBackground { owner: parent; ink: panel.editorColors; down: false; focused: parent.activeFocus; radius: 7 }
-                onEditingFinished: {
-                    const hex = panel.normalizeHexInput(text)
-                    if (hex !== null) panel.setPref("bgColor", hex)
-                    else text = panel.prefs.bgColor || ""
+            RowLayout {
+                Layout.fillWidth: true; spacing: 6
+                Rectangle {
+                    Layout.preferredWidth: 26; Layout.preferredHeight: 26; radius: 6
+                    color: panel.prefs.bgColor || panel.editorColors.surface
+                    border.width: pluginBgPickMouse.containsMouse ? 2 : 1
+                    border.color: pluginBgPickMouse.containsMouse ? panel.editorColors.accent : panel.editorColors.border
+                    MouseArea {
+                        id: pluginBgPickMouse
+                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: pluginColorPicker.openFor("bgColor", panel.prefs.bgColor || "", panel.editorColors.surface, panel.tr("streamdeck.inspector.bgColor", null, "Couleur de fond (inactif)"))
+                    }
+                }
+                TextField {
+                    Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12; color: panel.editorColors.text; placeholderTextColor: panel.editorColors.muted
+                    placeholderText: "#181b29"
+                    text: panel.prefs.bgColor || ""
+                    background: StudioControlBackground { owner: parent; ink: panel.editorColors; down: false; focused: parent.activeFocus; radius: 7 }
+                    onEditingFinished: {
+                        const hex = panel.normalizeHexInput(text)
+                        if (hex !== null) panel.setPref("bgColor", hex)
+                        else text = panel.prefs.bgColor || ""
+                    }
                 }
             }
         }
@@ -326,15 +340,29 @@ ColumnLayout {
                     }
                 }
             }
-            TextField {
-                Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12; color: panel.editorColors.text; placeholderTextColor: panel.editorColors.muted
-                placeholderText: "#8552f5"
-                text: panel.prefs.activeColor || ""
-                background: StudioControlBackground { owner: parent; ink: panel.editorColors; down: false; focused: parent.activeFocus; radius: 7 }
-                onEditingFinished: {
-                    const hex = panel.normalizeHexInput(text)
-                    if (hex !== null) panel.setPref("activeColor", hex)
-                    else text = panel.prefs.activeColor || ""
+            RowLayout {
+                Layout.fillWidth: true; spacing: 6
+                Rectangle {
+                    Layout.preferredWidth: 26; Layout.preferredHeight: 26; radius: 6
+                    color: panel.prefs.activeColor || panel.editorColors.accent
+                    border.width: pluginActPickMouse.containsMouse ? 2 : 1
+                    border.color: pluginActPickMouse.containsMouse ? panel.editorColors.accent : panel.editorColors.border
+                    MouseArea {
+                        id: pluginActPickMouse
+                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                        onClicked: pluginColorPicker.openFor("activeColor", panel.prefs.activeColor || "", panel.editorColors.accent, panel.tr("streamdeck.inspector.activeBgColor", null, "Couleur de fond (actif)"))
+                    }
+                }
+                TextField {
+                    Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12; color: panel.editorColors.text; placeholderTextColor: panel.editorColors.muted
+                    placeholderText: "#8552f5"
+                    text: panel.prefs.activeColor || ""
+                    background: StudioControlBackground { owner: parent; ink: panel.editorColors; down: false; focused: parent.activeFocus; radius: 7 }
+                    onEditingFinished: {
+                        const hex = panel.normalizeHexInput(text)
+                        if (hex !== null) panel.setPref("activeColor", hex)
+                        else text = panel.prefs.activeColor || ""
+                    }
                 }
             }
         }
@@ -477,5 +505,18 @@ ColumnLayout {
                 text: panel.baseFileName(panel.prefs.activeIconPath)
             }
         }
+    }
+
+    StudioColorPickerPopup {
+        id: pluginColorPicker
+        property string targetKey: ""
+        popupZoom: panel.win && Number.isFinite(panel.win.uiScale) ? panel.win.uiScale : 1
+        i18n: panel.i18n
+        function openFor(key, current, fallback, label) {
+            targetKey = key
+            openWithColor(current, { title: label, fallback: fallback, allowEmpty: true, resetLabel: "Auto" })
+        }
+        onColorPicked: hex => { if (targetKey) panel.setPref(targetKey, hex) }
+        onColorCleared: { if (targetKey) panel.setPref(targetKey, "") }
     }
 }

@@ -95,9 +95,24 @@ eq(L.globalOption('themeId', 'dracula'), 'dracula', 'valid themeId preserved');
 eq(L.globalOption('themeId', 'Solarized_Custom-1'), 'solarized_custom-1', 'lowercased valid themeId');
 eq(L.globalOption('themeId', '../evil'), '', 'invalid themeId rejected');
 
-// 9. Themes file serialization round-trip
-const fileText = schema.serializeThemesFile([flatRes.theme]);
+// 9. Themes file serialization round-trip (including Themes v2 bgGradient, semantic, preset)
+const v2Theme = Object.assign({}, flatRes.theme, {
+    bgGradient: '#eee8d5',
+    semantic: { success: '#2aa198', warning: '#b58900', danger: '#dc322f', live: '#859900' },
+    preset: { buttonShape: 'pill', widgetStyle: 'outline', widgetOpacity: 85, sliderHandleStyle: 'soft-b', bogusKey: 'ignored' }
+});
+const v2Norm = schema.normalizeTheme(v2Theme, { custom: true });
+ok(v2Norm.ok, 'v2 theme normalized');
+eq(v2Norm.theme.bgGradient, '#eee8d5', 'v2 bgGradient preserved');
+eq(v2Norm.theme.semantic.danger, '#dc322f', 'v2 semantic color preserved');
+eq(v2Norm.theme.preset, { buttonShape: 'pill', widgetStyle: 'outline', widgetOpacity: 85, sliderHandleStyle: 'soft-b' }, 'v2 preset sanitized');
+eq(schema.hasPreset(v2Norm.theme), true, 'hasPreset true');
+
+const fileText = schema.serializeThemesFile([v2Norm.theme]);
 const reloaded = schema.parseThemesFile(fileText);
 ok(reloaded.ok && reloaded.themes.length === 1 && reloaded.themes[0].id === 'solarized-paper', 'themes.json round-trip');
+eq(reloaded.themes[0].bgGradient, '#eee8d5', 'themes.json v2 bgGradient round-trip');
+eq(reloaded.themes[0].semantic.live, '#859900', 'themes.json v2 semantic round-trip');
+eq(reloaded.themes[0].preset.buttonShape, 'pill', 'themes.json v2 preset round-trip');
 
 console.log('Themes catalogue, luminance & JSON schema: ' + count + ' assertions PASS');

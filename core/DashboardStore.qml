@@ -1001,24 +1001,49 @@ Item {
         revision++
         save()
     }
-    function setTheme(i) {
+    function setTheme(i, applyPreset) {
         if (i < 0 || i >= themes.length) return
         const target = themes[i]
         themeIndex = i < L.themes.length ? i : 0
         const nextId = (target && typeof target.id === "string") ? target.id : ""
-        if (globalSettings.themeId !== nextId) {
-            const next = Object.assign({}, globalSettings)
-            next.themeId = nextId
-            globalSettings = next
+        let next = Object.assign({}, globalSettings)
+        let changed = next.themeId !== nextId
+        next.themeId = nextId
+        if (applyPreset === true && target && target.preset && typeof target.preset === "object") {
+            for (const key in target.preset) {
+                const validated = L.globalOption(key, target.preset[key])
+                if (validated !== undefined && next[key] !== validated) {
+                    next[key] = validated
+                    changed = true
+                }
+            }
         }
+        if (changed) globalSettings = next
         save()
     }
-    function setThemeById(id) {
+    function applyThemePreset(themeObj) {
+        if (!ready || !themeObj || !themeObj.preset || typeof themeObj.preset !== "object") return false
+        const next = Object.assign({}, globalSettings)
+        let changed = false
+        for (const key in themeObj.preset) {
+            const validated = L.globalOption(key, themeObj.preset[key])
+            if (validated !== undefined && next[key] !== validated) {
+                next[key] = validated
+                changed = true
+            }
+        }
+        if (changed) {
+            globalSettings = next
+            save()
+        }
+        return changed
+    }
+    function setThemeById(id, applyPreset) {
         const clean = ThemeSchema.validThemeId(id)
         if (!clean) return false
         for (let i = 0; i < themes.length; ++i) {
             if (themes[i] && themes[i].id === clean) {
-                setTheme(i)
+                setTheme(i, applyPreset)
                 return true
             }
         }

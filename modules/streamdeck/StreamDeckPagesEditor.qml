@@ -3799,6 +3799,17 @@ SplitView {
                             Text { text: editor.tr("streamdeck.inspector.accentColor", null, "Couleur d'accent / actif"); font.pixelSize: 12; color: editor.colors.muted }
                             RowLayout {
                                 spacing: 6
+                                Rectangle {
+                                    width: 24; height: 24; radius: 6
+                                    color: editor.activeDialCfg.accentColor || editor.colors.accent
+                                    border.width: dialColorPickMouse.containsMouse ? 2 : 1
+                                    border.color: dialColorPickMouse.containsMouse ? editor.colors.accent : editor.colors.text
+                                    MouseArea {
+                                        id: dialColorPickMouse
+                                        anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                        onClicked: sdColorPicker.openFor("dialAccent", editor.activeDialCfg.accentColor || "", editor.colors.accent, editor.tr("streamdeck.inspector.accentColor", null, "Couleur d'accent / actif"))
+                                    }
+                                }
                                 Repeater {
                                     model: editor.accentSwatches
                                     delegate: Rectangle {
@@ -4726,16 +4737,30 @@ SplitView {
                                         }
                                     }
                                 }
-                                TextField {
-                                    objectName: "sdKeyBgHexInput"
-                                    Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12; color: editor.colors.text; placeholderTextColor: editor.colors.muted
-                                    placeholderText: "#181b29"
-                                    text: editor.activeKeyCfg.bgColor || ""
-                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 7 }
-                                    onEditingFinished: {
-                                        const hex = editor.normalizeHexInput(text)
-                                        if (hex !== null) editor.updateSelectedKey({ bgColor: hex })
-                                        else text = editor.activeKeyCfg.bgColor || ""
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 6
+                                    Rectangle {
+                                        Layout.preferredWidth: 26; Layout.preferredHeight: 26; radius: 6
+                                        color: editor.activeKeyCfg.bgColor || editor.colors.surface
+                                        border.width: sdBgPickMouse.containsMouse ? 2 : 1
+                                        border.color: sdBgPickMouse.containsMouse ? editor.colors.accent : editor.colors.border
+                                        MouseArea {
+                                            id: sdBgPickMouse
+                                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                            onClicked: sdColorPicker.openFor("keyBg", editor.activeKeyCfg.bgColor || "", editor.colors.surface, editor.tr("streamdeck.inspector.bgColor", null, "Couleur de fond (inactif)"))
+                                        }
+                                    }
+                                    TextField {
+                                        objectName: "sdKeyBgHexInput"
+                                        Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                        placeholderText: "#181b29"
+                                        text: editor.activeKeyCfg.bgColor || ""
+                                        background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 7 }
+                                        onEditingFinished: {
+                                            const hex = editor.normalizeHexInput(text)
+                                            if (hex !== null) editor.updateSelectedKey({ bgColor: hex })
+                                            else text = editor.activeKeyCfg.bgColor || ""
+                                        }
                                     }
                                 }
                             }
@@ -4758,16 +4783,30 @@ SplitView {
                                         }
                                     }
                                 }
-                                TextField {
-                                    objectName: "sdKeyActiveBgHexInput"
-                                    Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12; color: editor.colors.text; placeholderTextColor: editor.colors.muted
-                                    placeholderText: "#8552f5"
-                                    text: editor.activeKeyCfg.activeColor || ""
-                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 7 }
-                                    onEditingFinished: {
-                                        const hex = editor.normalizeHexInput(text)
-                                        if (hex !== null) editor.updateSelectedKey({ activeColor: hex })
-                                        else text = editor.activeKeyCfg.activeColor || ""
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 6
+                                    Rectangle {
+                                        Layout.preferredWidth: 26; Layout.preferredHeight: 26; radius: 6
+                                        color: editor.activeKeyCfg.activeColor || editor.colors.accent
+                                        border.width: sdActPickMouse.containsMouse ? 2 : 1
+                                        border.color: sdActPickMouse.containsMouse ? editor.colors.accent : editor.colors.border
+                                        MouseArea {
+                                            id: sdActPickMouse
+                                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                            onClicked: sdColorPicker.openFor("keyActive", editor.activeKeyCfg.activeColor || "", editor.colors.accent, editor.tr("streamdeck.inspector.activeBgColor", null, "Couleur de fond (actif)"))
+                                        }
+                                    }
+                                    TextField {
+                                        objectName: "sdKeyActiveBgHexInput"
+                                        Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                        placeholderText: "#8552f5"
+                                        text: editor.activeKeyCfg.activeColor || ""
+                                        background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 7 }
+                                        onEditingFinished: {
+                                            const hex = editor.normalizeHexInput(text)
+                                            if (hex !== null) editor.updateSelectedKey({ activeColor: hex })
+                                            else text = editor.activeKeyCfg.activeColor || ""
+                                        }
                                     }
                                 }
                             }
@@ -4913,6 +4952,27 @@ SplitView {
                     }
                 }
             }
+        }
+    }
+
+    Studio.StudioColorPickerPopup {
+        id: sdColorPicker
+        property string targetKind: ""
+        popupZoom: Number.isFinite(editor.popupZoom) ? editor.popupZoom : 1
+        i18n: editor.i18n
+        function openFor(kind, current, fallback, label) {
+            targetKind = kind
+            openWithColor(current, { title: label, fallback: fallback, allowEmpty: true, resetLabel: "Auto" })
+        }
+        onColorPicked: hex => {
+            if (targetKind === "keyBg") editor.updateSelectedKey({ bgColor: hex })
+            else if (targetKind === "keyActive") editor.updateSelectedKey({ activeColor: hex })
+            else if (targetKind === "dialAccent") editor.updateSelectedDial({ accentColor: hex })
+        }
+        onColorCleared: {
+            if (targetKind === "keyBg") editor.updateSelectedKey({ bgColor: "" })
+            else if (targetKind === "keyActive") editor.updateSelectedKey({ activeColor: "" })
+            else if (targetKind === "dialAccent") editor.updateSelectedDial({ accentColor: "" })
         }
     }
 }

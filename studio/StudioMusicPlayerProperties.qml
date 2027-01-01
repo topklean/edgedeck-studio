@@ -902,9 +902,18 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
             Rectangle {
-                Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 6
+                Layout.preferredWidth: 26; Layout.preferredHeight: 26; radius: 6
                 color: panel.prefs.backdropColor1.length === 7 ? panel.prefs.backdropColor1 : panel.editorColors.bg
-                border.width: 1; border.color: panel.editorColors.border
+                border.width: musicCol1Mouse.containsMouse ? 2 : 1
+                border.color: musicCol1Mouse.containsMouse ? panel.editorColors.accent : panel.editorColors.border
+                MouseArea {
+                    id: musicCol1Mouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: panel.editable
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: musicColorPicker.openFor("backdropColor1", panel.prefs.backdropColor1, panel.editorColors.bg, panel.tr("studio.music.backdropColor1", null, "Couleur principale"))
+                }
             }
             StudioPropertyInput {
                 id: backdropColor1Input
@@ -936,9 +945,18 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 6
             Rectangle {
-                Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 6
+                Layout.preferredWidth: 26; Layout.preferredHeight: 26; radius: 6
                 color: panel.prefs.backdropColor2.length === 7 ? panel.prefs.backdropColor2 : panel.editorColors.accent
-                border.width: 1; border.color: panel.editorColors.border
+                border.width: musicCol2Mouse.containsMouse ? 2 : 1
+                border.color: musicCol2Mouse.containsMouse ? panel.editorColors.accent : panel.editorColors.border
+                MouseArea {
+                    id: musicCol2Mouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: panel.editable
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: musicColorPicker.openFor("backdropColor2", panel.prefs.backdropColor2, panel.editorColors.accent, panel.tr("studio.music.backdropColor2", null, "Couleur secondaire du dégradé"))
+                }
             }
             StudioPropertyInput {
                 id: backdropColor2Input
@@ -1311,5 +1329,18 @@ ColumnLayout {
             theme: panel.editorColors
             text: panel.tr("studio.music.passivePreviewNote", null, "L’aperçu Studio reste strictement passif : aucune lecture ni analyse audio ne démarre dans l’éditeur.")
         }
+    }
+
+    StudioColorPickerPopup {
+        id: musicColorPicker
+        property string targetKey: ""
+        popupZoom: panel.win && Number.isFinite(panel.win.uiScale) ? panel.win.uiScale : 1
+        i18n: panel.i18n
+        function openFor(key, current, fallback, label) {
+            targetKey = key
+            openWithColor(current, { title: label, fallback: fallback, allowEmpty: true, resetLabel: panel.tr("studio.music.resetColor", null, "Auto") })
+        }
+        onColorPicked: hex => { if (targetKey) panel.setSetting(targetKey, hex) }
+        onColorCleared: { if (targetKey) panel.setSetting(targetKey, "") }
     }
 }

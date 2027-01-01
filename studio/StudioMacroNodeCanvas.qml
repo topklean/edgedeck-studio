@@ -605,7 +605,7 @@ Rectangle {
                         anchors { fill: parent; leftMargin: 8; rightMargin: 6 }
                         spacing: 6
 
-                        // Color cycler dot
+                        // Visual color picker dot
                         Rectangle {
                             width: 12; height: 12; radius: 6
                             color: frameRect.fCol
@@ -615,10 +615,7 @@ Rectangle {
                                 anchors.margins: -3
                                 cursorShape: Qt.PointingHandCursor
                                 onClicked: {
-                                    const pal = MacroReg.DEFAULT_MACRO_COLORS
-                                    const curIdx = pal.indexOf(frameRect.modelData.color)
-                                    const nextCol = pal[(curIdx + 1) % pal.length]
-                                    canvasRoot.updateFrameRequested(frameRect.fid, { color: nextCol })
+                                    macroFrameColorPicker.openForFrame(frameRect.fid, frameRect.modelData.color || "#6366f1")
                                 }
                             }
                         }
@@ -1751,6 +1748,24 @@ Rectangle {
             color: canvasRoot.colors.muted
             font.pixelSize: 10
             textFormat: Text.PlainText
+        }
+    }
+
+    StudioColorPickerPopup {
+        id: macroFrameColorPicker
+        property string targetFrameId: ""
+        i18n: canvasRoot.i18n
+        function openForFrame(fid, currentColor) {
+            targetFrameId = fid
+            openWithColor(currentColor, {
+                title: canvasRoot.tr("macroEditor.frame.colorTitle", null, "Couleur du cadre"),
+                fallback: "#6366f1",
+                allowEmpty: false,
+                swatches: MacroReg.DEFAULT_MACRO_COLORS
+            })
+        }
+        onColorPicked: hex => {
+            if (targetFrameId) canvasRoot.updateFrameRequested(targetFrameId, { color: hex })
         }
     }
 }

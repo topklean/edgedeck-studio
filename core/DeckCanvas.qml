@@ -47,6 +47,15 @@ Item {
         width:canvasRoot.deckStore.canvasCols*20; height:canvasRoot.deckStore.canvasRows*20; anchors.centerIn:parent
         scale:Math.min(parent.width/width,parent.height/height)
         clip:true
+        Rectangle {
+            anchors.fill: parent
+            z: -10
+            visible: !!(canvasRoot.deckStore && canvasRoot.deckStore.theme && canvasRoot.deckStore.theme.bgGradient)
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: canvasRoot.deckStore && canvasRoot.deckStore.theme ? canvasRoot.deckStore.theme.bg : "#090e18" }
+                GradientStop { position: 1.0; color: (canvasRoot.deckStore && canvasRoot.deckStore.theme && canvasRoot.deckStore.theme.bgGradient) ? canvasRoot.deckStore.theme.bgGradient : "#090e18" }
+            }
+        }
         palette.window: canvasRoot.deckStore.theme.bg
         palette.base: canvasRoot.deckStore.theme.panel
         palette.text: canvasRoot.deckStore.theme.text

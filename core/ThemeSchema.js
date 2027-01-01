@@ -4,6 +4,59 @@
 
 var REQUIRED_COLOR_KEYS = ["bg", "panel", "surface", "border", "text", "muted", "accent", "secondary"]
 var ALL_COLOR_KEYS = ["bg", "panel", "surface", "border", "text", "muted", "accent", "secondary", "black"]
+var SEMANTIC_DEFAULTS = Object.freeze({
+    success: "#56d6a0",
+    warning: "#e5a34d",
+    danger: "#ef6667",
+    live: "#56d6a0"
+})
+var PRESET_ENUMS = Object.freeze({
+    buttonShape: ["original", "square", "rounded", "pill"],
+    buttonStyle: ["original", "outline", "filled"],
+    widgetShape: ["original", "square", "rounded", "pill"],
+    widgetStyle: ["original", "outline", "flat"],
+    iconWeight: ["original", "thin", "bold"],
+    sliderHandleStyle: ["original", "console", "metal", "rubber", "studio-pro", "aluminium-minimal", "precision", "soft-b"]
+})
+
+function normalizeSemantic(raw) {
+    const src = (raw && typeof raw === "object" && !Array.isArray(raw)) ? raw : {}
+    return {
+        success: normalizeHex(src.success) || SEMANTIC_DEFAULTS.success,
+        warning: normalizeHex(src.warning) || SEMANTIC_DEFAULTS.warning,
+        danger: normalizeHex(src.danger) || SEMANTIC_DEFAULTS.danger,
+        live: normalizeHex(src.live) || SEMANTIC_DEFAULTS.live
+    }
+}
+
+function hasCustomSemantic(semantic) {
+    if (!semantic || typeof semantic !== "object") return false
+    return semantic.success !== SEMANTIC_DEFAULTS.success ||
+        semantic.warning !== SEMANTIC_DEFAULTS.warning ||
+        semantic.danger !== SEMANTIC_DEFAULTS.danger ||
+        semantic.live !== SEMANTIC_DEFAULTS.live
+}
+
+function normalizePreset(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
+    const out = {}
+    let count = 0
+    for (const key in PRESET_ENUMS) {
+        if (typeof raw[key] === "string" && PRESET_ENUMS[key].includes(raw[key])) {
+            out[key] = raw[key]
+            count++
+        }
+    }
+    if (Number.isFinite(raw.widgetOpacity)) {
+        out.widgetOpacity = Math.round(Math.max(0, Math.min(100, raw.widgetOpacity)))
+        count++
+    }
+    return count > 0 ? out : null
+}
+
+function hasPreset(theme) {
+    return !!(theme && theme.preset && typeof theme.preset === "object" && Object.keys(theme.preset).length > 0)
+}
 
 function isHexColor(value) {
     return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value.trim())
@@ -117,6 +170,9 @@ function normalizeTheme(raw, options) {
         ? rawMode
         : (isLightColor(colors.bg) ? "light" : "dark")
     const author = typeof raw.author === "string" ? raw.author.trim().slice(0, 64) : ""
+    const bgGradient = normalizeHex(raw.bgGradient || (raw.surface && raw.surface.bgGradient))
+    const semantic = normalizeSemantic(raw.semantic)
+    const preset = normalizePreset(raw.preset)
 
     const theme = {
         id: id,
@@ -132,7 +188,10 @@ function normalizeTheme(raw, options) {
         muted: colors.muted,
         accent: colors.accent,
         secondary: colors.secondary,
-        black: colors.black
+        black: colors.black,
+        bgGradient: bgGradient,
+        semantic: semantic,
+        preset: preset
     }
     return { ok: true, theme: theme }
 }
@@ -159,6 +218,9 @@ function serializeTheme(theme) {
         secondary: t.secondary,
         black: t.black
     }
+    if (t.bgGradient) doc.bgGradient = t.bgGradient
+    if (hasCustomSemantic(t.semantic)) doc.semantic = t.semantic
+    if (hasPreset(t)) doc.preset = t.preset
     return JSON.stringify(doc, null, 2) + "\n"
 }
 
@@ -225,6 +287,9 @@ function serializeThemesFile(customThemes) {
                 secondary: t.secondary,
                 black: t.black
             }
+            if (t.bgGradient) entry.bgGradient = t.bgGradient
+            if (hasCustomSemantic(t.semantic)) entry.semantic = t.semantic
+            if (hasPreset(t)) entry.preset = t.preset
             list.push(entry)
         }
     }

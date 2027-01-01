@@ -6,6 +6,14 @@
 - **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.40` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
 - **`main`** : release patch `0.8.40` — **16 thèmes intégrés (dont 8 thèmes populaires), détection clair/sombre par luminance & thèmes personnalisés JSON (éditeur visuel WCAG + import/export Studio)**.
 
+## Travail en cours — Branche `feat/themes-v2-colorpicker` (worktree `.worktrees/themes-v2-colorpicker`)
+- **Sélecteur de couleur visuel universel (`studio/ColorPickerLogic.js`, `studio/StudioColorPickerPopup.qml`, `studio/StudioColorField.qml`)** :
+  - Sélecteur HSV interactif partagé (carré Saturation/Luminosité + barre Teinte 0–360° + aperçu Avant/Après + pastilles rapides + saisie `#RRGGBB` + reset optionnel), compatible zoom `uiScale` et thèmes sombres/clairs.
+  - Déployé sur **les 7 écrans (25 champs de couleur)** : `StudioThemeEditorDialog.qml`, `MonitorProperties.qml`, `StudioGroupFrameProperties.qml`, `StudioMusicPlayerProperties.qml`, `StudioPluginActionProperties.qml`, `StreamDeckPagesEditor.qml` (touches + molette) et `StudioMacroNodeCanvas.qml` (cadres de macro).
+- **Thèmes v2 (`core/ThemeSchema.js`, `core/DashboardStore.qml`, `core/DeckCanvas.qml`, `studio/StudioThemeSettings.qml`, `studio/StudioThemeEditorDialog.qml`)** :
+  - Couleurs sémantiques optionnelles (`success`, `warning`, `danger`, `live`), fond dégradé optionnel sur le Deck (`bgGradient`), et préréglages de style facultatifs (`preset`) appliqués uniquement en mode opt-in (*« Appliquer aussi le style du thème »*).
+  - Localisation complète EN/FR (`i18n/en.js`, `i18n/fr.js`).
+
 ## Dernier lot livré — Catalogue de 16 thèmes & thèmes personnalisés JSON (`0.8.40`)
 - **`feat/themes-catalog-json` → `main`** :
   - **Catalogue enrichi (`core/LayoutCatalog.js`, `studio/StudioPalette.js`)** : +8 thèmes populaires en fin de liste (indices `0..7` historiques préservés) : *Dracula*, *Tokyo Night*, *One Dark Pro*, *Rosé Pine*, *Kanagawa*, *Catppuccin Latte*, *Rosé Pine Dawn*, *GitHub Light* (`16` thèmes Deck intégrés + *Studio Minimal* = `17` choix Studio).

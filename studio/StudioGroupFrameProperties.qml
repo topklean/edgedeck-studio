@@ -60,6 +60,22 @@ StudioFold {
     RowLayout {
         Layout.fillWidth: true
         spacing: 6
+        Rectangle {
+            Layout.preferredWidth: 26
+            Layout.preferredHeight: 26
+            radius: 6
+            color: panel.prefs.bgColor || panel.editorColors.surface
+            border.width: bgPickerMouse.containsMouse ? 2 : 1
+            border.color: bgPickerMouse.containsMouse ? panel.editorColors.accent : panel.editorColors.border
+            MouseArea {
+                id: bgPickerMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: panel.editable
+                cursorShape: Qt.PointingHandCursor
+                onClicked: groupFrameColorPicker.openFor("bgColor", panel.prefs.bgColor, panel.editorColors.surface, panel.tr("studio.groupFrameProps.bgColor", null, "Couleur de fond"), GroupFrame.bgSwatches)
+            }
+        }
         TextField {
             id: bgHexInput
             objectName: "groupFrameBgInput"
@@ -122,6 +138,22 @@ StudioFold {
     RowLayout {
         Layout.fillWidth: true
         spacing: 4
+        Rectangle {
+            Layout.preferredWidth: 22
+            Layout.preferredHeight: 22
+            radius: 4
+            color: panel.prefs.borderColor || panel.editorColors.border
+            border.width: borderPickerMouse.containsMouse ? 2 : 1
+            border.color: borderPickerMouse.containsMouse ? panel.editorColors.accent : panel.editorColors.text
+            MouseArea {
+                id: borderPickerMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: panel.editable
+                cursorShape: Qt.PointingHandCursor
+                onClicked: groupFrameColorPicker.openFor("borderColor", panel.prefs.borderColor, panel.editorColors.border, panel.tr("studio.groupFrameProps.borderColor", null, "Couleur de bordure"), ["#40516a", "#63e6e2", "#b7a0ff", "#7de1a2", "#ffbc74", "#ef7777", "#eceff4"])
+            }
+        }
         Repeater {
             model: ["#40516a", "#63e6e2", "#b7a0ff", "#7de1a2", "#ffbc74", "#ef7777", "#eceff4"]
             Rectangle {
@@ -154,6 +186,22 @@ StudioFold {
     RowLayout {
         Layout.fillWidth: true
         spacing: 4
+        Rectangle {
+            Layout.preferredWidth: 22
+            Layout.preferredHeight: 22
+            radius: 4
+            color: panel.prefs.textColor || panel.editorColors.text
+            border.width: textPickerMouse.containsMouse ? 2 : 1
+            border.color: textPickerMouse.containsMouse ? panel.editorColors.accent : panel.editorColors.border
+            MouseArea {
+                id: textPickerMouse
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: panel.editable
+                cursorShape: Qt.PointingHandCursor
+                onClicked: groupFrameColorPicker.openFor("textColor", panel.prefs.textColor, panel.editorColors.text, panel.tr("studio.groupFrameProps.textColor", null, "Couleur du texte"), ["#e2edf9", "#ffffff", "#9baec8", "#63e6e2", "#b7a0ff", "#7de1a2", "#ffbc74"])
+            }
+        }
         Repeater {
             model: ["#e2edf9", "#ffffff", "#9baec8", "#63e6e2", "#b7a0ff", "#7de1a2", "#ffbc74"]
             Rectangle {
@@ -185,5 +233,18 @@ StudioFold {
     StudioSmallText {
         theme: panel.editorColors
         text: panel.tr("studio.groupFrameProps.note", null, "Les autres widgets peuvent être placés par-dessus ce cadre pour les regrouper visuellement sur la page.")
+    }
+
+    StudioColorPickerPopup {
+        id: groupFrameColorPicker
+        property string targetKey: ""
+        popupZoom: panel.win && Number.isFinite(panel.win.uiScale) ? panel.win.uiScale : 1
+        i18n: panel.i18n
+        function openFor(key, current, fallback, label, swatches) {
+            targetKey = key
+            openWithColor(current, { title: label, fallback: fallback, allowEmpty: true, resetLabel: panel.tr("studio.groupFrameProps.autoButton", null, "Auto"), swatches: swatches })
+        }
+        onColorPicked: hex => { if (targetKey) panel.setPreference(targetKey, hex) }
+        onColorCleared: { if (targetKey) panel.setPreference(targetKey, "") }
     }
 }

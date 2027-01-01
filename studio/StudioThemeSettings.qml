@@ -23,6 +23,7 @@ ColumnLayout {
     readonly property var customThemesList: (store && Array.isArray(store.customThemes)) ? store.customThemes : []
     readonly property real popupZoom: Math.max(.75, Math.min(2, controller.zoom))
     property string pendingDeleteId: ""
+    property bool applyStylePresetOnSwitch: false
     spacing: 10
 
     function formatThemeLabel(item) {
@@ -214,9 +215,15 @@ ColumnLayout {
         model: screenSettings.store.themes.map(t => screenSettings.formatThemeLabel(t))
         currentIndex: screenSettings.dashboardThemeIndex
         enabled: screenSettings.store.ready
-        onActivated: index => screenSettings.store.setTheme(index)
+        onActivated: index => screenSettings.store.setTheme(index, screenSettings.applyStylePresetOnSwitch)
     }
     Samples { tones: screenSettings.store.theme }
+    StudioSwitch {
+        objectName: "applyThemeStylePresetSwitch"
+        text: screenSettings.tr("studio.themes.applyStylePreset", null, "Appliquer aussi le style du thème (s’il en propose un)")
+        checked: screenSettings.applyStylePresetOnSwitch
+        onToggled: screenSettings.applyStylePresetOnSwitch = checked
+    }
     StudioButton {
         Layout.fillWidth: true
         text: screenSettings.tr("studio.themes.resetDashboard", null, "Rétablir EdgeDeck Original")
@@ -358,7 +365,7 @@ ColumnLayout {
                     StudioButton {
                         text: screenSettings.tr("studio.themes.apply", null, "Appliquer")
                         enabled: screenSettings.store.ready
-                        onClicked: screenSettings.store.setThemeById(customRow.modelData.id)
+                        onClicked: screenSettings.store.setThemeById(customRow.modelData.id, screenSettings.applyStylePresetOnSwitch)
                     }
                     StudioButton {
                         text: screenSettings.tr("studio.themes.edit", null, "Modifier")

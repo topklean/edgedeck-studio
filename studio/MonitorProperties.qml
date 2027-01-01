@@ -274,7 +274,20 @@ ColumnLayout {
                 }
             }
         }
-        Field { title: panel.tr("studio.monitor.colorHex", null, "Couleur #RRGGBB"); keyName: zoneEditor.keyName; numeric: false }
+        StudioColorField {
+            Layout.fillWidth: true
+            popupZoom: panel.popupZoom
+            i18n: panel.i18n
+            value: zoneEditor.storedColor
+            fallbackColor: zoneEditor.fallbackColor
+            pickerTitle: zoneEditor.title
+            placeholderText: panel.tr("studio.monitor.colorHex", null, "Couleur #RRGGBB")
+            allowEmpty: true
+            showResetButton: false
+            resetLabel: zoneEditor.resetLabel
+            quickSwatches: zoneEditor.swatches
+            onColorCommitted: hex => panel.set(zoneEditor.keyName, hex)
+        }
     }
     StudioFold {
         title: panel.hasColorZones ? panel.tr("studio.monitor.colorsZonesFold", null, "Couleurs de métrique et zones") : panel.tr("studio.monitor.colorsSummaryFold", null, "Couleur de métrique"); expanded: false
@@ -324,8 +337,36 @@ ColumnLayout {
         title:panel.tr("studio.monitor.appearanceFold", null, "Apparence et informations"); expanded:false
         StudioSwitch { objectName: "monitorInheritGlobalSwitch"; text:panel.tr("studio.monitor.inheritGlobal", null, "Hériter du design global"); checked:panel.value("monitorUseGlobalDesign")===true; onToggled:panel.set("monitorUseGlobalDesign",checked) }
         LabelText { text: panel.tr("studio.monitor.inheritGlobalNote", null, "Le fond, la forme et la bordure globaux remplacent temporairement les réglages ci-dessous. Les couleurs de métrique et les seuils restent locaux."); visible:panel.value("monitorUseGlobalDesign")===true }
-        Field { enabled:panel.value("monitorUseGlobalDesign")!==true; title:panel.tr("studio.monitor.bgHex", null, "Fond #RRGGBB"); keyName:"monitorBg"; numeric:false }
-        Field { enabled:panel.value("monitorUseGlobalDesign")!==true; title:panel.tr("studio.monitor.borderHex", null, "Bordure #RRGGBB"); keyName:"monitorBorder"; numeric:false }
+        LabelText { enabled:panel.value("monitorUseGlobalDesign")!==true; text:panel.tr("studio.monitor.bgHex", null, "Fond #RRGGBB") }
+        StudioColorField {
+            Layout.fillWidth: true
+            enabled: panel.value("monitorUseGlobalDesign") !== true
+            popupZoom: panel.popupZoom
+            i18n: panel.i18n
+            value: String(panel.value("monitorBg") || "")
+            fallbackColor: panel.store ? panel.store.theme.panel : "#121c2c"
+            pickerTitle: panel.tr("studio.monitor.bgHex", null, "Fond #RRGGBB")
+            placeholderText: "#121c2c"
+            allowEmpty: true
+            showResetButton: true
+            resetLabel: panel.tr("studio.monitor.themeReset", null, "Thème")
+            onColorCommitted: hex => panel.set("monitorBg", hex)
+        }
+        LabelText { enabled:panel.value("monitorUseGlobalDesign")!==true; text:panel.tr("studio.monitor.borderHex", null, "Bordure #RRGGBB") }
+        StudioColorField {
+            Layout.fillWidth: true
+            enabled: panel.value("monitorUseGlobalDesign") !== true
+            popupZoom: panel.popupZoom
+            i18n: panel.i18n
+            value: String(panel.value("monitorBorder") || "")
+            fallbackColor: panel.store ? panel.store.theme.border : "#40516a"
+            pickerTitle: panel.tr("studio.monitor.borderHex", null, "Bordure #RRGGBB")
+            placeholderText: "#40516a"
+            allowEmpty: true
+            showResetButton: true
+            resetLabel: panel.tr("studio.monitor.themeReset", null, "Thème")
+            onColorCommitted: hex => panel.set("monitorBorder", hex)
+        }
         Field { enabled:panel.value("monitorUseGlobalDesign")!==true; title:panel.tr("studio.monitor.radius", null, "Arrondi"); keyName:"monitorRadius"; low:0;high:40 }
         Field { enabled:panel.value("monitorUseGlobalDesign")!==true; title:panel.tr("studio.monitor.borderWidth", null, "Épaisseur bordure"); keyName:"monitorBorderWidth"; low:0;high:8 }
         StudioSwitch { enabled:panel.value("monitorUseGlobalDesign")!==true; text:panel.tr("studio.monitor.transparentBg", null, "Fond transparent"); checked:panel.value("monitorTransparent")===true; onToggled:panel.set("monitorTransparent",checked) }
