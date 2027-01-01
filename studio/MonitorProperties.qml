@@ -1,5 +1,6 @@
 import QtQuick
 import "StudioPalette.js" as StudioPalette
+import "StudioCatalog.js" as CatalogLogic
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../core/PropertyEdit.js" as EditLogic
@@ -24,6 +25,17 @@ ColumnLayout {
     spacing: 6
     readonly property var choices: selected ? (service.metrics.monitor || {})[selected.kind] || [] : []
     readonly property bool summary: !!(selected && store.spec(selected.kind).summary)
+    readonly property var selectedSpec: selected && store ? store.spec(selected.kind) : null
+    readonly property bool canSwitchMetric: !!(selectedSpec && selectedSpec.monitor === true && !summary)
+    readonly property string currentMetricGroup: selectedSpec && selectedSpec.group ? selectedSpec.group : "CPU"
+    readonly property var monitorFamilyList: {
+        void(i18n ? i18n.effectiveLocale : "")
+        return CatalogLogic.monitorFamilies(store ? store.catalog : [], i18n)
+    }
+    readonly property var currentFamilyMetrics: {
+        void(i18n ? i18n.effectiveLocale : "")
+        return CatalogLogic.monitorMetricsForGroup(store ? store.catalog : [], currentMetricGroup, i18n)
+    }
     property bool simulate: false
     property int testValue: 68
     readonly property var previewOptions: {store.revision;return selected?store.monitorOptionsFor(selected.wid):({})}
@@ -100,6 +112,40 @@ ColumnLayout {
         }
     }
     Text { text:panel.tr("studio.monitor.heading", null, "MONITORING"); color:panel.editorColors.accent; font.pixelSize:15; font.bold:true; Layout.fillWidth:true }
+    StudioFold {
+        visible: panel.canSwitchMetric
+        title: panel.tr("studio.monitor.metricFold", null, "Sonde & métrique"); expanded: true
+        LabelText { text: panel.tr("studio.monitor.familyLabel", null, "Famille de capteurs") }
+        StudioComboBox {
+            id: monitorFamilyCombo
+            objectName: "monitorFamilyCombo"
+            Layout.fillWidth: true
+            popupZoom: panel.popupZoom
+            model: panel.monitorFamilyList.map(f => f.label + " (" + f.count + ")")
+            currentIndex: Math.max(0, panel.monitorFamilyList.findIndex(f => f.group === panel.currentMetricGroup))
+            onActivated: function(idx) {
+                if (!panel.selected || idx < 0 || idx >= panel.monitorFamilyList.length) return
+                const fam = panel.monitorFamilyList[idx]
+                if (fam && fam.defaultKind && fam.group !== panel.currentMetricGroup)
+                    panel.store.setWidgetKind(panel.selected.wid, fam.defaultKind)
+            }
+        }
+        LabelText { text: panel.tr("studio.monitor.metricLabel", null, "Métrique affichée") }
+        StudioComboBox {
+            id: monitorMetricCombo
+            objectName: "monitorMetricCombo"
+            Layout.fillWidth: true
+            popupZoom: panel.popupZoom
+            model: panel.currentFamilyMetrics.map(m => m.label)
+            currentIndex: Math.max(0, panel.currentFamilyMetrics.findIndex(m => m.kind === (panel.selected ? panel.selected.kind : "")))
+            onActivated: function(idx) {
+                if (!panel.selected || idx < 0 || idx >= panel.currentFamilyMetrics.length) return
+                const m = panel.currentFamilyMetrics[idx]
+                if (m && m.kind && m.kind !== panel.selected.kind)
+                    panel.store.setWidgetKind(panel.selected.wid, m.kind)
+            }
+        }
+    }
     StudioFold {
         title:panel.tr("studio.monitor.sourceFold", null, "Source et données"); expanded:true
         LabelText { visible:!panel.summary&&!panel.targetMetric; text:panel.tr("studio.monitor.sourceLabel", null, "Source / périphérique") }

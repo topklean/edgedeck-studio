@@ -93,7 +93,8 @@ assert.ok(read('studio/StudioProfileTransferDialog.qml').includes('dlg.tr("studi
 assert.ok(read('studio/StudioPageIconDialog.qml').includes('dlg.tr("studio.pageIcons.pickerTitle"'));
 assert.ok(read('studio/StudioIconThemeSettings.qml').includes('root.tr("studio.pageIcons.availableThemes"'));
 // Lot 3c Studio canvas catalog, inspector & core sub-inspectors wiring
-assert.ok(read('studio/StudioCanvasCatalog.qml').includes('canvasPanel.tr("studio.catalog.heading"'));
+assert.ok(read('studio/StudioCanvasCatalog.qml').includes('canvasPanel.tr("studio.gallery.addWidgetButton"'));
+assert.ok(read('studio/StudioWidgetGalleryDialog.qml').includes('dlg.tr("studio.gallery.title"'));
 assert.ok(read('studio/StudioWidgetProperties.qml').includes('propertiesPanel.tr("studio.inspector.heading"'));
 assert.ok(read('studio/StudioAudioRoute.qml').includes('panel.tr("studio.audioRoute.fold"'));
 assert.ok(read('studio/StudioFavoriteProperties.qml').includes('panel.tr("studio.favoriteProps.fold"'));
@@ -218,7 +219,7 @@ for (const ic of pageIconsCatalog.icons) {
 }
 
 // Static QML wiring checks for Lot 4d
-assert.ok(read('studio/StudioCanvasCatalog.qml').includes('CatalogLogic.describeWidget(spec, singleCategory, canvasPanel.i18n)'));
+assert.ok(read('studio/StudioWidgetGalleryDialog.qml').includes('CatalogLogic.describeWidget(modelData, false, dlg.i18n)'));
 assert.ok(read('studio/StudioWidgetProperties.qml').includes('propertiesPanel.tr("catalog.widget." + s.kind'));
 assert.ok(read('studio/StudioObsSceneProperties.qml').includes('studio.obs.icon.'));
 assert.ok(read('studio/StudioObsSourceProperties.qml').includes('studio.obs.icon.'));

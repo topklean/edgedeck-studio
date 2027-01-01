@@ -503,3 +503,326 @@ function clampCanvasRatio(value) {
     if (!isFinite(num)) return 0.43;
     return Math.max(0.22, Math.min(0.75, num));
 }
+
+// ---------------------------------------------------------------------------
+// Consolidated Widget Gallery (Combinaison C: Essentials + 6 families +
+// 7 configurable Monitoring Sensor cards instead of 94 raw probes).
+// ---------------------------------------------------------------------------
+
+var MONITOR_SENSOR_FAMILIES = [
+    { group: "CPU",      defaultKind: "cpu",         labelKey: "studio.gallery.sensorCpu",      fallback: "Sonde CPU" },
+    { group: "GPU",      defaultKind: "gpu",         labelKey: "studio.gallery.sensorGpu",      fallback: "Sonde GPU" },
+    { group: "RAM",      defaultKind: "ram",         labelKey: "studio.gallery.sensorRam",      fallback: "Sonde RAM" },
+    { group: "Stockage", defaultKind: "disk",        labelKey: "studio.gallery.sensorStorage",  fallback: "Sonde Stockage" },
+    { group: "Réseau",   defaultKind: "rx",          labelKey: "studio.gallery.sensorNetwork",  fallback: "Sonde Réseau" },
+    { group: "Matériel", defaultKind: "sensor_temp", labelKey: "studio.gallery.sensorHardware", fallback: "Sonde Matériel" },
+    { group: "Linux",    defaultKind: "uptime",      labelKey: "studio.gallery.sensorLinux",    fallback: "Sonde Linux" }
+];
+
+var ESSENTIAL_WIDGET_KINDS = [
+    "clock",
+    "weather",
+    "music_player",
+    "audio",
+    "system",
+    "cpu",
+    "gpu",
+    "ram",
+    "disk",
+    "rx",
+    "favorites",
+    "chat",
+    "obs_scene",
+    "camera_control",
+    "streamdeck_pad",
+    "plugin_action::sys_command"
+];
+
+var GALLERY_CATEGORIES = [
+    {
+        id: "essentials",
+        labelKey: "studio.gallery.catEssentials",
+        fallback: "Essentiels",
+        descKey: "studio.gallery.descEssentials",
+        descFallback: "Les widgets les plus utilisés pour démarrer rapidement.",
+        icon: "icons/categories/all.svg",
+        brand: false
+    },
+    {
+        id: "streaming",
+        labelKey: "studio.gallery.catStreaming",
+        fallback: "Streaming & OBS",
+        descKey: "studio.gallery.descStreaming",
+        descFallback: "Contrôle OBS Studio, scènes, sources, chat et statistiques Twitch.",
+        icon: "icons/categories/streaming.svg",
+        brand: false,
+        groups: ["Twitch", "Streaming", "OBS"]
+    },
+    {
+        id: "media",
+        labelKey: "studio.gallery.catMedia",
+        fallback: "Audio & Média",
+        descKey: "studio.gallery.descMedia",
+        descFallback: "Mixeur PipeWire, waveform, lecteur de musique et contrôles multimédia.",
+        icon: "icons/categories/audio.svg",
+        brand: false,
+        groups: ["Audio", "Multimédia"]
+    },
+    {
+        id: "monitoring",
+        labelKey: "studio.gallery.catMonitoring",
+        fallback: "Monitoring PC",
+        descKey: "studio.gallery.descMonitoring",
+        descFallback: "Posez une sonde puis choisissez sa métrique précise dans l’inspecteur à droite.",
+        icon: "icons/categories/monitoring.svg",
+        brand: false,
+        groups: ["Système", "Monitoring", "CPU", "RAM", "GPU", "Stockage", "Réseau", "Matériel", "Linux"]
+    },
+    {
+        id: "camera",
+        labelKey: "studio.gallery.catCamera",
+        fallback: "Caméra",
+        descKey: "studio.gallery.descCamera",
+        descFallback: "Contrôle PTZ, image, suivi IA et préréglages de votre caméra.",
+        icon: "icons/categories/camera.svg",
+        brand: false,
+        groups: ["Caméra"]
+    },
+    {
+        id: "utilities",
+        labelKey: "studio.gallery.catUtilities",
+        fallback: "Utilitaires & Applis",
+        descKey: "studio.gallery.descUtilities",
+        descFallback: "Horloge, météo, lancement d’applications, raccourcis et Stream Deck virtuel.",
+        icon: "icons/categories/utilities.svg",
+        brand: false,
+        groups: ["Utilitaires"]
+    }
+];
+
+function monitorFamilies(catalog, t) {
+    const list = Array.isArray(catalog) ? catalog : [];
+    const out = [];
+    for (let i = 0; i < MONITOR_SENSOR_FAMILIES.length; ++i) {
+        const fam = MONITOR_SENSOR_FAMILIES[i];
+        let count = 0;
+        let fallbackKind = fam.defaultKind;
+        let hasDefault = false;
+        for (let j = 0; j < list.length; ++j) {
+            const s = list[j];
+            if (!s || !s.monitor || s.summary || s.group !== fam.group) continue;
+            count++;
+            if (s.kind === fam.defaultKind) hasDefault = true;
+            if (!hasDefault && count === 1) fallbackKind = s.kind;
+        }
+        if (count > 0) {
+            out.push({
+                group: fam.group,
+                defaultKind: hasDefault ? fam.defaultKind : fallbackKind,
+                label: categoryLabel(fam.group, fam.group, t),
+                sensorTitle: _tr(t, fam.labelKey, null, fam.fallback),
+                count: count
+            });
+        }
+    }
+    return out;
+}
+
+function monitorMetricsForGroup(catalog, group, t) {
+    const list = Array.isArray(catalog) ? catalog : [];
+    const out = [];
+    for (let i = 0; i < list.length; ++i) {
+        const s = list[i];
+        if (!s || !s.monitor || s.summary || s.group !== group) continue;
+        const name = widgetName(s, t);
+        const unit = s.unit ? unitLabel(s.unit, t) : "";
+        out.push({
+            kind: s.kind,
+            name: name,
+            unit: unit,
+            label: unit ? (name + " (" + unit + ")") : name
+        });
+    }
+    return out;
+}
+
+function _buildConsolidatedMonitoringItems(catalog, t) {
+    const list = Array.isArray(catalog) ? catalog : [];
+    const byKind = Object.create(null);
+    const summaries = [];
+    for (let i = 0; i < list.length; ++i) {
+        const s = list[i];
+        if (!s || !s.kind) continue;
+        byKind[s.kind] = s;
+        if (s.group === "Système" || s.group === "Monitoring") summaries.push(s);
+    }
+    const fams = monitorFamilies(list, t);
+    const sensors = [];
+    for (let i = 0; i < fams.length; ++i) {
+        const fam = fams[i];
+        const rep = byKind[fam.defaultKind];
+        if (!rep) continue;
+        sensors.push(Object.assign({}, rep, {
+            galleryTitle: fam.sensorTitle,
+            sensorFamilyGroup: fam.group,
+            sensorMetricCount: fam.count
+        }));
+    }
+    return { summaries: summaries, sensors: sensors };
+}
+
+function _buildEssentialItems(catalog, t) {
+    const list = Array.isArray(catalog) ? catalog : [];
+    const byKind = Object.create(null);
+    const famCount = Object.create(null);
+    for (let i = 0; i < list.length; ++i) {
+        const s = list[i];
+        if (!s || !s.kind) continue;
+        byKind[s.kind] = s;
+        if (s.monitor && !s.summary && s.group) {
+            famCount[s.group] = (famCount[s.group] || 0) + 1;
+        }
+    }
+    const sensorTitleByKind = Object.create(null);
+    for (let i = 0; i < MONITOR_SENSOR_FAMILIES.length; ++i) {
+        const f = MONITOR_SENSOR_FAMILIES[i];
+        sensorTitleByKind[f.defaultKind] = _tr(t, f.labelKey, null, f.fallback);
+    }
+    const out = [];
+    for (let i = 0; i < ESSENTIAL_WIDGET_KINDS.length; ++i) {
+        const k = ESSENTIAL_WIDGET_KINDS[i];
+        const s = byKind[k];
+        if (!s) continue;
+        if (s.monitor && !s.summary && famCount[s.group] > 1) {
+            out.push(Object.assign({}, s, {
+                galleryTitle: sensorTitleByKind[k] || widgetName(s, t),
+                sensorFamilyGroup: s.group,
+                sensorMetricCount: famCount[s.group]
+            }));
+        } else {
+            out.push(s);
+        }
+    }
+    return out;
+}
+
+function buildGalleryCategories(catalog, searchText, t) {
+    const list = Array.isArray(catalog) ? catalog : [];
+    const q = normalizeSearch(searchText);
+    const essentials = _buildEssentialItems(list, t);
+    const mon = _buildConsolidatedMonitoringItems(list, t);
+    const out = [];
+    for (let i = 0; i < GALLERY_CATEGORIES.length; ++i) {
+        const def = GALLERY_CATEGORIES[i];
+        let count = 0;
+        let matchCount = 0;
+        if (def.id === "essentials") {
+            count = essentials.length;
+            matchCount = q ? essentials.filter(s => matchesSearch(s, q, t)).length : count;
+        } else if (def.id === "monitoring") {
+            count = mon.summaries.length + mon.sensors.length;
+            if (q) {
+                for (let j = 0; j < list.length; ++j) {
+                    const s = list[j];
+                    if (s && def.groups.indexOf(s.group) >= 0 && matchesSearch(s, q, t)) matchCount++;
+                }
+            } else {
+                matchCount = count;
+            }
+        } else {
+            for (let j = 0; j < list.length; ++j) {
+                const s = list[j];
+                if (!s || def.groups.indexOf(s.group) < 0) continue;
+                count++;
+                if (!q || matchesSearch(s, q, t)) matchCount++;
+            }
+        }
+        out.push({
+            id: def.id,
+            label: _tr(t, def.labelKey, null, def.fallback),
+            description: _tr(t, def.descKey, null, def.descFallback),
+            icon: def.icon,
+            brand: def.brand,
+            count: count,
+            matchCount: matchCount
+        });
+    }
+    return out;
+}
+
+function buildGallerySections(catalog, categoryId, searchText, showAllProbes, t) {
+    const list = Array.isArray(catalog) ? catalog : [];
+    const q = normalizeSearch(searchText);
+    const catId = categoryId || "essentials";
+
+    // Active search always searches across ALL widgets (including all 94 probes)
+    if (q.length > 0) {
+        return buildSections(list, "", q, t);
+    }
+
+    if (catId === "essentials") {
+        const items = _buildEssentialItems(list, t);
+        return [{
+            id: "essentials",
+            title: _tr(t, "studio.gallery.catEssentials", null, "Essentiels"),
+            icon: "icons/categories/all.svg",
+            brand: false,
+            count: items.length,
+            items: items
+        }];
+    }
+
+    if (catId === "monitoring") {
+        if (showAllProbes) {
+            const sections = [];
+            for (let i = 0; i < MONITORING_GROUPS.length; ++i) {
+                const g = MONITORING_GROUPS[i];
+                const items = list.filter(s => s && g.groups.indexOf(s.group) >= 0);
+                if (items.length === 0) continue;
+                const info = categoryIconInfo(g.id);
+                sections.push({
+                    id: g.id,
+                    title: categoryLabel(g.id, g.label, t),
+                    icon: info.path,
+                    brand: info.brand,
+                    count: items.length,
+                    items: items
+                });
+            }
+            return sections;
+        }
+        const mon = _buildConsolidatedMonitoringItems(list, t);
+        const sections = [];
+        if (mon.sensors.length > 0) {
+            sections.push({
+                id: "mon_sensors",
+                title: _tr(t, "studio.gallery.monSensorsSection", null, "Sondes configurables"),
+                icon: "icons/categories/cpu.svg",
+                brand: false,
+                count: mon.sensors.length,
+                items: mon.sensors
+            });
+        }
+        if (mon.summaries.length > 0) {
+            sections.push({
+                id: "mon_summaries",
+                title: _tr(t, "studio.gallery.monSummariesSection", null, "Vues d’ensemble & tableaux"),
+                icon: "icons/categories/monitoring.svg",
+                brand: false,
+                count: mon.summaries.length,
+                items: mon.summaries
+            });
+        }
+        return sections;
+    }
+
+    const catDef = GALLERY_CATEGORIES.find(c => c.id === catId);
+    if (!catDef || !Array.isArray(catDef.groups)) return [];
+    const sections = [];
+    for (let i = 0; i < catDef.groups.length; ++i) {
+        const grp = catDef.groups[i];
+        const grpSections = buildSections(list, grp, "", t);
+        for (let j = 0; j < grpSections.length; ++j) sections.push(grpSections[j]);
+    }
+    return sections;
+}

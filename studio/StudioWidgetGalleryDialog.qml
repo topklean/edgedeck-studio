@@ -1,0 +1,699 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Effects
+import QtQuick.Layouts
+import "../design" as Design
+import "StudioPalette.js" as StudioPalette
+import "StudioCatalog.js" as CatalogLogic
+
+Dialog {
+    id: dlg
+    objectName: "studioWidgetGalleryDialog"
+    modal: true
+    anchors.centerIn: Overlay.overlay
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+    property var catalog: []
+    property var pageKindCounts: ({})
+    property var i18n: null
+    property real popupZoom: 1.0
+
+    readonly property var colors: StudioPalette.forItem(dlg)
+    readonly property real uiZoom: Math.max(0.75, Math.min(2.0, Number.isFinite(popupZoom) ? popupZoom : 1.0))
+    readonly property string localeTag: i18n ? i18n.effectiveLocale : ""
+
+    property string selectedCategoryId: "essentials"
+    property string searchQuery: ""
+    property bool showAllProbes: false
+    property string toastText: ""
+
+    signal widgetChosen(string kind, bool keepOpen)
+
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+
+    function openGallery(initialCategory) {
+        if (typeof initialCategory === "string" && initialCategory.length > 0)
+            selectedCategoryId = initialCategory
+        else if (!selectedCategoryId)
+            selectedCategoryId = "essentials"
+        searchQuery = ""
+        toastText = ""
+        if (gallerySearchField) gallerySearchField.text = ""
+        open()
+        Qt.callLater(function() {
+            if (gallerySearchField) {
+                gallerySearchField.forceActiveFocus()
+                gallerySearchField.selectAll()
+            }
+        })
+    }
+
+    function showAddedToast(label) {
+        toastText = tr("studio.gallery.addedToast", { name: label }, "Ajouté : " + label)
+        toastTimer.restart()
+    }
+
+    Timer {
+        id: toastTimer
+        interval: 2200
+        onTriggered: dlg.toastText = ""
+    }
+
+    readonly property var categories: {
+        void(localeTag)
+        return CatalogLogic.buildGalleryCategories(catalog, searchQuery, i18n)
+    }
+
+    readonly property var activeCategoryMeta: {
+        const list = categories
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i].id === selectedCategoryId) return list[i]
+        }
+        return list.length > 0 ? list[0] : null
+    }
+
+    readonly property var sections: {
+        void(localeTag)
+        return CatalogLogic.buildGallerySections(catalog, selectedCategoryId, searchQuery, showAllProbes, i18n)
+    }
+
+    readonly property int visibleResultCount: {
+        let total = 0
+        for (let i = 0; i < sections.length; ++i)
+            total += sections[i].items.length
+        return total
+    }
+
+    width: Math.min(Math.round(960 * uiZoom), parent ? Math.max(540, parent.width - 48) : 960)
+    height: Math.min(Math.round(640 * uiZoom), parent ? Math.max(420, parent.height - 48) : 640)
+    padding: 0
+
+    Overlay.modal: Rectangle {
+        color: "#80000000"
+    }
+
+    background: Rectangle {
+        radius: 14
+        color: dlg.colors.panel
+        border.width: 1
+        border.color: dlg.colors.border
+    }
+
+    contentItem: ColumnLayout {
+        spacing: 0
+
+        // Top header: Title + Search bar + Shift-click hint + Close button
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 62
+            color: dlg.colors.surface
+            radius: 14
+
+            // Square off bottom corners of header
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: 14
+                color: parent.color
+            }
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: 1
+                color: dlg.colors.border
+            }
+
+            RowLayout {
+                anchors { fill: parent; leftMargin: 18; rightMargin: 14 }
+                spacing: 12
+
+                Text {
+                    text: dlg.tr("studio.gallery.title", null, "Galerie de widgets")
+                    font.pixelSize: 16
+                    font.bold: true
+                    color: dlg.colors.text
+                    textFormat: Text.PlainText
+                }
+
+                // Search field
+                Item {
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: 440
+                    Layout.preferredHeight: 36
+
+                    TextField {
+                        id: gallerySearchField
+                        objectName: "gallerySearchField"
+                        anchors.fill: parent
+                        leftPadding: 34
+                        rightPadding: text.length > 0 ? 30 : 12
+                        font.pixelSize: 13
+                        color: dlg.colors.text
+                        placeholderTextColor: dlg.colors.muted
+                        placeholderText: dlg.tr("studio.gallery.searchPlaceholder", null, "Rechercher un widget ou une sonde (CPU, OBS, ping, ZRAM)…")
+                        selectByMouse: true
+                        onTextChanged: dlg.searchQuery = text
+                        Keys.onEscapePressed: {
+                            if (text.length > 0) {
+                                text = ""
+                            } else {
+                                dlg.close()
+                            }
+                        }
+
+                        background: Rectangle {
+                            radius: 9
+                            color: dlg.colors.bg
+                            border.width: gallerySearchField.activeFocus ? 1.5 : 1
+                            border.color: gallerySearchField.activeFocus ? dlg.colors.accent : dlg.colors.border
+                        }
+                    }
+
+                    Image {
+                        anchors { left: parent.left; leftMargin: 11; verticalCenter: parent.verticalCenter }
+                        width: 14
+                        height: 14
+                        source: Qt.resolvedUrl("icons/actions/search.svg")
+                        sourceSize: Qt.size(28, 28)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: gallerySearchField.activeFocus ? dlg.colors.accent : dlg.colors.muted
+                            autoPaddingEnabled: false
+                        }
+                    }
+
+                    Button {
+                        id: clearSearchBtn
+                        visible: gallerySearchField.text.length > 0
+                        anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                        width: 24
+                        height: 24
+                        padding: 0
+                        hoverEnabled: true
+                        focusPolicy: Qt.NoFocus
+                        onClicked: {
+                            gallerySearchField.text = ""
+                            gallerySearchField.forceActiveFocus()
+                        }
+                        background: Rectangle {
+                            radius: 6
+                            color: clearSearchBtn.hovered ? dlg.colors.hover : "transparent"
+                        }
+                        contentItem: Text {
+                            text: "×"
+                            font.pixelSize: 15
+                            font.bold: true
+                            color: dlg.colors.muted
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                Text {
+                    visible: dlg.width >= 740
+                    text: dlg.tr("studio.gallery.shiftHint", null, "Shift+clic : en ajouter plusieurs")
+                    font.pixelSize: 11
+                    color: dlg.colors.muted
+                    textFormat: Text.PlainText
+                }
+
+                Button {
+                    id: closeGalleryBtn
+                    objectName: "closeGalleryButton"
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    padding: 0
+                    hoverEnabled: true
+                    focusPolicy: Qt.NoFocus
+                    Accessible.name: dlg.tr("studio.gallery.close", null, "Fermer")
+                    onClicked: dlg.close()
+                    background: Rectangle {
+                        radius: 8
+                        color: closeGalleryBtn.down ? dlg.colors.pressed
+                            : closeGalleryBtn.hovered ? dlg.colors.hover : "transparent"
+                    }
+                    contentItem: Text {
+                        text: "×"
+                        font.pixelSize: 18
+                        font.bold: true
+                        color: closeGalleryBtn.hovered ? dlg.colors.text : dlg.colors.muted
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+            }
+        }
+
+        // Body: Left category sidebar + Right card grid
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+
+            // Left sidebar
+            Rectangle {
+                Layout.preferredWidth: 214
+                Layout.fillHeight: true
+                color: dlg.colors.bg
+                opacity: dlg.searchQuery.trim().length > 0 ? 0.55 : 1.0
+
+                Rectangle {
+                    anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
+                    width: 1
+                    color: dlg.colors.border
+                }
+
+                ColumnLayout {
+                    anchors { fill: parent; margins: 10 }
+                    spacing: 4
+
+                    Repeater {
+                        model: dlg.categories
+                        delegate: Button {
+                            id: catBtn
+                            required property var modelData
+                            readonly property bool isSelected: dlg.searchQuery.trim().length === 0 && dlg.selectedCategoryId === modelData.id
+                            readonly property int countNum: dlg.searchQuery.trim().length > 0 ? modelData.matchCount : modelData.count
+                            objectName: "galleryCat_" + modelData.id
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 38
+                            leftPadding: 10
+                            rightPadding: 10
+                            hoverEnabled: true
+                            focusPolicy: Qt.NoFocus
+                            onClicked: {
+                                dlg.selectedCategoryId = modelData.id
+                                if (dlg.searchQuery.trim().length > 0) {
+                                    gallerySearchField.text = ""
+                                }
+                                galleryFlick.contentY = 0
+                            }
+
+                            background: Rectangle {
+                                radius: 9
+                                color: catBtn.isSelected ? dlg.colors.selected
+                                    : catBtn.down ? dlg.colors.pressed
+                                    : catBtn.hovered ? dlg.colors.hover : "transparent"
+                                border.width: catBtn.isSelected ? 1 : 0
+                                border.color: dlg.colors.accent
+                                Behavior on color { ColorAnimation { duration: 100 } }
+                            }
+
+                            contentItem: RowLayout {
+                                spacing: 9
+                                Image {
+                                    Layout.preferredWidth: 16
+                                    Layout.preferredHeight: 16
+                                    source: catBtn.modelData.icon ? Qt.resolvedUrl(catBtn.modelData.icon) : ""
+                                    sourceSize: Qt.size(32, 32)
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    layer.enabled: !catBtn.modelData.brand
+                                    layer.effect: MultiEffect {
+                                        colorization: 1
+                                        colorizationColor: catBtn.isSelected ? dlg.colors.accent
+                                            : catBtn.hovered ? dlg.colors.text : dlg.colors.muted
+                                        autoPaddingEnabled: false
+                                    }
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: catBtn.modelData.label
+                                    font.pixelSize: 13
+                                    font.bold: catBtn.isSelected
+                                    color: catBtn.isSelected ? dlg.colors.accentText : dlg.colors.text
+                                    elide: Text.ElideRight
+                                    verticalAlignment: Text.AlignVCenter
+                                    textFormat: Text.PlainText
+                                }
+                                Rectangle {
+                                    implicitWidth: Math.max(22, catCountTxt.implicitWidth + 10)
+                                    implicitHeight: 18
+                                    radius: 9
+                                    color: catBtn.isSelected ? dlg.colors.accent : dlg.colors.surface
+                                    Text {
+                                        id: catCountTxt
+                                        anchors.centerIn: parent
+                                        text: String(catBtn.countNum)
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                        color: catBtn.isSelected ? dlg.colors.onAccent : dlg.colors.muted
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Item { Layout.fillHeight: true }
+                }
+            }
+
+            // Right content area
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+
+                ColumnLayout {
+                    anchors { fill: parent; leftMargin: 18; rightMargin: 14; topMargin: 14; bottomMargin: 12 }
+                    spacing: 12
+
+                    // Category description bar + optional "Show all 94 probes" toggle on Monitoring
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+
+                            Text {
+                                text: dlg.searchQuery.trim().length > 0
+                                    ? dlg.tr("studio.gallery.searchResultsTitle", { count: dlg.visibleResultCount }, "Résultats de recherche (" + dlg.visibleResultCount + ")")
+                                    : (dlg.activeCategoryMeta ? dlg.activeCategoryMeta.label : "")
+                                font.pixelSize: 15
+                                font.bold: true
+                                color: dlg.colors.text
+                                textFormat: Text.PlainText
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: dlg.searchQuery.trim().length > 0
+                                    ? dlg.tr("studio.gallery.searchResultsDesc", null, "Inclut tous les widgets et les 94 sondes système détaillées.")
+                                    : (dlg.activeCategoryMeta ? dlg.activeCategoryMeta.description : "")
+                                font.pixelSize: 12
+                                color: dlg.colors.muted
+                                wrapMode: Text.WordWrap
+                                textFormat: Text.PlainText
+                            }
+                        }
+
+                        // Compact toggle on Monitoring category to reveal all 94 individual probes
+                        Button {
+                            id: allProbesToggle
+                            objectName: "galleryAllProbesToggle"
+                            visible: dlg.searchQuery.trim().length === 0 && dlg.selectedCategoryId === "monitoring"
+                            Layout.preferredHeight: 30
+                            leftPadding: 10
+                            rightPadding: 10
+                            hoverEnabled: true
+                            focusPolicy: Qt.NoFocus
+                            onClicked: {
+                                dlg.showAllProbes = !dlg.showAllProbes
+                                galleryFlick.contentY = 0
+                            }
+                            background: Rectangle {
+                                radius: 8
+                                color: dlg.showAllProbes ? dlg.colors.selected
+                                    : allProbesToggle.hovered ? dlg.colors.hover : dlg.colors.surface
+                                border.width: 1
+                                border.color: dlg.showAllProbes ? dlg.colors.accent : dlg.colors.border
+                            }
+                            contentItem: Text {
+                                text: dlg.showAllProbes
+                                    ? dlg.tr("studio.gallery.hideDetailedProbes", null, "Vue simplifiée (7 sondes)")
+                                    : dlg.tr("studio.gallery.showDetailedProbes", null, "Toutes les sondes (94)")
+                                font.pixelSize: 11
+                                font.bold: dlg.showAllProbes
+                                color: dlg.showAllProbes ? dlg.colors.accentText : dlg.colors.text
+                                verticalAlignment: Text.AlignVCenter
+                                textFormat: Text.PlainText
+                            }
+                        }
+                    }
+
+                    // Scrollable sections & cards grid
+                    Flickable {
+                        id: galleryFlick
+                        objectName: "galleryWidgetsFlickable"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        contentWidth: width
+                        contentHeight: sectionsCol.implicitHeight + 16
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+
+                        ScrollBar.vertical: ScrollBar {
+                            policy: ScrollBar.AsNeeded
+                        }
+
+                        ColumnLayout {
+                            id: sectionsCol
+                            width: Math.max(200, galleryFlick.width - 12)
+                            spacing: 16
+
+                            // Empty search state
+                            ColumnLayout {
+                                visible: dlg.visibleResultCount === 0
+                                Layout.fillWidth: true
+                                Layout.topMargin: 48
+                                spacing: 8
+
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: dlg.tr("studio.gallery.noResults", null, "Aucun widget ne correspond à votre recherche.")
+                                    font.pixelSize: 14
+                                    font.bold: true
+                                    color: dlg.colors.text
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: dlg.tr("studio.gallery.noResultsHint", null, "Essayez un autre mot-clé (ex. horloge, OBS, température, ping, musique).")
+                                    font.pixelSize: 12
+                                    color: dlg.colors.muted
+                                    textFormat: Text.PlainText
+                                }
+                            }
+
+                            Repeater {
+                                model: dlg.sections
+                                delegate: ColumnLayout {
+                                    id: secBlock
+                                    required property var modelData
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    // Section title row (shown when multiple sections or searching)
+                                    RowLayout {
+                                        visible: dlg.sections.length > 1 || dlg.searchQuery.trim().length > 0
+                                        Layout.fillWidth: true
+                                        spacing: 6
+
+                                        Text {
+                                            text: secBlock.modelData.title.toUpperCase()
+                                            font.pixelSize: 11
+                                            font.bold: true
+                                            font.letterSpacing: 0.6
+                                            color: dlg.colors.muted
+                                            textFormat: Text.PlainText
+                                        }
+                                        Text {
+                                            text: "(" + secBlock.modelData.count + ")"
+                                            font.pixelSize: 11
+                                            color: dlg.colors.muted
+                                            opacity: 0.75
+                                            textFormat: Text.PlainText
+                                        }
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 1
+                                            color: dlg.colors.border
+                                            opacity: 0.5
+                                        }
+                                    }
+
+                                    GridLayout {
+                                        id: cardGrid
+                                        readonly property real availW: Math.max(190, sectionsCol.width)
+                                        readonly property int cols: Math.max(1, Math.floor((availW + 10) / 210))
+                                        readonly property int cardW: Math.floor((availW - (cols - 1) * 10) / cols)
+                                        Layout.fillWidth: true
+                                        columns: cols
+                                        columnSpacing: 10
+                                        rowSpacing: 10
+
+                                        Repeater {
+                                            model: secBlock.modelData.items
+                                            delegate: Item {
+                                                id: cardRoot
+                                                required property var modelData
+                                                readonly property var meta: {
+                                                    void(dlg.localeTag)
+                                                    return CatalogLogic.describeWidget(modelData, false, dlg.i18n)
+                                                }
+                                                readonly property bool isSensorCard: !!(modelData && modelData.sensorMetricCount > 1)
+                                                readonly property string cardTitle: (modelData && modelData.galleryTitle) ? modelData.galleryTitle : (meta.displayName || modelData.name || modelData.kind)
+                                                readonly property string cardSub: isSensorCard
+                                                    ? dlg.tr("studio.gallery.sensorMetricsCount", { count: modelData.sensorMetricCount }, modelData.sensorMetricCount + " métriques · configurable")
+                                                    : meta.subtitle
+                                                readonly property int onPageCount: (dlg.pageKindCounts && modelData && modelData.kind) ? (dlg.pageKindCounts[modelData.kind] || 0) : 0
+                                                readonly property bool hovered: cardMouse.containsMouse
+                                                readonly property bool pressed: cardMouse.pressed
+
+                                                objectName: "galleryCard_" + modelData.kind
+                                                Layout.preferredWidth: cardGrid.cardW
+                                                Layout.preferredHeight: 82
+
+                                                Rectangle {
+                                                    anchors.fill: parent
+                                                    radius: 10
+                                                    color: cardRoot.pressed ? dlg.colors.pressed
+                                                        : cardRoot.hovered ? dlg.colors.hover
+                                                        : dlg.colors.surface
+                                                    border.width: cardRoot.hovered ? 1.5 : 1
+                                                    border.color: cardRoot.hovered ? dlg.colors.accent : dlg.colors.border
+                                                    Behavior on color { ColorAnimation { duration: 100 } }
+                                                    Behavior on border.color { ColorAnimation { duration: 100 } }
+
+                                                    RowLayout {
+                                                        anchors { fill: parent; margins: 10 }
+                                                        spacing: 10
+
+                                                        // Icon badge
+                                                        Rectangle {
+                                                            Layout.preferredWidth: 38
+                                                            Layout.preferredHeight: 38
+                                                            Layout.alignment: Qt.AlignVCenter
+                                                            radius: 9
+                                                            color: cardRoot.hovered ? dlg.colors.selected : dlg.colors.bg
+                                                            border.width: 1
+                                                            border.color: cardRoot.hovered ? dlg.colors.accent : dlg.colors.border
+
+                                                            Image {
+                                                                anchors.centerIn: parent
+                                                                width: 20
+                                                                height: 20
+                                                                source: cardRoot.meta.iconPath ? Qt.resolvedUrl(cardRoot.meta.iconPath) : ""
+                                                                sourceSize: Qt.size(40, 40)
+                                                                fillMode: Image.PreserveAspectFit
+                                                                smooth: true
+                                                                layer.enabled: !cardRoot.meta.isBrand
+                                                                layer.effect: MultiEffect {
+                                                                    colorization: 1
+                                                                    colorizationColor: cardRoot.hovered ? dlg.colors.accent : dlg.colors.text
+                                                                    autoPaddingEnabled: false
+                                                                }
+                                                            }
+                                                        }
+
+                                                        ColumnLayout {
+                                                            Layout.fillWidth: true
+                                                            Layout.alignment: Qt.AlignVCenter
+                                                            spacing: 3
+
+                                                            RowLayout {
+                                                                Layout.fillWidth: true
+                                                                spacing: 6
+
+                                                                Text {
+                                                                    Layout.fillWidth: true
+                                                                    text: cardRoot.cardTitle
+                                                                    font.pixelSize: 13
+                                                                    font.bold: true
+                                                                    color: dlg.colors.text
+                                                                    elide: Text.ElideRight
+                                                                    textFormat: Text.PlainText
+                                                                }
+
+                                                                Rectangle {
+                                                                    visible: cardRoot.onPageCount > 0
+                                                                    implicitWidth: onPageTxt.implicitWidth + 10
+                                                                    implicitHeight: 16
+                                                                    radius: 8
+                                                                    color: dlg.colors.selected
+                                                                    border.width: 1
+                                                                    border.color: dlg.colors.accent
+                                                                    Text {
+                                                                        id: onPageTxt
+                                                                        anchors.centerIn: parent
+                                                                        text: "×" + cardRoot.onPageCount
+                                                                        font.pixelSize: 10
+                                                                        font.bold: true
+                                                                        color: dlg.colors.accentText
+                                                                        textFormat: Text.PlainText
+                                                                    }
+                                                                }
+                                                            }
+
+                                                            Text {
+                                                                Layout.fillWidth: true
+                                                                text: cardRoot.cardSub
+                                                                font.pixelSize: 11
+                                                                color: cardRoot.isSensorCard ? dlg.colors.accent : dlg.colors.muted
+                                                                elide: Text.ElideRight
+                                                                textFormat: Text.PlainText
+                                                            }
+                                                        }
+                                                    }
+                                                }
+
+                                                MouseArea {
+                                                    id: cardMouse
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: function(mouse) {
+                                                        const keepOpen = !!(mouse.modifiers & Qt.ShiftModifier)
+                                                        dlg.widgetChosen(cardRoot.modelData.kind, keepOpen)
+                                                        if (keepOpen) {
+                                                            dlg.showAddedToast(cardRoot.cardTitle)
+                                                        } else {
+                                                            dlg.close()
+                                                        }
+                                                    }
+                                                }
+
+                                                Design.EdgeToolTip {
+                                                    palette: dlg.colors
+                                                    uiScale: dlg.uiZoom
+                                                    visible: cardRoot.hovered && cardRoot.meta.tooltip.length > 0
+                                                    delay: 550
+                                                    text: cardRoot.meta.tooltip
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Inline Shift+click toast at bottom of gallery
+                Rectangle {
+                    visible: dlg.toastText.length > 0
+                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 12 }
+                    implicitWidth: toastLabel.implicitWidth + 24
+                    implicitHeight: 30
+                    radius: 15
+                    color: dlg.colors.accent
+                    z: 20
+
+                    Text {
+                        id: toastLabel
+                        anchors.centerIn: parent
+                        text: dlg.toastText
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: dlg.colors.onAccent
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+        }
+    }
+}

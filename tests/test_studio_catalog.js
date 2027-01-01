@@ -121,31 +121,57 @@ eq(StudioCatalog.clampCanvasRatio(0.05), 0.22, 'min ratio clamp');
 eq(StudioCatalog.clampCanvasRatio(0.95), 0.75, 'max ratio clamp');
 eq(StudioCatalog.clampCanvasRatio(0.55), 0.55, 'valid ratio preserved');
 
-// 8. Static QML wiring for Option A + Option C and persisted preferences.
+// 8. Static QML wiring for Widget Gallery modal + full-space canvas + configurable sensors.
 const canvasQml = read('studio/StudioCanvasCatalog.qml');
+const galleryQml = read('studio/StudioWidgetGalleryDialog.qml');
+const monitorPropsQml = read('studio/MonitorProperties.qml');
+const storeQml = read('core/DashboardStore.qml');
 const prefsQml = read('studio/StudioPreferences.qml');
 const winQml = read('studio/StudioWindow.qml');
 
 for (const token of [
     'import "StudioCatalog.js" as CatalogLogic',
-    'objectName: "canvasCatalogSplit"',
-    'objectName: "canvasCatalogSplitHandle"',
     'objectName: "canvasPreviewSlot"',
+    'objectName: "canvasAddWidgetButton"',
+    'objectName: "canvasEmptyPageOverlay"',
+    'StudioWidgetGalleryDialog {',
+    'sequence: "Ctrl+K"',
     'width: innerW + 16',
     'height: innerH + 16',
-    'objectName: "studioCatalogPane"',
-    'objectName: "catalogCollapseButton"',
-    'objectName: "catalogCategoryFilter"',
-    'objectName: "catalogRailCollapseButton"',
-    'objectName: "catalogRailExpandButton"',
-    'objectName: "catalogSearchField"',
-    'objectName: "catalogViewCardsButton"',
-    'objectName: "catalogViewCompactButton"',
     'active: win.pagesTab && block.visible && block.graphical && win.visible'
 ]) ok(canvasQml.includes(token), 'StudioCanvasCatalog wiring: ' + token);
 
+for (const token of [
+    'objectName: "studioWidgetGalleryDialog"',
+    'objectName: "gallerySearchField"',
+    'objectName: "galleryAllProbesToggle"',
+    'CatalogLogic.buildGalleryCategories',
+    'CatalogLogic.buildGallerySections',
+    'Qt.ShiftModifier'
+]) ok(galleryQml.includes(token), 'StudioWidgetGalleryDialog wiring: ' + token);
+
+for (const token of [
+    'objectName: "monitorFamilyCombo"',
+    'objectName: "monitorMetricCombo"',
+    'store.setWidgetKind('
+]) ok(monitorPropsQml.includes(token), 'MonitorProperties metric switch wiring: ' + token);
+ok(storeQml.includes('function setWidgetKind('), 'DashboardStore exposes setWidgetKind');
+
+// Gallery consolidation assertions: 6 clean categories, 7 monitoring sensors, full search across all 94 probes.
+const galleryCats = StudioCatalog.buildGalleryCategories(catalog, '');
+eq(galleryCats.length, 6, '6 consolidated gallery categories');
+eq(galleryCats[0].id, 'essentials', 'Essentials is default first category');
+const monSections = StudioCatalog.buildGallerySections(catalog, 'monitoring', '', false);
+eq(monSections.length, 2, 'Monitoring consolidated into sensors + summaries');
+eq(monSections[0].items.length, 7, '7 configurable sensor cards replace 94 raw probes');
+const monDetailed = StudioCatalog.buildGallerySections(catalog, 'monitoring', '', true);
+ok(monDetailed.reduce((a, s) => a + s.items.length, 0) > 80, 'showAllProbes exposes all detailed probes');
+const zramSearch = StudioCatalog.buildGallerySections(catalog, 'essentials', 'zram', false);
+ok(zramSearch.some(s => s.items.some(it => it.kind === 'zram_ratio')), 'search finds advanced probes even from Essentials');
+
 ok(!/\banchors\s*\{[^{}]*\}\s*;/.test(canvasQml), 'no invalid grouped anchors separator');
 ok(!/font\.pixelSize\s*:\s*\d+\.\d+/.test(canvasQml), 'font.pixelSize must be integer for Qt 6 QML');
+ok(!/font\.pixelSize\s*:\s*\d+\.\d+/.test(galleryQml), 'StudioWidgetGalleryDialog font.pixelSize must be integer');
 
 // 9. Thin styled scrollbars with dedicated non-overlapping gutters across all editor columns.
 const pagesListQml = read('studio/StudioPageList.qml');
@@ -156,7 +182,6 @@ const devicesQml = read('plugins/devices/DevicesView.qml');
 
 for (const [label, src, tokens] of [
     ['StudioPageList', pagesListQml, ['objectName: "pageListScrollBar"', 'id: pagesScrollHideTimer', 'readonly property int scrollBarWidth: 5', 'readonly property int scrollGutter: 9', 'readonly property real rowWidth: Math.max(0, pageList.width - scrollGutter)']],
-    ['StudioCanvasCatalog', canvasQml, ['objectName: "catalogPillsScrollBar"', 'objectName: "catalogPillsDragHandler"', 'id: pillsScrollHideTimer', 'parent: catalogPillsStrip', 'Qt.OpenHandCursor', 'Qt.ClosedHandCursor', 'objectName: "catalogRailScrollBar"', 'id: railScrollHideTimer', 'parent: railScroll', 'height: railScroll.availableHeight', 'objectName: "catalogWidgetScrollBar"', 'id: catalogScrollHideTimer', 'parent: catalogScroll', 'height: catalogScroll.availableHeight', 'readonly property int railScrollBarWidth: 4', 'readonly property int railScrollGutter: 8', 'readonly property int catalogScrollBarWidth: 5', 'readonly property int catalogScrollGutter: 10']],
     ['StudioWidgetProperties', propsQml, ['objectName: "multiInspectorScrollBar"', 'id: multiScrollHideTimer', 'parent: multiProps', 'height: multiProps.availableHeight', 'objectName: "inspectorScrollBar"', 'id: propsScrollHideTimer', 'parent: props', 'height: props.availableHeight', 'readonly property int scrollBarWidth: 5', 'readonly property int scrollGutter: 10', 'Math.max(0, props.availableWidth - propertiesPanel.scrollGutter)']],
     ['StudioPages', pagesQml, ['property real expandedPagesWidth: 224', 'SplitView.preferredWidth:332; SplitView.minimumWidth:292; SplitView.maximumWidth:462']],
     ['DrawerSettings', drawerQml, ['objectName: "drawerContentScrollBar"', 'id: drawerContentHideTimer', 'parent: contentScroll', 'height: contentScroll.availableHeight', 'objectName: "drawerAppearanceScrollBar"', 'id: drawerAppearanceHideTimer', 'parent: appearanceScroll', 'height: appearanceScroll.availableHeight', 'Math.max(0, contentScroll.availableWidth - panel.scrollGutter)']],
@@ -182,7 +207,7 @@ for (const pref of ['catalogCollapsed', 'catalogRailCollapsed', 'catalogCompactM
     ok(winQml.includes('property alias ' + pref + ': studioPrefs.' + pref), 'StudioWindow alias: ' + pref);
 }
 
-ok(canvasQml.includes('id: railTip') && canvasQml.includes('border.color: canvasPanel.editorColors.accent') && canvasQml.includes('font.pixelSize: 12'), 'Catalog collapsed rail tooltips use high-visibility styling');
+ok(galleryQml.includes('Design.EdgeToolTip') && galleryQml.includes('border.color: cardRoot.hovered ? dlg.colors.accent : dlg.colors.border'), 'Widget gallery cards use high-visibility design system tooltips and accent hover border');
 ok(fs.existsSync(path.join(root, 'studio/icons/actions/page.svg')), 'generic page.svg icon exists');
 ok(pagesListQml.includes('component PageRailButton') && pagesListQml.includes('icons/actions/page.svg') && pagesListQml.includes('border.color: listPanel.editorColors.accent'), 'Collapsed pages rail uses generic page icon and high-visibility tooltips');
 

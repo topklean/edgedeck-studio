@@ -933,6 +933,26 @@ Item {
         if(widgets.get(i)[key]===value)return
         widgets.setProperty(i,key,value);revision++;save()
     }
+    function setWidgetKind(id, newKind) {
+        if (!ready) return false
+        const i = widgetIndex(id)
+        if (i < 0) return false
+        const cur = widgets.get(i)
+        if (!cur || cur.kind === newKind) return true
+        const oldSpec = spec(cur.kind)
+        const nextSpec = spec(newKind)
+        if (!oldSpec || !nextSpec) return false
+        if (nextSpec.single && has(newKind)) return false
+        if (!!oldSpec.monitor !== !!nextSpec.monitor || !!oldSpec.summary !== !!nextSpec.summary) return false
+        widgets.setProperty(i, "kind", newKind)
+        if (nextSpec.monitor) {
+            widgets.setProperty(i, "monitorSource", "")
+            widgets.setProperty(i, "monitorStyle", "auto")
+        }
+        revision++
+        save()
+        return true
+    }
     function removeWidget(id) {
         const i = widgetIndex(id)
         if (!ready || i < 0) return
