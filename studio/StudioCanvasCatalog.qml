@@ -845,6 +845,36 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 6
 
+                    // Dedicated quick-nav pill: Open selected virtual Stream Deck (placed before page title, matching sdBackToDeckPill).
+                    Rectangle {
+                        objectName: "canvasStreamDeckNavPill"
+                        visible: !!(win.selected && win.selected.kind === "streamdeck_pad" && win.store.ready)
+                        Layout.preferredHeight: 34
+                        implicitWidth: sdNavRow.implicitWidth + 8
+                        radius: 9
+                        color: canvasPanel.editorColors.surface
+                        border.width: 1
+                        border.color: canvasPanel.editorColors.accent
+
+                        RowLayout {
+                            id: sdNavRow
+                            anchors.centerIn: parent
+                            spacing: 4
+
+                            CanvasToolButton {
+                                objectName: "canvasConfigureStreamDeckButton"
+                                iconFile: "sliders.svg"
+                                active: true
+                                enabled: !!(win.selected && win.selected.kind === "streamdeck_pad" && win.store.ready)
+                                tip: canvasPanel.tr("studio.catalog.configureStreamDeck", null, "Configurer les touches du Stream Deck virtuel")
+                                onClicked: {
+                                    if (win && typeof win.openStreamDeckEditorForWidget === "function" && win.selected)
+                                        win.openStreamDeckEditorForWidget(win.store.currentPage, win.selected.wid)
+                                }
+                            }
+                        }
+                    }
+
                     RowLayout {
                         id: canvasTitleRow
                         spacing: 4
@@ -976,36 +1006,6 @@ ColumnLayout {
                                         colorizationColor: canvasPanel.editorColors.accent
                                         autoPaddingEnabled: false
                                     }
-                                }
-                            }
-                        }
-                    }
-
-                    // Dedicated quick-nav pill: Open selected virtual Stream Deck (placed right next to page title).
-                    Rectangle {
-                        objectName: "canvasStreamDeckNavPill"
-                        visible: !!(win.selected && win.selected.kind === "streamdeck_pad" && win.store.ready)
-                        Layout.preferredHeight: 34
-                        implicitWidth: sdNavRow.implicitWidth + 8
-                        radius: 9
-                        color: canvasPanel.editorColors.surface
-                        border.width: 1
-                        border.color: canvasPanel.editorColors.accent
-
-                        RowLayout {
-                            id: sdNavRow
-                            anchors.centerIn: parent
-                            spacing: 4
-
-                            CanvasToolButton {
-                                objectName: "canvasConfigureStreamDeckButton"
-                                iconFile: "sliders.svg"
-                                active: true
-                                enabled: !!(win.selected && win.selected.kind === "streamdeck_pad" && win.store.ready)
-                                tip: canvasPanel.tr("studio.catalog.configureStreamDeck", null, "Configurer les touches du Stream Deck virtuel")
-                                onClicked: {
-                                    if (win && typeof win.openStreamDeckEditorForWidget === "function" && win.selected)
-                                        win.openStreamDeckEditorForWidget(win.store.currentPage, win.selected.wid)
                                 }
                             }
                         }
