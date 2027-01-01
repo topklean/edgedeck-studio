@@ -19,5 +19,5 @@ Rectangle {
         : hovered ? colors.hover
         : colors.surface
     border.width: isSelected ? 2 : 1
-    border.color: isSelected ? colors.accent : Qt.alpha(colors.border, 0.65)
+    border.color: isSelected ? colors.accent : colors.border
 }
