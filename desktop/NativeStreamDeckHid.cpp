@@ -302,11 +302,11 @@ void NativeStreamDeckHid::stopMonitoring() {
 
 void NativeStreamDeckHid::monitorLoop() {
 #ifdef EDGEDECK_HAS_HIDAPI
-    int scanTicks = 100; // Force immediate first scan
+    int scanTicks = 500; // Force immediate first scan
     QStringList lastSerials;
 
     while (m_monitoring.load()) {
-        if (scanTicks >= 60) {
+        if (scanTicks >= 500) {
             scanTicks = 0;
             QVariantList currentList;
             QStringList currentSerials;
@@ -377,6 +377,7 @@ void NativeStreamDeckHid::monitorLoop() {
                     const unsigned short pid = static_cast<unsigned short>(m.value(QStringLiteral("pid")).toInt());
                     const ElgatoModelInfo *info = findModel(pid);
                     const QString hwSerial = readHardwareSerial(h, info, m.value(QStringLiteral("serial")).toString());
+                    hid_set_nonblocking(h, 1);
                     m.insert(QStringLiteral("serial"), hwSerial);
                     currentList[idx] = m;
 
@@ -413,73 +414,88 @@ void NativeStreamDeckHid::monitorLoop() {
         }
 
         bool anyRead = false;
+        struct QueuedKey { QString serial; int idx; bool pressed; };
+        struct QueuedDialTurn { QString serial; int idx; int delta; };
+        struct QueuedDialPress { QString serial; int idx; bool pressed; };
+        struct QueuedTouch { QString serial; QString evType; int x; int y; int x2; int y2; };
+        std::vector<QueuedKey> qKeys;
+        std::vector<QueuedDialTurn> qTurns;
+        std::vector<QueuedDialPress> qPresses;
+        std::vector<QueuedTouch> qTouches;
         {
             QMutexLocker locker(&m_devMutex);
             for (auto &kv : g_openDevices) {
                 OpenHidDevice &dev = kv.second;
                 if (!dev.handle) continue;
+                int dialAccum[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+                const size_t dCount = std::min<size_t>(dev.prevDialPush.size(), 8);
                 unsigned char buf[512];
-                const int n = hid_read_timeout(dev.handle, buf, sizeof(buf), 15);
-                if (n <= 0) continue;
-                anyRead = true;
+                for (int burst = 0; burst < 32; ++burst) {
+                    const int n = hid_read(dev.handle, buf, sizeof(buf));
+                    if (n <= 0) break;
+                    anyRead = true;
 
-                const bool gen2 = (!dev.info || dev.info->gen2);
-                if (gen2 && buf[0] == 0x01 && buf[1] == 0x00 && n >= 4) {
-                    // Gen2 key states at offset 4
-                    const size_t kCount = dev.prevKeys.size();
-                    for (size_t i = 0; i < kCount && static_cast<int>(4 + i) < n; ++i) {
-                        const uint8_t st = buf[4 + i] ? 1 : 0;
-                        if (st != dev.prevKeys[i]) {
-                            dev.prevKeys[i] = st;
-                            emit keyEvent(dev.serial, static_cast<int>(i), st != 0);
-                        }
-                    }
-                } else if (!gen2 && buf[0] == 0x01 && n >= 2) {
-                    // Gen1 key states at offset 1
-                    const size_t kCount = dev.prevKeys.size();
-                    for (size_t i = 0; i < kCount && static_cast<int>(1 + i) < n; ++i) {
-                        const uint8_t st = buf[1 + i] ? 1 : 0;
-                        if (st != dev.prevKeys[i]) {
-                            dev.prevKeys[i] = st;
-                            emit keyEvent(dev.serial, static_cast<int>(i), st != 0);
-                        }
-                    }
-                } else if (gen2 && buf[0] == 0x01 && buf[1] == 0x03 && n >= 9) {
-                    // Stream Deck + dials
-                    const uint8_t sub = buf[4];
-                    const size_t dCount = dev.prevDialPush.size();
-                    if (sub == 0x00) {
-                        for (size_t d = 0; d < dCount && static_cast<int>(5 + d) < n; ++d) {
-                            const uint8_t st = buf[5 + d] ? 1 : 0;
-                            if (st != dev.prevDialPush[d]) {
-                                dev.prevDialPush[d] = st;
-                                emit dialPress(dev.serial, static_cast<int>(d), st != 0);
+                    const bool gen2 = (!dev.info || dev.info->gen2);
+                    if (gen2 && buf[0] == 0x01 && buf[1] == 0x00 && n >= 4) {
+                        const size_t kCount = dev.prevKeys.size();
+                        for (size_t i = 0; i < kCount && static_cast<int>(4 + i) < n; ++i) {
+                            const uint8_t st = buf[4 + i] ? 1 : 0;
+                            if (st != dev.prevKeys[i]) {
+                                dev.prevKeys[i] = st;
+                                qKeys.push_back({dev.serial, static_cast<int>(i), st != 0});
                             }
                         }
-                    } else if (sub == 0x01) {
-                        for (size_t d = 0; d < dCount && static_cast<int>(5 + d) < n; ++d) {
-                            const int8_t delta = static_cast<int8_t>(buf[5 + d]);
-                            if (delta != 0) {
-                                emit dialTurn(dev.serial, static_cast<int>(d), static_cast<int>(delta));
+                    } else if (!gen2 && buf[0] == 0x01 && n >= 2) {
+                        const size_t kCount = dev.prevKeys.size();
+                        for (size_t i = 0; i < kCount && static_cast<int>(1 + i) < n; ++i) {
+                            const uint8_t st = buf[1 + i] ? 1 : 0;
+                            if (st != dev.prevKeys[i]) {
+                                dev.prevKeys[i] = st;
+                                qKeys.push_back({dev.serial, static_cast<int>(i), st != 0});
                             }
                         }
+                    } else if (gen2 && buf[0] == 0x01 && buf[1] == 0x03 && n >= 9) {
+                        const uint8_t sub = buf[4];
+                        if (sub == 0x00) {
+                            for (size_t d = 0; d < dCount && static_cast<int>(5 + d) < n; ++d) {
+                                const uint8_t st = buf[5 + d] ? 1 : 0;
+                                if (st != dev.prevDialPush[d]) {
+                                    dev.prevDialPush[d] = st;
+                                    qPresses.push_back({dev.serial, static_cast<int>(d), st != 0});
+                                }
+                            }
+                        } else if (sub == 0x01) {
+                            for (size_t d = 0; d < dCount && static_cast<int>(5 + d) < n; ++d) {
+                                dialAccum[d] += static_cast<int>(static_cast<int8_t>(buf[5 + d]));
+                            }
+                        }
+                    } else if (gen2 && buf[0] == 0x01 && buf[1] == 0x02 && n >= 14) {
+                        const uint8_t t = buf[4];
+                        const int x = buf[6] | (buf[7] << 8);
+                        const int y = buf[8] | (buf[9] << 8);
+                        const int x2 = buf[10] | (buf[11] << 8);
+                        const int y2 = buf[12] | (buf[13] << 8);
+                        QString evType = QStringLiteral("short");
+                        if (t == 2) evType = QStringLiteral("long");
+                        else if (t == 3) evType = QStringLiteral("drag");
+                        qTouches.push_back({dev.serial, evType, x, y, x2, y2});
                     }
-                } else if (gen2 && buf[0] == 0x01 && buf[1] == 0x02 && n >= 14) {
-                    // Stream Deck + touchscreen
-                    const uint8_t t = buf[4];
-                    const int x = buf[6] | (buf[7] << 8);
-                    const int y = buf[8] | (buf[9] << 8);
-                    const int x2 = buf[10] | (buf[11] << 8);
-                    const int y2 = buf[12] | (buf[13] << 8);
-                    QString evType = QStringLiteral("short");
-                    if (t == 2) evType = QStringLiteral("long");
-                    else if (t == 3) evType = QStringLiteral("drag");
-                    emit touchEvent(dev.serial, evType, x, y, x2, y2);
+                }
+                for (size_t d = 0; d < dCount; ++d) {
+                    if (dialAccum[d] != 0) {
+                        qTurns.push_back({dev.serial, static_cast<int>(d), dialAccum[d]});
+                    }
                 }
             }
         }
+        // Emit all signals outside m_devMutex to eliminate lock contention with setTouchstripSpecs/setKeySpec
+        for (const auto &k : qKeys) emit keyEvent(k.serial, k.idx, k.pressed);
+        for (const auto &p : qPresses) emit dialPress(p.serial, p.idx, p.pressed);
+        for (const auto &t : qTurns) emit dialTurn(t.serial, t.idx, t.delta);
+        for (const auto &tc : qTouches) emit touchEvent(tc.serial, tc.evType, tc.x, tc.y, tc.x2, tc.y2);
+
         if (!anyRead) {
-            QThread::msleep(30);
+            QThread::msleep(4);
         }
         scanTicks += 1;
     }
