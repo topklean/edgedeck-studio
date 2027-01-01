@@ -2,6 +2,18 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.42` (2027-01-02)
+
+### Correctif flèche de rétractation de l’inspecteur à l’initialisation & suite QA `./scripts/test.sh` 100 % verte
+- **Synchronisation côté & rétractation de l’inspecteur (`studio/StudioPages.qml`, `tests/test_inspector_side_sync.js`)** :
+  - Conservation des bindings réactifs `readonly property bool` sur `win.inspectorOnLeft`, `win.inspectorCollapsed` et `win.pageListCollapsed` (jamais cassés au premier clic).
+  - Ajout de `syncInspectorSide()` appelé à l’init et sur `onInspectorOnLeftChanged`, plus resynchronisation de largeur sur `onInspectorCollapsedChanged` / `onPagesCollapsedChanged` lors du chargement asynchrone de `studio.ini` ou d’un changement de profil.
+  - Transmission de la position physique réelle (`editorPage.inspectorMovedToLeft`) à `StudioWidgetProperties` pour que la flèche de rétractation pointe toujours dans le bon sens dès le premier rendu.
+- **Grand nettoyage QA & Roadmap (`tests/test_*.{py,js}`, `docs/ROADMAP.md`, `DEV_STATE.md`)** :
+  - Mise à niveau des 22 tests historiques désynchronisés (6 Python + 16 JS) avec les contrats actuels `v0.8.41+`, ramenant **`./scripts/test.sh` à 100 % PASS** (`326/326` tests Python + toutes les suites JS + Bash + AST/JSON/254 SVG).
+  - Actualisation complète de `docs/ROADMAP.md` de `0.8.2` à `0.8.42`.
+- **Validation** : `./scripts/test.sh` (`PASS`), `python3 scripts/test-qml.py lint` (`0` erreur) et `components` (`138` PASS, `0` FAIL, `2` SKIP) **PASS**.
+
 ## `0.8.41` (2027-01-02)
 
 ### Sélecteur de couleur visuel universel, Thèmes v2 & boîtes de dialogue déplaçables

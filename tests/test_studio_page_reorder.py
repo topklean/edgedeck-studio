@@ -126,7 +126,7 @@ class StudioPageReorderTest(unittest.TestCase):
             'SplitView.preferredWidth: editorPage.animatedPagesWidth',
             'collapsed: editorPage.pagesCollapsed',
             'readonly property int collapsedPagesWidth: 48',
-            'inspectorOnLeft: editorPage.inspectorOnLeft',
+            'inspectorOnLeft: editorPage.inspectorMovedToLeft',
             'onToggleSideRequested: editorPage.toggleInspectorSide()',
             'readonly property bool isPagesHandle:',
             'readonly property bool lockHandle:',

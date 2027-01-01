@@ -1,19 +1,18 @@
-# État de développement — v0.8.41
+# État de développement — v0.8.42
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.41` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.41` — **sélecteur de couleur visuel universel (7 écrans / 25 champs), Thèmes v2 (sémantique, dégradé Deck, préréglages opt-in) & 13 boîtes de dialogue centrées à l’ouverture et déplaçables**.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.42` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.42` — **correctif synchronisation flèche/côté inspecteur à l’init (`StudioPages.qml`), suite `./scripts/test.sh` 100 % verte & actualisation `docs/ROADMAP.md`**.
 
-## Dernier lot livré — Sélecteur de couleur visuel, Thèmes v2 & dialogues déplaçables (`0.8.41`)
-- **`feat/themes-v2-colorpicker` → `main`** :
-  - **Sélecteur de couleur visuel universel (`studio/ColorPickerLogic.js`, `studio/StudioColorPickerPopup.qml`, `studio/StudioColorField.qml`)** : sélecteur HSV partagé (carré SV + barre Teinte + Avant/Après + pastilles + `#RRGGBB` + reset) déployé sur les 7 écrans (`StudioThemeEditorDialog`, `MonitorProperties`, `StudioGroupFrameProperties`, `StudioMusicPlayerProperties`, `StudioPluginActionProperties`, `StreamDeckPagesEditor`, `StudioMacroNodeCanvas`).
-  - **Thèmes v2 (`core/ThemeSchema.js`, `core/DashboardStore.qml`, `core/DeckCanvas.qml`, `studio/StudioThemeSettings.qml`, `studio/StudioThemeEditorDialog.qml`)** : couleurs sémantiques, fond dégradé Deck (`bgGradient`), préréglages de style opt-in (`preset`), localisation EN/FR complète.
-  - **Boîtes de dialogue centrées à l’ouverture & déplaçables (`studio/StudioDialogDragHandle.qml`, `core/DeletionDialog.qml`)** : centrage auto à `onAboutToShow`, drag multi-zoom borné, double-clic recentre sur les 13 dialogues statiques.
-  - **Validation** : `test_draggable_dialogs.js` (`26`), `test_color_picker.js` (`32`), `test_themes.js` (`89`), `test_layout.js` (`54 623`), `test_studio_theme.js` (`544`), `test_design_system.js` (`7 671`), `test_extended_appearance.js` (`18 606`), `test_studio_minimal.js` (`3 340`), `test_profiles_ui.js` (`104`), `test_streamdeck.js` (`158`), `test_group_frame.py` (`4/4`), `test_i18n.js`, `qmllint` (`0` erreur) et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP) **PASS**.
+## Dernier lot livré — Correctif inspecteur & suite QA 100 % verte (`0.8.42`)
+- **`fix/inspector-collapse-arrow-init` + `chore/qa-cleanup-roadmap` → `main`** :
+  - `studio/StudioPages.qml`, `tests/test_inspector_side_sync.js` : bindings réactifs `readonly` préservés, `syncInspectorSide()` sur init et `onInspectorOnLeftChanged`, flèche calée sur la position physique réelle (`inspectorMovedToLeft`).
+  - `tests/test_*.{py,js}` (22 fichiers synchronisés), `docs/ROADMAP.md`, `DEV_STATE.md` : **`./scripts/test.sh` 100 % PASS** (`326` tests Python + toutes les suites JS + Bash + AST/JSON/254 SVG), `qmllint` (`0` erreur) et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP) **PASS**.
 
-## Lots précédents — `0.8.40` à `0.8.2`
+## Lots précédents — `0.8.41` à `0.8.2`
+- **`0.8.41`** : sélecteur de couleur visuel HSV partagé (`StudioColorPickerPopup`, `StudioColorField`, 7 écrans / 25 champs), Thèmes v2 (sémantique, dégradé Deck, préréglages opt-in) & 13 boîtes de dialogue centrées à l’ouverture et déplaçables (`StudioDialogDragHandle`).
 - **`0.8.40`** : catalogue de 16 thèmes intégrés (+8 thèmes populaires), détection clair/sombre par luminance (`Tokens.isLightTheme`) & thèmes personnalisés JSON zéro-Python (`CustomThemesStore.qml`, `ThemeSchema.js`, `StudioThemeEditorDialog.qml`).
 - **`0.8.39`** : focus clavier Wayland `OnDemand` sur le Deck plein écran (`NativeLayerShell.cpp`, `shell.qml`), reprise de session musicale au démarrage (`updatedAt`) & directive permanente d’analyse vérifiée (`0.0–1.0` + effets de bord).
 - **`0.8.38`** : framework HAL Monitoring multiplateforme (5 providers OS natifs Tenor : Linux, Windows, macOS, BSD, Android) & filtrage automatique par OS dans la galerie et l'inspecteur (`hal.monitor.capabilities`).
@@ -72,6 +71,6 @@
 
 ## Dettes & points ouverts
 1. **Qualification machine cible complète** : `python3 scripts/test-qml.py components|smoke` (`QtMultimedia` + Wayland) et `./scripts/test-release.sh`.
-2. **Suite `./scripts/test.sh`** : **100 % PASS** (`326` tests Python + toutes les suites JS + Bash + AST/JSON/254 SVG) sur la branche `chore/qa-cleanup-roadmap`.
+2. **Suite `./scripts/test.sh`** : **100 % PASS** (`326` tests Python + toutes les suites JS + Bash + AST/JSON/254 SVG) sur `main`.
 3. **Curseur `SplitView` sous Wayland** : limitation `QQuickSplitView` (branche exploratoire `fix/splitview-drag-cursor-lock` supprimée).
 4. **Backlog cadré non engagé** : éclairages Wi-Fi (Key Light / Hue), Web Deck PWA v2 / Android Deck (Lot 17), widget quota Google Cloud / Gemini API (Option A, ADC), Canon EOS R6 Mark II — voir [docs/IDEAS.md](docs/IDEAS.md).
