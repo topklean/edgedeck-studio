@@ -40,7 +40,6 @@ Rectangle {
     readonly property var allDevices: {
         if (!sdRuntime) return []
         sdRuntime.configRevision
-        sdRuntime.devicesRevision
         const cfg = sdRuntime.config
         if (!cfg || !cfg.devices) return []
         const list = []
@@ -78,7 +77,16 @@ Rectangle {
     readonly property int gridRows: modelMeta ? Math.max(1, modelMeta.rows) : 3
     readonly property int keyCount: modelMeta ? Math.max(0, modelMeta.keys) : 0
     readonly property int dialCount: modelMeta && modelMeta.dials > 0 ? modelMeta.dials : 0
-    readonly property var activePageObj: devCfg ? SD.activePage(devCfg) : null
+    readonly property var activePageObj: {
+        if (!devCfg || !Array.isArray(devCfg.pages) || devCfg.pages.length === 0) return null
+        const targetId = String(devCfg.activePageId || "")
+        if (targetId) {
+            for (let i = 0; i < devCfg.pages.length; ++i) {
+                if (devCfg.pages[i] && devCfg.pages[i].id === targetId) return devCfg.pages[i]
+            }
+        }
+        return devCfg.pages[0]
+    }
     readonly property var pageList: devCfg && Array.isArray(devCfg.pages) ? devCfg.pages : []
     readonly property var pluginActions: sdRuntime && Array.isArray(sdRuntime.pluginActions) ? sdRuntime.pluginActions : []
     readonly property var liveState: {
@@ -243,9 +251,10 @@ Rectangle {
                     Layout.minimumHeight: 28
 
                     readonly property var keyCfg: {
+                        if (pad.sdRuntime) pad.sdRuntime.configRevision
                         const pg = pad.activePageObj
                         const keys = pg && pg.keys ? pg.keys : null
-                        return (keys && keys[String(index)]) ? keys[String(index)] : SD.defaultKey()
+                        return (keys && keys[String(index)]) ? SD.normalizeKey(keys[String(index)]) : SD.defaultKey()
                     }
                     readonly property var vis: SD.resolveKeyVisual(
                         keyCfg,
@@ -386,6 +395,7 @@ Rectangle {
                     clip: true
 
                     readonly property var dialCfg: {
+                        if (pad.sdRuntime) pad.sdRuntime.configRevision
                         const pg = pad.activePageObj
                         const dials = pg && pg.dials ? pg.dials : null
                         return (dials && dials[String(index)]) ? dials[String(index)] : SD.defaultDial()

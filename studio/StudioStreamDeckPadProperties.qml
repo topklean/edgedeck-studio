@@ -38,7 +38,6 @@ ColumnLayout {
         }]
         if (!sdRuntime) return opts
         sdRuntime.configRevision
-        sdRuntime.devicesRevision
         const cfg = sdRuntime.config
         if (!cfg || !cfg.devices) return opts
         const serials = Object.keys(cfg.devices)
