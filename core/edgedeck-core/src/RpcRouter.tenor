@@ -7,7 +7,7 @@ import tenor.web.WebSocketMessage;
 /**
  * EdgeDeck Core (Jalon 0) — Bidirectional WebSocket JSON-RPC router & event broadcaster.
  */
-public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.ProfileEventSink, MacroModule.MacroEventSink {
+public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.ProfileEventSink, MacroModule.MacroEventSink, TwitchChatModule.ChatEventSink {
     public interface StdioSink {
         void emitStdioLine(String jsonLine);
     }
@@ -21,6 +21,8 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
     private final PluginSandbox plugins;
     private final ProfileModule profiles;
     private final TwitchModule twitch;
+    private final TwitchChatModule twitchChat;
+    private final PluginRegistryModule pluginRegistry;
     private final FileBrowserModule fs;
     private final MacroModule macros;
     private final MusicDspModule musicDsp;
@@ -34,6 +36,8 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         this.plugins = plugins;
         this.profiles = profiles;
         this.twitch = twitch;
+        this.twitchChat = new TwitchChatModule(this);
+        this.pluginRegistry = new PluginRegistryModule();
         this.fs = fs;
         this.obs = new ObsWsClient(this);
         this.macros = new MacroModule(this);
@@ -95,6 +99,10 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
     }
 
     public void onMacroEvent(String eventName, JSONObject data) {
+        broadcastEvent(eventName, data);
+    }
+
+    public void onChatEvent(String eventName, JSONObject data) {
         broadcastEvent(eventName, data);
     }
 
@@ -263,6 +271,54 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
             }
             return okResp(id, r);
         }
+        if (method.equals("obs.config.load")) {
+            String accDir = this.profiles.activeProfileDirString() + "/accounts";
+            return okResp(id, this.obs.loadConfig(accDir, this.profiles.getConfigDirString()));
+        }
+        if (method.equals("obs.config.save")) {
+            return okResp(id, this.obs.saveConfig(this.profiles.getConfigDirString(), params.optJSONObject("config")));
+        }
+        if (method.equals("obs.action")) {
+            return okResp(id, this.obs.dispatchAction(params.optString("action", ""), params));
+        }
+        if (method.equals("obs.setSceneItem")) {
+            return okResp(id, this.obs.setSceneItemEnabled(
+                    params.optString("sceneName", ""),
+                    readInt32(params, "itemId", 0),
+                    params.optBoolean("enabled", true)));
+        }
+        if (method.equals("obs.setSourceFilter")) {
+            return okResp(id, this.obs.setSourceFilterEnabled(
+                    params.optString("sourceName", ""),
+                    params.optString("filterName", ""),
+                    params.optBoolean("enabled", true)));
+        }
+        if (method.equals("obs.screenshot")) {
+            return okResp(id, this.obs.requestSourceScreenshot(
+                    params.optString("sourceName", ""),
+                    readInt32(params, "width", 480)));
+        }
+        if (method.equals("twitch.chat.status")) {
+            return okResp(id, this.twitchChat.status());
+        }
+        if (method.equals("twitch.chat.connect")) {
+            return okResp(id, this.twitchChat.connect(
+                    params.optString("channel", ""),
+                    params.optString("nick", ""),
+                    params.optString("token", "")));
+        }
+        if (method.equals("twitch.chat.disconnect")) {
+            return okResp(id, this.twitchChat.disconnect());
+        }
+        if (method.equals("twitch.chat.send")) {
+            return okResp(id, this.twitchChat.sendMessage(params.optString("text", "")));
+        }
+        if (method.equals("plugins.discover")) {
+            return okResp(id, this.pluginRegistry.discover(
+                    params.optString("repoRoot", ""),
+                    this.profiles.getConfigDirString(),
+                    params.optBoolean("includeUser", true)));
+        }
         if (method.equals("plugin.list")) {
             return okResp(id, this.plugins.listPlugins());
         }
@@ -408,6 +464,11 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         }
         if (method.equals("music.library.search")) {
             return okResp(id, this.musicLib.search(params.optString("query", ""), readInt32(params, "limit", 100)));
+        }
+        if (method.equals("music.state.save")) {
+            return okResp(id, this.musicLib.saveSessionState(
+                    this.profiles.activeProfileDirString(),
+                    params.optJSONObject("state")));
         }
         if (method.equals("sd.sys.info")) {
             return okResp(id, this.streamDeck.osActionsInfo());

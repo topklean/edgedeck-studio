@@ -116,6 +116,32 @@ public final class SystemHalModule {
             putProbe(mon, "tcp_connections", "TCP", (fp64) tcpConns, -1.0);
         }
 
+        // Extended Linux probes: loadavg, process count, local IPs, multi-sensor hwmon
+        JSONObject load = readLinuxLoadAvg();
+        if (load.optBoolean("ok", false)) {
+            putProbe(mon, "load1", "Load 1m", load.optFp64("l1", 0.0), -1.0);
+            putProbe(mon, "load5", "Load 5m", load.optFp64("l5", 0.0), -1.0);
+            putProbe(mon, "load15", "Load 15m", load.optFp64("l15", 0.0), -1.0);
+        }
+        int32 procCnt = readLinuxProcessCount();
+        if (procCnt > 0) {
+            putProbe(mon, "process_count", "Processus", (fp64) procCnt, -1.0);
+        }
+        JSONArray localIps = listLocalIps().optJSONArray("ips");
+        if (localIps != None and localIps.size() > 0) {
+            JSONArray ipRows = new JSONArray();
+            for (uint64 i = 0; i < localIps.size(); i = i + 1) {
+                String ip = localIps.optString(i, "");
+                if (not ip.isEmpty()) {
+                    ipRows.add(new JSONObject().put("id", ip).put("name", "IPv4").put("value", ip));
+                }
+            }
+            if (ipRows.size() > 0) {
+                mon.put("local_ip", ipRows);
+            }
+        }
+        appendLinuxHwmonSensors(mon);
+
         return new JSONObject()
                 .put("ok", true)
                 .put("cpu", cpuPct)
@@ -212,6 +238,113 @@ public final class SystemHalModule {
             }
         }
         return new JSONObject().put("name", "GPU").put("usedGb", -1.0).put("totalGb", -1.0);
+    }
+
+    private static JSONObject readLinuxLoadAvg() {
+        String raw = readSmallFile(Path.of("/proc/loadavg")).trim();
+        if (raw.isEmpty()) {
+            return new JSONObject().put("ok", false);
+        }
+        fp64[] vals = new fp64[3];
+        int32 found = 0;
+        uint64 pos = 0;
+        uint64 len = raw.length();
+        while (pos < len and found < 3) {
+            while (pos < len and raw.charAt(pos) == ' ') {
+                pos = pos + 1;
+            }
+            uint64 start = pos;
+            while (pos < len and raw.charAt(pos) != ' ') {
+                pos = pos + 1;
+            }
+            if (pos > start) {
+                try {
+                    vals[found] = parseFp64Simple(raw.substring(start, pos));
+                    found = found + 1;
+                } catch (Exception ignored) {
+                    break;
+                }
+            }
+        }
+        if (found < 3) {
+            return new JSONObject().put("ok", false);
+        }
+        return new JSONObject().put("ok", true).put("l1", vals[0]).put("l5", vals[1]).put("l15", vals[2]);
+    }
+
+    private static fp64 parseFp64Simple(String s) {
+        fp64 integerPart = 0.0;
+        fp64 fracPart = 0.0;
+        fp64 div = 1.0;
+        boolean inFrac = false;
+        for (uint64 i = 0; i < s.length(); i = i + 1) {
+            char c = s.charAt(i);
+            if (c == '.') {
+                inFrac = true;
+            } else if (c >= '0' and c <= '9') {
+                fp64 d = (fp64) (((int32) c) - 48);
+                if (inFrac) {
+                    div = div * 10.0;
+                    fracPart = fracPart + (d / div);
+                } else {
+                    integerPart = integerPart * 10.0 + d;
+                }
+            }
+        }
+        return integerPart + fracPart;
+    }
+
+    private static int32 readLinuxProcessCount() {
+        Path proc = Path.of("/proc");
+        if (not Files.exists(proc)) {
+            return -1;
+        }
+        int32 count = 0;
+        try {
+            List<Path> entries = Files.list(proc);
+            for (uint64 i = 0; i < entries.size(); i = i + 1) {
+                Path fn = entries.get(i).getFileName();
+                if (fn == None) {
+                    continue;
+                }
+                String name = fn.toString();
+                if ((not name.isEmpty()) and name.charAt(0) >= '1' and name.charAt(0) <= '9') {
+                    count = count + 1;
+                }
+            }
+        } catch (Exception ignored) {
+            return -1;
+        }
+        return count;
+    }
+
+    private static void appendLinuxHwmonSensors(JSONObject mon) {
+        Path hwRoot = Path.of("/sys/class/hwmon");
+        if (not Files.exists(hwRoot)) {
+            return;
+        }
+        JSONArray fans = new JSONArray();
+        try {
+            List<Path> hms = Files.list(hwRoot);
+            for (uint64 i = 0; i < hms.size(); i = i + 1) {
+                Path hm = hms.get(i);
+                String chip = readSmallFile(hm.resolve("name")).trim();
+                for (int32 f = 1; f <= 4; f = f + 1) {
+                    Path fp = hm.resolve("fan" + f + "_input");
+                    if (Files.exists(fp)) {
+                        int64 rpm = parseNumbersFromLine(readSmallFile(fp), 1)[0];
+                        if (rpm > 0) {
+                            String id = chip + ":fan" + f;
+                            fans.add(new JSONObject().put("id", id).put("name", chip + " Fan " + f).put("value", (fp64) rpm));
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        if (fans.size() > 0) {
+            mon.put("fan", fans);
+        }
     }
 
     private static int32 readLinuxTcpEstablished() {

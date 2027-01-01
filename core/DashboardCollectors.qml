@@ -152,6 +152,15 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true || obs.current_scene === sceneName)
             return false
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            obsCommandError = ""
+            coreDaemon.rpcCall("obs.switchScene", { sceneName: sceneName }, function(resp) {
+                const ok = !!(resp && resp.ok)
+                if (!ok) obsCommandError = (resp && resp.error) || tr("collectors.obsCommandRefused", "Commande OBS refusée.")
+                obsCommandFinished(ok, ok ? "" : obsCommandError)
+            })
+            return true
+        }
         if (!obsProc || !obsProc.running)
             return false
         obsBusy = true
@@ -169,6 +178,18 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true)
             return false
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            const list = (obs.scene_items && Array.isArray(obs.scene_items[sceneName])) ? obs.scene_items[sceneName] : []
+            const found = list.find(it => it && it.name === sourceName)
+            if (!found) return false
+            obsCommandError = ""
+            coreDaemon.rpcCall("obs.setSceneItem", { sceneName: sceneName, itemId: Number(found.id), enabled: enabled }, function(resp) {
+                const ok = !!(resp && resp.ok)
+                if (!ok) obsCommandError = (resp && resp.error) || tr("collectors.obsCommandRefused", "Commande OBS refusée.")
+                obsCommandFinished(ok, ok ? "" : obsCommandError)
+            })
+            return true
+        }
         if (!obsProc || !obsProc.running)
             return false
         obsBusy = true
@@ -184,6 +205,12 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true)
             return false
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            const list = (obs.scene_items && Array.isArray(obs.scene_items[sceneName])) ? obs.scene_items[sceneName] : []
+            const found = list.find(it => it && it.name === sourceName)
+            if (!found) return false
+            return setObsSceneItem(sceneName, sourceName, !found.enabled)
+        }
         if (!obsProc || !obsProc.running)
             return false
         obsBusy = true
@@ -201,6 +228,15 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true)
             return false
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            obsCommandError = ""
+            coreDaemon.rpcCall("obs.setSourceFilter", { sourceName: sourceName, filterName: filterName, enabled: enabled }, function(resp) {
+                const ok = !!(resp && resp.ok)
+                if (!ok) obsCommandError = (resp && resp.error) || tr("collectors.obsCommandRefused", "Commande OBS refusée.")
+                obsCommandFinished(ok, ok ? "" : obsCommandError)
+            })
+            return true
+        }
         if (!obsProc || !obsProc.running)
             return false
         obsBusy = true
@@ -216,6 +252,12 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true)
             return false
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            const list = (obs.source_filters && Array.isArray(obs.source_filters[sourceName])) ? obs.source_filters[sourceName] : []
+            const found = list.find(it => it && it.name === filterName)
+            if (!found) return false
+            return setObsSourceFilter(sourceName, filterName, !found.enabled)
+        }
         if (!obsProc || !obsProc.running)
             return false
         obsBusy = true
@@ -229,9 +271,14 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true)
             return false
+        const w = Math.max(160, Math.min(960, Math.round(Number(width) || 480)))
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            obsScreenshotSource = sourceName.trim()
+            coreDaemon.rpcCall("obs.screenshot", { sourceName: obsScreenshotSource, width: w }, function() {})
+            return true
+        }
         if (!obsProc || !obsProc.running)
             return false
-        const w = Math.max(160, Math.min(960, Math.round(Number(width) || 480)))
         obsProc.write(JSON.stringify({ action: "get_source_screenshot", sourceName: sourceName.trim(), imageWidth: w }) + "\n")
         return true
     }
@@ -241,17 +288,32 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true)
             return false
+        const msg = Object.assign({}, (payload && typeof payload === "object") ? payload : {}, { action: action })
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            obsCommandError = ""
+            coreDaemon.rpcCall("obs.action", msg, function(resp) {
+                const ok = !!(resp && resp.ok)
+                obsCommandFinished(ok, ok ? "" : ((resp && resp.error) || ""))
+            })
+            return true
+        }
         if (!obsProc || !obsProc.running)
             return false
         obsBusy = true
         obsCommandError = ""
-        const msg = Object.assign({}, (payload && typeof payload === "object") ? payload : {}, { action: action })
         obsProc.write(JSON.stringify(msg) + "\n")
         return true
     }
 
     function reconnectObs() {
-        if (!needsObs || !obsProc)
+        if (!needsObs)
+            return false
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            _obsCoreConnected = false
+            _connectCoreObs()
+            return true
+        }
+        if (!obsProc)
             return false
         if (!obsProc.running) {
             obsProc.running = true
@@ -284,10 +346,92 @@ QtObject {
     }
 
     readonly property bool useCoreHal: !!(coreDaemon && coreDaemon.ready)
+    readonly property bool useCoreMonitor: useCoreHal && Quickshell.env("EDGE_LEGACY_MONITOR") !== "1"
+    readonly property bool useCoreObs: useCoreHal && Quickshell.env("EDGE_LEGACY_OBS") !== "1"
+    property bool _obsCoreConnected: false
 
-    onNeedsSystemChanged: if (sysProc) sysProc.running = needsSystem
+    function _connectCoreObs() {
+        if (!useCoreObs || !needsObs || _obsCoreConnected || !coreDaemon) return
+        _obsCoreConnected = true
+        coreDaemon.rpcCall("obs.config.load", {}, function(resp) {
+            if (!resp || !resp.ok || !resp.result || !resp.result.exists || !resp.result.config) {
+                console.warn("[EdgeDeck OBS Core] obs.json introuvable, fallback obs_stream.py")
+                _obsCoreConnected = false
+                if (obsProc && !obsProc.running) obsProc.running = true
+                return
+            }
+            const cfg = resp.result.config
+            const host = String(cfg.host || "127.0.0.1")
+            const port = Number(cfg.port) || 4455
+            const pw = String(cfg.password || "")
+            console.log("[EdgeDeck OBS Core] connexion ws://" + host + ":" + port + " (" + (resp.result.path || "") + ")")
+            coreDaemon.rpcCall("obs.connect", { host: host, port: port, password: pw }, function(cr) {
+                if (!cr || !cr.ok) {
+                    console.warn("[EdgeDeck OBS Core] échec obs.connect:", JSON.stringify(cr))
+                    _obsCoreConnected = false
+                }
+            })
+        })
+    }
+
+    readonly property Connections obsCoreConn: Connections {
+        target: collectors.coreDaemon
+        enabled: collectors.useCoreObs
+        function onObsStateUpdated(st) {
+            if (!st) return
+            const prev = collectors.obs && typeof collectors.obs === "object" ? collectors.obs : ({})
+            const conn = !!st.connected
+            const streaming = !!st.streaming
+            const reconn = !!st.reconnecting
+            const statusStr = !conn ? "disconnected" : (streaming ? (reconn ? "reconnecting" : "live") : "idle")
+            collectors.obs = Object.assign({}, prev, {
+                status: statusStr,
+                obs_connected: conn,
+                streaming: streaming,
+                reconnecting: reconn,
+                recording: !!st.recording,
+                recording_paused: !!st.recordingPaused,
+                replay_active: !!st.replayActive,
+                virtualcam_active: !!st.virtualcamActive,
+                studio_mode: !!st.studioMode,
+                current_collection: typeof st.currentCollection === "string" ? st.currentCollection : (prev.current_collection || ""),
+                collections: Array.isArray(st.collections) ? st.collections : (prev.collections || []),
+                current_profile: typeof st.currentProfile === "string" ? st.currentProfile : (prev.current_profile || ""),
+                profiles: Array.isArray(st.profiles) ? st.profiles : (prev.profiles || []),
+                inputs: Array.isArray(st.inputs) ? st.inputs : (prev.inputs || []),
+                bitrate_kbps: (typeof st.bitrateKbps === "number" && isFinite(st.bitrateKbps)) ? Math.round(st.bitrateKbps) : (streaming ? prev.bitrate_kbps : null),
+                fps: (typeof st.fps === "number" && isFinite(st.fps)) ? Math.round(st.fps * 10) / 10 : prev.fps,
+                dropped_frames: (typeof st.droppedFrames === "number" && isFinite(st.droppedFrames)) ? st.droppedFrames : (streaming ? prev.dropped_frames : null),
+                total_frames: (typeof st.totalFrames === "number" && isFinite(st.totalFrames)) ? st.totalFrames : (streaming ? prev.total_frames : null),
+                duration_ms: (typeof st.durationMs === "number" && isFinite(st.durationMs)) ? st.durationMs : (streaming ? prev.duration_ms : null),
+                scenes: Array.isArray(st.scenes) ? st.scenes : (prev.scenes || []),
+                scene_items: (st.sceneItems && typeof st.sceneItems === "object") ? st.sceneItems : (prev.scene_items || ({})),
+                source_filters: (st.sourceFilters && typeof st.sourceFilters === "object") ? st.sourceFilters : (prev.source_filters || ({})),
+                current_scene: typeof st.currentScene === "string" ? st.currentScene : (prev.current_scene || ""),
+                preview_scene: typeof st.previewScene === "string" ? st.previewScene : (prev.preview_scene || ""),
+                message: conn ? (streaming ? "OBS Studio · En direct" : "OBS connecté · Stream hors ligne") : (st.lastError || tr("collectors.obsDisconnected", "OBS Studio déconnecté."))
+            })
+        }
+        function onCoreEvent(ev, data) {
+            if (ev === "obs.screenshot" && data && data.ok && typeof data.imageData === "string") {
+                collectors.obsScreenshotData = data.imageData
+                collectors.obsScreenshotRevision += 1
+                collectors.obsScreenshotReady(collectors.obsScreenshotSource, data.imageData)
+            }
+        }
+    }
+
+    onNeedsSystemChanged: if (sysProc) sysProc.running = needsSystem && !useCoreMonitor
+    onUseCoreMonitorChanged: if (sysProc) sysProc.running = needsSystem && !useCoreMonitor
     onNeedsTwitchChanged: if (twitchProc) twitchProc.running = needsTwitch
-    onNeedsObsChanged: if (obsProc) obsProc.running = needsObs
+    onNeedsObsChanged: {
+        if (obsProc) obsProc.running = needsObs && !useCoreObs
+        if (needsObs && useCoreObs) _connectCoreObs()
+    }
+    onUseCoreObsChanged: {
+        if (obsProc) obsProc.running = needsObs && !useCoreObs
+        if (needsObs && useCoreObs) _connectCoreObs()
+    }
 
     function restartProfileCollectors() {
         if (twitchProc && twitchProc.running) twitchProc.running = false
@@ -301,9 +445,14 @@ QtObject {
 
     // Called at shell startup and periodically. Chat has a separate retry policy.
     function checkCollectors() {
-        if (needsSystem && !sysProc.running) sysProc.running = true
+        if (needsSystem && !useCoreMonitor && !sysProc.running) sysProc.running = true
+        else if (useCoreMonitor && sysProc && sysProc.running) sysProc.running = false
         if (needsTwitch && !twitchProc.running) twitchProc.running = true
-        if (needsObs && !obsProc.running) obsProc.running = true
+        if (needsObs && !useCoreObs && !obsProc.running) obsProc.running = true
+        else if (useCoreObs) {
+            if (obsProc && obsProc.running) obsProc.running = false
+            if (needsObs) _connectCoreObs()
+        }
     }
     readonly property Timer coreHalTimer: Timer {
         interval: 2000

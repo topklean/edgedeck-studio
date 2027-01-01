@@ -1,0 +1,261 @@
+import tenor.json.JSONObject;
+import tenor.web.WebSocket;
+import tenor.web.WebSocketMessage;
+
+/**
+ * EdgeDeck Core — Native Twitch IRC WebSocket chat client (`wss://irc-ws.chat.twitch.tv:443`).
+ * Replaces `backend/chat.py` and `backend/chat_send.py` with zero Python overhead.
+ */
+public final class TwitchChatModule {
+    public interface ChatEventSink {
+        void onChatEvent(String eventName, JSONObject data);
+    }
+
+    private final Object lock = new Object();
+    private final ChatEventSink sink;
+    private volatile WebSocket socket = None;
+    private volatile boolean connected = false;
+    private volatile boolean stopping = false;
+    private String channel = "";
+    private String nick = "";
+    private String lastError = "";
+
+    public TwitchChatModule(ChatEventSink sink) {
+        this.sink = sink;
+    }
+
+    public JSONObject status() {
+        synchronized (this.lock) {
+            return new JSONObject()
+                    .put("ok", true)
+                    .put("connected", this.connected)
+                    .put("channel", this.channel)
+                    .put("nick", this.nick)
+                    .put("lastError", this.lastError);
+        }
+    }
+
+    public JSONObject connect(String rawChannel, String rawNick, String rawOauthToken) {
+        String ch = rawChannel != None ? rawChannel.trim().toLowerCase() : "";
+        if (ch.startsWith("#")) {
+            ch = ch.substring(1, ch.length());
+        }
+        if (ch.isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "missing_channel");
+        }
+        disconnect();
+
+        String login = (rawNick != None and (not rawNick.trim().isEmpty()))
+                ? rawNick.trim().toLowerCase()
+                : ("justinfan" + (10000 + (System.currentTimeMillis() % 89999)));
+        String tok = rawOauthToken != None ? rawOauthToken.trim() : "";
+
+        synchronized (this.lock) {
+            this.channel = ch;
+            this.nick = login;
+            this.lastError = "";
+            this.stopping = false;
+        }
+
+        ChatReaderThread t = new ChatReaderThread(this, ch, login, tok);
+        t.setDaemon(true);
+        t.start();
+        return new JSONObject().put("ok", true).put("connecting", true).put("channel", ch).put("nick", login);
+    }
+
+    public JSONObject disconnect() {
+        this.stopping = true;
+        WebSocket ws;
+        synchronized (this.lock) {
+            ws = this.socket;
+            this.socket = None;
+            this.connected = false;
+        }
+        if (ws != None) {
+            try {
+                ws.close(1000, "disconnect");
+            } catch (Exception ignored) {
+            }
+        }
+        emitStatus();
+        return new JSONObject().put("ok", true).put("connected", false);
+    }
+
+    public JSONObject sendMessage(String rawText) {
+        String txt = rawText != None ? rawText.trim() : "";
+        if (txt.isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "empty_message");
+        }
+        WebSocket ws;
+        String ch;
+        synchronized (this.lock) {
+            ws = this.socket;
+            ch = this.channel;
+        }
+        if (ws == None or (not this.connected) or ch.isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "chat_not_connected");
+        }
+        try {
+            ws.sendText("PRIVMSG #" + ch + " :" + txt);
+            return new JSONObject().put("ok", true).put("channel", ch);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    public void runLoop(String ch, String login, String tok) {
+        WebSocket ws;
+        try {
+            ws = WebSocket.connect("wss://irc-ws.chat.twitch.tv:443");
+        } catch (Exception e) {
+            synchronized (this.lock) {
+                this.lastError = safeMsg(e);
+                this.connected = false;
+            }
+            emitStatus();
+            return;
+        }
+
+        synchronized (this.lock) {
+            this.socket = ws;
+            this.connected = true;
+            this.lastError = "";
+        }
+        emitStatus();
+
+        try {
+            ws.sendText("CAP REQ :twitch.tv/tags twitch.tv/commands");
+            if (not tok.isEmpty()) {
+                String pass = tok.startsWith("oauth:") ? tok : ("oauth:" + tok);
+                ws.sendText("PASS " + pass);
+            }
+            ws.sendText("NICK " + login);
+            ws.sendText("JOIN #" + ch);
+
+            WebSocketMessage msg = ws.receive();
+            while (msg != None and (not this.stopping)) {
+                if (msg.isText()) {
+                    handleIrcPayload(ws, msg.getText(), ch);
+                }
+                msg = ws.receive();
+            }
+        } catch (Exception e) {
+            if (not this.stopping) {
+                synchronized (this.lock) {
+                    this.lastError = safeMsg(e);
+                }
+            }
+        } finally {
+            synchronized (this.lock) {
+                if (this.socket == ws) {
+                    this.socket = None;
+                    this.connected = false;
+                }
+            }
+            emitStatus();
+        }
+    }
+
+    private void handleIrcPayload(WebSocket ws, String payload, String ch) {
+        uint64 pos = 0;
+        uint64 len = payload.length();
+        while (pos < len) {
+            uint64 end = pos;
+            while (end < len and payload.charAt(end) != '\n') {
+                end = end + 1;
+            }
+            String line = payload.substring(pos, end).trim();
+            pos = end + 1;
+            if (line.isEmpty()) {
+                continue;
+            }
+            if (line.startsWith("PING")) {
+                try {
+                    ws.sendText("PONG :tmi.twitch.tv");
+                } catch (Exception ignored) {
+                }
+                continue;
+            }
+            (boolean privFound, uint64 privIdx) = line.indexOf(" PRIVMSG #");
+            if (privFound) {
+                String tags = line.startsWith("@") ? extractPrefixTags(line) : "";
+                String displayName = extractTag(tags, "display-name");
+                String color = extractTag(tags, "color");
+                String rest = line.substring(privIdx + 10, line.length());
+                (boolean msgFound, uint64 msgIdx) = rest.indexOf(" :");
+                if (msgFound) {
+                    String text = rest.substring(msgIdx + 2, rest.length());
+                    if (displayName.isEmpty()) {
+                        displayName = "viewer";
+                    }
+                    if (this.sink != None) {
+                        this.sink.onChatEvent("twitch.chat.message", new JSONObject()
+                                .put("channel", ch)
+                                .put("user", displayName)
+                                .put("color", color)
+                                .put("text", text)
+                                .put("ts", System.currentTimeMillis()));
+                    }
+                }
+            }
+        }
+    }
+
+    private static String extractPrefixTags(String line) {
+        (boolean spFound, uint64 spIdx) = line.indexOf(" ");
+        return spFound ? line.substring(1, spIdx) : "";
+    }
+
+    private static String extractTag(String tags, String key) {
+        if (tags.isEmpty()) {
+            return "";
+        }
+        String needle = key + "=";
+        uint64 pos = 0;
+        uint64 len = tags.length();
+        while (pos < len) {
+            uint64 end = pos;
+            while (end < len and tags.charAt(end) != ';') {
+                end = end + 1;
+            }
+            String part = tags.substring(pos, end);
+            if (part.startsWith(needle)) {
+                return part.substring(needle.length(), part.length());
+            }
+            pos = end + 1;
+        }
+        return "";
+    }
+
+    private void emitStatus() {
+        if (this.sink != None) {
+            this.sink.onChatEvent("twitch.chat.status", status());
+        }
+    }
+
+    private static String safeMsg(Exception e) {
+        if (e == None) {
+            return "error";
+        }
+        String m = e.getMessage();
+        return (m != None and (not m.isEmpty())) ? m : "error";
+    }
+}
+
+class ChatReaderThread extends Thread {
+    private final TwitchChatModule owner;
+    private final String ch;
+    private final String login;
+    private final String tok;
+
+    ChatReaderThread(TwitchChatModule owner, String ch, String login, String tok) {
+        this.owner = owner;
+        this.ch = ch;
+        this.login = login;
+        this.tok = tok;
+    }
+
+    public void run() {
+        this.owner.runLoop(this.ch, this.login, this.tok);
+    }
+}

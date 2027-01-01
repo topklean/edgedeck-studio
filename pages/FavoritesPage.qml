@@ -14,6 +14,7 @@ Item {
     required property var audioRouting
     required property string widgetId
     required property var sharedFavorites
+    property var coreDaemon: null
     // Module interfaces: one visual instance per existing controller.
     property alias stateWorker: favorites.stateWorker
     readonly property bool canUpdateFavorites: favorites.canUpdate
@@ -428,6 +429,7 @@ Item {
     }
     Twitch.TwitchChatController {
         id: chat
+        coreDaemon: page.coreDaemon
         i18n: page.i18n
         selected: page.chatChannel
         ownChatChannel: page.ownChatChannel

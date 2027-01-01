@@ -10,14 +10,20 @@ Item {
     visible: false
 
     property bool autoStart: false
+    property var coreDaemon: null
+    readonly property bool useCoreMusic: !!(coreDaemon && coreDaemon.ready && Quickshell.env("EDGE_LEGACY_MUSIC") !== "1")
+    readonly property bool useNativeSql: !!(typeof Quickshell.nativeMusicAvailable === "boolean" && Quickshell.nativeMusicAvailable && Quickshell.env("EDGE_LEGACY_MUSIC") !== "1")
+    property int idleShutdownMs: 15000
     readonly property string workerScript: Quickshell.shellDir + "/backend/music_worker.py"
-    readonly property bool ready: _workerReady && workerProc.running
+    readonly property bool ready: useNativeSql || useCoreMusic || (_workerReady && workerProc.running)
     readonly property int inFlightCount: _inFlightCount
 
     property bool _workerReady: false
     property int _nextId: 1
     property int _inFlightCount: 0
-    property var _pending: ({})      // reqId -> { cb, tag }
+    property double _lastWorkerActivityMs: 0
+    property var _pending: ({})       // reqId -> { cb, tag }
+    property var _nativePending: ({}) // reqId -> { cb, tag }
     property var _latestByTag: ({})  // tag -> reqId
     property var _outboundQueue: []  // serialized JSON lines waiting for worker ready
     property bool _shuttingDown: false
@@ -69,17 +75,78 @@ Item {
 
     function _enqueue(tag, cmd, args, payload, callback) {
         if (_shuttingDown) return -1
+        const c = String(cmd || "")
+        const argList = Array.isArray(args) ? args.map(a => String(a)) : []
+        const cb = typeof callback === "function" ? callback : null
+
+        // Route hot-path playback commands directly to Tenor SIMD core (zero Python!)
+        if (useCoreMusic && coreDaemon && typeof coreDaemon.rpcCall === "function") {
+            if (c === "waveform" && argList.length > 0) {
+                const reqId = _nextId++
+                if (tag.length > 0) _latestByTag[tag] = reqId
+                const p = argList[0]
+                const bins = argList.length > 1 ? (parseInt(argList[1], 10) || 120) : 120
+                coreDaemon.rpcCall("music.dsp.analyze", { path: p, bins: bins }, function(resp) {
+                    if (tag.length > 0 && _latestByTag[tag] !== reqId) return
+                    if (!cb) return
+                    if (resp && resp.ok && resp.result && resp.result.ok) cb(resp.result)
+                    else cb({ ok: false, error: (resp && resp.error) || "dsp_failed" })
+                })
+                return reqId
+            }
+            if (c === "analyze-loudness" && argList.length > 0) {
+                const reqId = _nextId++
+                if (tag.length > 0) _latestByTag[tag] = reqId
+                const p = argList[0]
+                coreDaemon.rpcCall("music.dsp.analyze", { path: p, bins: 64 }, function(resp) {
+                    if (tag.length > 0 && _latestByTag[tag] !== reqId) return
+                    if (!cb) return
+                    if (resp && resp.ok && resp.result && resp.result.ok) cb(resp.result)
+                    else cb({ ok: false, error: (resp && resp.error) || "dsp_failed" })
+                })
+                return reqId
+            }
+            if (c === "save-state" && payload && typeof payload === "object") {
+                const reqId = _nextId++
+                if (tag.length > 0) _latestByTag[tag] = reqId
+                coreDaemon.rpcCall("music.state.save", { state: payload }, function(resp) {
+                    if (tag.length > 0 && _latestByTag[tag] !== reqId) return
+                    if (!cb) return
+                    cb((resp && resp.ok && resp.result) ? resp.result : { ok: false, error: "save_state_failed" })
+                })
+                return reqId
+            }
+        }
+
+        // Route SQLite library queries directly to native C++ libsqlite3 engine (zero Python!)
+        if (useNativeSql && typeof Quickshell.musicCanHandle === "function" && Quickshell.musicCanHandle(c)) {
+            const reqId = _nextId++
+            _nativePending[reqId] = { cb: cb, tag: tag }
+            if (tag.length > 0) _latestByTag[tag] = reqId
+            Quickshell.musicDispatch(reqId, c, argList, payload !== undefined ? payload : null)
+            return reqId
+        }
+
+        if (useCoreMusic && c === "record-play" && !workerProc.running) {
+            if (cb) cb({ ok: true, deferred: true })
+            return _nextId++
+        }
+
+        _lastWorkerActivityMs = Date.now()
+        if (!workerProc.running) {
+            console.log("[EdgeDeck Music] start on-demand music_worker.py cmd=" + c + " useCore=" + useCoreMusic)
+        }
         ensureRunning()
         const reqId = _nextId++
         const msg = {
             id: reqId,
-            cmd: String(cmd || ""),
-            args: Array.isArray(args) ? args.map(a => String(a)) : []
+            cmd: c,
+            args: argList
         }
         if (payload !== undefined && payload !== null) {
             msg.payload = payload
         }
-        _pending[reqId] = { cb: typeof callback === "function" ? callback : null, tag: tag }
+        _pending[reqId] = { cb: cb, tag: tag }
         if (tag.length > 0) _latestByTag[tag] = reqId
         _inFlightCount = Object.keys(_pending).length
 
@@ -144,6 +211,7 @@ Item {
         if (!entry) return
         delete _pending[reqId]
         _inFlightCount = Object.keys(_pending).length
+        _lastWorkerActivityMs = Date.now()
 
         if (entry.tag && _latestByTag[entry.tag] !== reqId) {
             return
@@ -153,6 +221,23 @@ Item {
                 ? msg.result
                 : { ok: !!msg.ok, error: msg.error || "invalid-response" }
             entry.cb(res)
+        }
+    }
+
+    Connections {
+        target: Quickshell
+        enabled: client.useNativeSql
+        ignoreUnknownSignals: true
+        function onMusicResponse(reqId, resultJson) {
+            const entry = client._nativePending[reqId]
+            if (!entry) return
+            delete client._nativePending[reqId]
+            if (entry.tag && client._latestByTag[entry.tag] !== reqId) return
+            if (entry.cb) {
+                let parsed = null
+                try { parsed = JSON.parse(String(resultJson || "{}")) } catch (_) {}
+                entry.cb(parsed || { ok: false, error: "invalid-native-json" })
+            }
         }
     }
 
@@ -177,6 +262,29 @@ Item {
         repeat: false
         onTriggered: {
             if (!client._shuttingDown && client.autoStart) client.ensureRunning()
+        }
+    }
+
+    // Auto-shutdown on-demand Python SQLite worker after idle period to reclaim ~92 MB RAM
+    Timer {
+        id: idleShutdownTimer
+        interval: 5000
+        repeat: true
+        running: !client._shuttingDown && workerProc.running
+        onTriggered: {
+            if (client._shuttingDown || !client.useCoreMusic || !workerProc.running) return
+            const idleMs = Date.now() - client._lastWorkerActivityMs
+            if (idleMs < client.idleShutdownMs) return
+            if (client._inFlightCount > 0 || client._outboundQueue.length > 0) {
+                if (idleMs < 45000) return
+                console.log("[EdgeDeck Music] force idle shutdown music_worker.py (pending=" + client._inFlightCount + ")")
+            } else {
+                console.log("[EdgeDeck Music] idle shutdown music_worker.py (libération RAM)")
+            }
+            client._workerReady = false
+            client._failAllPending("idle-shutdown")
+            try { workerProc.write(JSON.stringify({ id: 0, cmd: "shutdown" }) + "\n") } catch (e) {}
+            workerProc.running = false
         }
     }
 }

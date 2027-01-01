@@ -14,6 +14,15 @@ QtObject {
     required property var fallbackColor
     property string accountId: ""
     property string ownChatAccountId: ""
+    property var coreDaemon: null
+    readonly property bool useCoreChat: !!(coreDaemon && coreDaemon.ready && Quickshell.env("EDGE_LEGACY_CHAT") !== "1")
+    onUseCoreChatChanged: {
+        if (useCoreChat) {
+            if (chatProc.running) chatProc.running = false
+            chatForKey = ""
+            chatSync.restart()
+        }
+    }
     property var i18n: null
     function tr(key, fallbackText) {
         if (typeof i18n !== "undefined" && i18n && typeof i18n.t === "function") return i18n.t(key, null, fallbackText)
@@ -43,6 +52,19 @@ QtObject {
     onDesiredKeyChanged: changeChannel()
 
     function reconcileChat() {
+        if (typeof useCoreChat !== "undefined" && useCoreChat) {
+            if (chatProc.running) chatProc.running = false
+            if (desiredChat && chatForKey !== desiredKey) {
+                chatFor = desiredChat
+                chatForKey = desiredKey
+                messages.clear()
+                chatStatus = tr("shell.chatConnecting", "Connexion au chat…")
+                coreDaemon.rpcCall("twitch.chat.connect", { channel: chatFor }, function(r) {
+                    if (r && r.ok) chatStatus = "#" + chatFor
+                })
+            }
+            return
+        }
         if (chatProc.running && chatForKey !== desiredKey) { chatProc.running = false; chatSync.restart(); return }
         if (!chatProc.running && desiredChat && chatForKey !== desiredKey) {
             chatFor = desiredChat
@@ -82,6 +104,27 @@ QtObject {
         id: chatSync
         interval: 300
         onTriggered: controller.reconcileChat()
+    }
+    readonly property Connections coreChatConn: Connections {
+        target: controller.coreDaemon
+        enabled: controller.useCoreChat
+        function onCoreEvent(ev, data) {
+            if (ev !== "twitch.chat.message" || !data) return
+            if (!controller.chatFor || String(data.channel || "").toLowerCase() !== controller.chatFor.toLowerCase()) return
+            const now = new Date()
+            const hh = String(now.getHours()).padStart(2, "0")
+            const mm = String(now.getMinutes()).padStart(2, "0")
+            messages.append({
+                messageId: "", replySender: "",
+                sender: String(data.user || "viewer"),
+                body: String(data.text || ""),
+                stamp: hh + ":" + mm,
+                nameColor: String(data.color || controller.fallbackColor),
+                fragmentsJson: "[]",
+                badgesJson: "[]"
+            })
+            if (messages.count > 100) messages.remove(0)
+        }
     }
     readonly property Process worker: Process {
         id: chatProc

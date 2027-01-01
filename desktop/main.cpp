@@ -2,6 +2,7 @@
 #include "PipewirePeakMonitor.h"
 #include "NativeSystemTray.h"
 #include "NativeStreamDeckHid.h"
+#include "NativeMusicLibrary.h"
 
 #include <QApplication>
 #include <QCoreApplication>
@@ -33,9 +34,11 @@ int main(int argc, char *argv[]) {
 
     auto *qsSingleton = new QuickshellSingleton(rootDir, &app);
     auto *nativeTray = new NativeSystemTray(rootDir, &app);
-    auto *nativeHid = new NativeStreamDeckHid(&app);
+    auto *nativeHid = new NativeStreamDeckHid(rootDir, &app);
+    auto *nativeMusic = new NativeMusicLibrary(&app);
     qsSingleton->setNativeTrayAvailable(true);
     qsSingleton->setStreamDeckHid(nativeHid);
+    qsSingleton->setMusicLibrary(nativeMusic);
     QObject::connect(nativeTray, &NativeSystemTray::actionTriggered, qsSingleton, &QuickshellSingleton::trayAction);
     QObject::connect(qsSingleton, &QuickshellSingleton::trayLocaleRequested, nativeTray, &NativeSystemTray::setLocale);
     qmlRegisterSingletonInstance("Quickshell", 1, 0, "Quickshell", qsSingleton);

@@ -16,6 +16,7 @@
 #include <QtQml/qqml.h>
 
 #include "NativeStreamDeckHid.h"
+#include "NativeMusicLibrary.h"
 
 class NativeScreenWrapper : public QObject {
     Q_OBJECT
@@ -46,6 +47,7 @@ class QuickshellSingleton : public QObject {
     Q_PROPERTY(QVariantList screens READ screens NOTIFY screensChanged)
     Q_PROPERTY(bool nativeTrayAvailable READ nativeTrayAvailable CONSTANT)
     Q_PROPERTY(bool nativeHidAvailable READ nativeHidAvailable CONSTANT)
+    Q_PROPERTY(bool nativeMusicAvailable READ nativeMusicAvailable CONSTANT)
 public:
     explicit QuickshellSingleton(const QString &rootDir, QObject *parent = nullptr);
     QString shellDir() const { return m_rootDir; }
@@ -53,19 +55,53 @@ public:
     bool nativeTrayAvailable() const { return m_nativeTrayAvailable; }
     void setNativeTrayAvailable(bool available) { m_nativeTrayAvailable = available; }
     bool nativeHidAvailable() const { return m_hid && m_hid->isAvailable(); }
-    void setStreamDeckHid(NativeStreamDeckHid *hid) { m_hid = hid; }
+    bool nativeMusicAvailable() const { return m_music && m_music->isAvailable(); }
+    void setMusicLibrary(NativeMusicLibrary *music) {
+        m_music = music;
+        if (m_music) {
+            connect(m_music, &NativeMusicLibrary::responseReady, this, &QuickshellSingleton::musicResponse);
+        }
+    }
+    void setStreamDeckHid(NativeStreamDeckHid *hid) {
+        m_hid = hid;
+        if (m_hid) {
+            connect(m_hid, &NativeStreamDeckHid::devicesChanged, this, &QuickshellSingleton::streamDeckDevicesChanged);
+            connect(m_hid, &NativeStreamDeckHid::keyEvent, this, &QuickshellSingleton::streamDeckKeyEvent);
+            connect(m_hid, &NativeStreamDeckHid::dialTurn, this, &QuickshellSingleton::streamDeckDialTurn);
+            connect(m_hid, &NativeStreamDeckHid::dialPress, this, &QuickshellSingleton::streamDeckDialPress);
+            connect(m_hid, &NativeStreamDeckHid::touchEvent, this, &QuickshellSingleton::streamDeckTouchEvent);
+        }
+    }
 
     Q_INVOKABLE QString env(const QString &name) const;
     Q_INVOKABLE QString iconPath(const QString &name, bool fallback = true) const;
     Q_INVOKABLE void bindWindowToScreen(QWindow *win, QObject *screenWrapper, bool fullscreen) const;
     Q_INVOKABLE void setTrayLocale(const QString &lang) { emit trayLocaleRequested(lang); }
     Q_INVOKABLE QVariantList enumerateStreamDecks() const { return m_hid ? m_hid->enumerateDevices() : QVariantList(); }
-    Q_INVOKABLE bool setStreamDeckBrightness(const QString &serial, int percent) const { return m_hid ? m_hid->setBrightness(serial, percent) : false; }
+    Q_INVOKABLE void startStreamDeckMonitor() { if (m_hid) m_hid->startMonitoring(); }
+    Q_INVOKABLE void stopStreamDeckMonitor() { if (m_hid) m_hid->stopMonitoring(); }
+    Q_INVOKABLE bool setStreamDeckBrightness(const QString &serial, int percent) { return m_hid ? m_hid->setBrightness(serial, percent) : false; }
+    Q_INVOKABLE bool resetStreamDeck(const QString &serial) { return m_hid ? m_hid->resetDevice(serial) : false; }
+    Q_INVOKABLE bool setStreamDeckKeyImageBase64(const QString &serial, int keyIndex, const QString &b64) { return m_hid ? m_hid->setKeyImageBase64(serial, keyIndex, b64) : false; }
+    Q_INVOKABLE bool setStreamDeckKeySvg(const QString &serial, int keyIndex, const QString &svg, int size = 96) { return m_hid ? m_hid->setKeySvg(serial, keyIndex, svg, size) : false; }
+    Q_INVOKABLE bool setStreamDeckKeySpec(const QString &serial, int keyIndex, const QVariantMap &spec) { return m_hid ? m_hid->setKeySpec(serial, keyIndex, spec) : false; }
+    Q_INVOKABLE bool setStreamDeckTouchstripSpecs(const QString &serial, const QVariantList &stripSlots) { return m_hid ? m_hid->setTouchstripSpecs(serial, stripSlots) : false; }
+    Q_INVOKABLE bool clearStreamDeckKey(const QString &serial, int keyIndex) { return m_hid ? m_hid->clearKey(serial, keyIndex) : false; }
+    Q_INVOKABLE bool musicCanHandle(const QString &cmd) const { return m_music && m_music->canHandle(cmd); }
+    Q_INVOKABLE void musicDispatch(int reqId, const QString &cmd, const QStringList &args, const QVariant &payload) {
+        if (m_music) m_music->dispatchAsync(reqId, cmd, args, payload);
+    }
 
 signals:
     void screensChanged();
     void trayAction(const QString &action);
     void trayLocaleRequested(const QString &lang);
+    void streamDeckDevicesChanged(const QVariantList &devices);
+    void streamDeckKeyEvent(const QString &serial, int keyIndex, bool pressed);
+    void streamDeckDialTurn(const QString &serial, int dialIndex, int delta);
+    void streamDeckDialPress(const QString &serial, int dialIndex, bool pressed);
+    void streamDeckTouchEvent(const QString &serial, const QString &eventType, int x, int y, int x2, int y2);
+    void musicResponse(int reqId, const QString &resultJson);
 
 private:
     void refreshScreens();
@@ -74,6 +110,7 @@ private:
     QList<NativeScreenWrapper*> m_wrappers;
     bool m_nativeTrayAvailable = false;
     NativeStreamDeckHid *m_hid = nullptr;
+    NativeMusicLibrary *m_music = nullptr;
 };
 
 class NativeSplitParser : public QObject {

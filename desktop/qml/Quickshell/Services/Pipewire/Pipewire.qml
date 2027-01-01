@@ -31,17 +31,33 @@ QtObject {
                 property bool muted: false
                 property var channels: [PwAudioChannel.FrontLeft, PwAudioChannel.FrontRight]
                 property bool _syncing: false
+                property double _lastSendMs: 0
+                property bool _pendingSend: false
 
-                readonly property Timer _volDebounce: Timer {
-                    interval: 35
+                readonly property Timer _volThrottle: Timer {
+                    interval: 25
                     repeat: false
                     onTriggered: {
-                        if (pwNode._owner) pwNode._owner._postVolume(pwNode.kind, pwNode.id, pwAudio.volume)
+                        if (pwAudio._pendingSend && pwNode._owner) {
+                            pwAudio._pendingSend = false
+                            pwAudio._lastSendMs = Date.now()
+                            pwNode._owner._postVolume(pwNode.kind, pwNode.id, pwAudio.volume)
+                        }
                     }
                 }
 
                 onVolumeChanged: {
-                    if (!_syncing && pwNode._owner) _volDebounce.restart()
+                    if (_syncing || !pwNode._owner) return
+                    const now = Date.now()
+                    if (now - _lastSendMs >= 25 && !_volThrottle.running) {
+                        _lastSendMs = now
+                        _pendingSend = false
+                        pwNode._owner._postVolume(pwNode.kind, pwNode.id, pwAudio.volume)
+                        _volThrottle.start()
+                    } else {
+                        _pendingSend = true
+                        if (!_volThrottle.running) _volThrottle.start()
+                    }
                 }
                 onMutedChanged: {
                     if (!_syncing && pwNode._owner) pwNode._owner._postMute(pwNode.kind, pwNode.id, muted)
@@ -114,7 +130,7 @@ QtObject {
             obj.ready = raw.ready !== false
             obj.properties = (raw.properties && typeof raw.properties === "object") ? raw.properties : ({})
 
-            if (obj.audio && !obj.audio._volDebounce.running) {
+            if (obj.audio && !obj.audio._volThrottle.running && (Date.now() - obj.audio._lastSendMs) > 350) {
                 obj.audio._syncing = true
                 const nextVol = typeof raw.volume === "number" && isFinite(raw.volume) ? raw.volume : 1.0
                 if (Math.abs(obj.audio.volume - nextVol) > 0.004) obj.audio.volume = nextVol

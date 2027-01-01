@@ -93,6 +93,8 @@ Singleton {
         return SD.configNeedsMusic(config)
     }
 
+    readonly property bool useNativeHid: !!(typeof Quickshell.nativeHidAvailable === "boolean" && Quickshell.nativeHidAvailable && Quickshell.env("EDGE_LEGACY_STREAMDECK") !== "1")
+
     function startup(shellHost) {
         host = shellHost || null
         if (!lab) {
@@ -100,13 +102,30 @@ Singleton {
             pluginDiscovery.running = true
             artworkListProc.running = true
             reloadForProfile()
-            worker.running = true
+            if (useNativeHid && typeof Quickshell.startStreamDeckMonitor === "function") {
+                workerStatus = {
+                    available: true,
+                    mock: false,
+                    missing: [],
+                    udevWarning: false,
+                    error: "",
+                    pythonExecutable: "native-hidapi",
+                    venvPath: "",
+                    rsvgAvailable: true
+                }
+                Quickshell.startStreamDeckMonitor()
+            } else {
+                worker.running = true
+            }
             _ensureMacroWorker()
         }
     }
 
     function shutdown() {
         flushConfig()
+        if (useNativeHid && typeof Quickshell.stopStreamDeckMonitor === "function") {
+            Quickshell.stopStreamDeckMonitor()
+        }
         if (worker.running) {
             try { worker.write(JSON.stringify({ type: "shutdown" }) + "\n") } catch (_) {}
         }
@@ -1552,7 +1571,7 @@ Singleton {
                 if (n && n.audio && h.audioKey(n) === p.nodeKey) {
                     const cur = Number.isFinite(n.audio.volume) ? n.audio.volume : 0
                     n.audio.volume = Math.max(0, Math.min(1.5, Math.round((cur + (delta * stepPct) / 100) * 100) / 100))
-                    scheduleSyncKeys()
+                    _syncTouchstripNow(serial)
                     return true
                 }
             }
@@ -1623,6 +1642,27 @@ Singleton {
     }
 
     function _sendWorker(obj) {
+        if (useNativeHid && obj && typeof obj === "object") {
+            const t = String(obj.type || "")
+            const ser = String(obj.serial || "")
+            if (t === "set_brightness" && typeof Quickshell.setStreamDeckBrightness === "function") {
+                return Quickshell.setStreamDeckBrightness(ser, Number(obj.brightness) || 0)
+            }
+            if (t === "reset" && typeof Quickshell.resetStreamDeck === "function") {
+                return Quickshell.resetStreamDeck(ser)
+            }
+            if (t === "set_keys" && Array.isArray(obj.keys) && typeof Quickshell.setStreamDeckKeySpec === "function") {
+                for (let i = 0; i < obj.keys.length; ++i) {
+                    const entry = obj.keys[i]
+                    if (entry && entry.spec) Quickshell.setStreamDeckKeySpec(ser, Number(entry.key), entry.spec)
+                }
+                return true
+            }
+            if (t === "set_touchstrip" && Array.isArray(obj.slots) && typeof Quickshell.setStreamDeckTouchstripSpecs === "function") {
+                return Quickshell.setStreamDeckTouchstripSpecs(ser, obj.slots)
+            }
+            return true
+        }
         if (!worker.running) return false
         try {
             worker.write(JSON.stringify(obj) + "\n")
@@ -1632,13 +1672,29 @@ Singleton {
         }
     }
 
+    function _syncTouchstripNow(serial) {
+        if (!serial) return
+        const devCfg = config && config.devices ? config.devices[serial] : null
+        if (!devCfg || _sleepingBySerial[serial]) return
+        const dialCount = SD.modelInfo(devCfg.model).dials || 0
+        if (dialCount <= 0) return
+        const i18n = host ? host.i18n : null
+        const live = liveStateSnapshot(serial)
+        const stripSlots = []
+        for (let d = 0; d < dialCount; ++d) {
+            const dialCfg = SD.getDialConfig(devCfg, devCfg.activePageId, d)
+            stripSlots.push(SD.resolveDialVisual(dialCfg, live, null, i18n))
+        }
+        _sendWorker({ type: "set_touchstrip", serial: serial, slots: stripSlots })
+    }
+
     function scheduleSyncKeys() {
         liveRevision += 1
         syncTimer.restart()
     }
 
     function syncPhysicalDevices() {
-        if (!worker.running || !Array.isArray(physicalDevices) || physicalDevices.length === 0) return
+        if ((!useNativeHid && !worker.running) || !Array.isArray(physicalDevices) || physicalDevices.length === 0) return
         const i18n = host ? host.i18n : null
         for (let i = 0; i < physicalDevices.length; ++i) {
             const p = physicalDevices[i]
@@ -2134,7 +2190,93 @@ Singleton {
         stderr: SplitParser { onRead: line => {} }
     }
 
-    // Persistent M06 HID worker
+    onConfigLoadedChanged: {
+        if (configLoaded && useNativeHid && Array.isArray(physicalDevices) && physicalDevices.length > 0) {
+            _reconcilePhysicalDevices(physicalDevices)
+        }
+    }
+
+    function _reconcilePhysicalDevices(list) {
+        if (!runtime.configLoaded || !Array.isArray(list)) return
+        let changed = false
+        let nextCfg = runtime.config
+        for (let i = 0; i < list.length; ++i) {
+            const d = list[i]
+            if (d && d.serial && d.supported !== false && (!nextCfg.devices || !nextCfg.devices[d.serial])) {
+                // Migrate legacy python-elgato-streamdeck truncated serials (e.g. Stream Deck + "8L1A01793" -> "EL18L1A01793")
+                let migratedFrom = ""
+                if (nextCfg.devices) {
+                    const keys = Object.keys(nextCfg.devices)
+                    for (let m = 0; m < keys.length; ++m) {
+                        const oldSer = keys[m]
+                        const oldDev = nextCfg.devices[oldSer]
+                        if (oldSer && oldSer.length >= 8 && oldSer !== d.serial && d.serial.endsWith(oldSer) && oldDev && oldDev.model === d.model) {
+                            migratedFrom = oldSer
+                            break
+                        }
+                    }
+                }
+                if (migratedFrom) {
+                    const nextDevs = Object.assign({}, nextCfg.devices)
+                    nextDevs[d.serial] = Object.assign({}, nextDevs[migratedFrom], { serial: d.serial })
+                    delete nextDevs[migratedFrom]
+                    nextCfg = Object.assign({}, nextCfg, { devices: nextDevs })
+                    changed = true
+                } else {
+                    nextCfg = SD.ensureDeviceConfig(nextCfg, d.serial, d.model, d.name, false)
+                    changed = true
+                }
+            }
+        }
+        if (changed) runtime._commitConfig(nextCfg)
+        else runtime.configRevision += 1
+        for (let j = 0; j < list.length; ++j) {
+            const d = list[j]
+            if (d && d.serial && d.supported !== false) {
+                const cfg = runtime.config.devices && runtime.config.devices[d.serial]
+                if (cfg) runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: cfg.brightness })
+            }
+        }
+        runtime.scheduleSyncKeys()
+    }
+
+    // Native C++ libhidapi event receiver (zero-Python Stream Deck HID)
+    Connections {
+        target: Quickshell
+        enabled: runtime.useNativeHid
+        ignoreUnknownSignals: true
+        function onStreamDeckDevicesChanged(devs) {
+            const list = []
+            if (devs && typeof devs.length === "number") {
+                for (let k = 0; k < devs.length; ++k) {
+                    if (devs[k]) list.push(devs[k])
+                }
+            }
+            console.log("[EdgeDeck StreamDeck] native devices:", list.length, list.map(d => d.serial + "(" + d.model + ")").join(", "))
+            runtime.physicalDevices = list
+            if (runtime.configLoaded) {
+                runtime._reconcilePhysicalDevices(list)
+            } else {
+                runtime.configRevision += 1
+            }
+        }
+        function onStreamDeckKeyEvent(serial, keyIndex, pressed) {
+            if (pressed === true && serial) runtime.triggerKey(String(serial), Number(keyIndex))
+        }
+        function onStreamDeckDialTurn(serial, dialIndex, delta) {
+            if (serial) runtime.triggerDialTurn(String(serial), Number(dialIndex), Number(delta))
+        }
+        function onStreamDeckDialPress(serial, dialIndex, pressed) {
+            if (pressed === true && serial) runtime.triggerDialPress(String(serial), Number(dialIndex))
+        }
+        function onStreamDeckTouchEvent(serial, eventType, x, y, x2, y2) {
+            if (!serial) return
+            const slot = Math.max(0, Math.min(3, Math.floor(Number(x) / 200)))
+            runtime.handleTouchEvent(String(serial), { event: String(eventType), x: x, y: y, x2: x2, y2: y2, slot: slot })
+        }
+    }
+
+    // Persistent M06 HID worker (fallback when EDGE_LEGACY_STREAMDECK=1)
     Process {
         id: worker
         command: ["python3", "-u", Quickshell.shellDir + "/modules/streamdeck/streamdeck_worker.py"]

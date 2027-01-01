@@ -169,6 +169,7 @@ Item {
         Item {
             Twitch.TwitchChatController {
                 id: secondaryChat
+                coreDaemon: host.service ? host.service.coreDaemon : null
                 i18n: host.i18n
                 selected: host.usesSecondaryOwnChat && host.resolvedTwitchAccount ? host.resolvedTwitchAccount.login : ""
                 ownChatChannel: ""
@@ -251,12 +252,13 @@ Item {
         TwitchFavoritesWidget { favorites:host.resolvedFavorites; theme:host.theme; i18n:host.i18n; label:host.label; activePage:host.activePage; navigation:host.navigation; twitchAccount:host.service.twitchAccount; twitchAccountId:host.twitchAccountId; preferencesJson:host.favoritePrefs; onPreferencesRequested: value => host.favoritePrefsRequested(value) }
     }
     Component { id:favComp
-        Item { property alias twitchView: favoritesView; FavoritesPage { id: favoritesView; sharedFavorites:host.resolvedFavorites; audioRouting:host.service.audioRouting; widgetId:host.widgetId; anchors.fill:parent; theme:host.theme; i18n:host.i18n; activePage:host.activePage; latencyProfile:host.latencyProfile; twitchAccountId:host.twitchAccountId; ownChatAccountId:host.primaryChatAccountId; twitchToolbarShowBorder:host.twitchToolbarShowBorder; twitchToolbarOpacity:host.twitchToolbarOpacity; twitchToolbarEnabled:host.twitchToolbarEnabled; twitchToolbarPreview:host.twitchToolbarPreview; navigation:host.navigation; twitchAccount:host.service.twitchAccount; ownChatChannel:host.service.chatChannel; ownChatModel:host.service.chatModel; ownChatStatus:host.service.chatStatus } }
+        Item { property alias twitchView: favoritesView; FavoritesPage { id: favoritesView; coreDaemon:host.service ? host.service.coreDaemon : null; sharedFavorites:host.resolvedFavorites; audioRouting:host.service.audioRouting; widgetId:host.widgetId; anchors.fill:parent; theme:host.theme; i18n:host.i18n; activePage:host.activePage; latencyProfile:host.latencyProfile; twitchAccountId:host.twitchAccountId; ownChatAccountId:host.primaryChatAccountId; twitchToolbarShowBorder:host.twitchToolbarShowBorder; twitchToolbarOpacity:host.twitchToolbarOpacity; twitchToolbarEnabled:host.twitchToolbarEnabled; twitchToolbarPreview:host.twitchToolbarPreview; navigation:host.navigation; twitchAccount:host.service.twitchAccount; ownChatChannel:host.service.chatChannel; ownChatModel:host.service.chatModel; ownChatStatus:host.service.chatStatus } }
     }
     Component { id:twitchComp
         Item {
             Twitch.TwitchChatController {
                 id: secondaryTwitchChat
+                coreDaemon: host.service ? host.service.coreDaemon : null
                 i18n: host.i18n
                 selected: host.usesSecondaryOwnChat && host.resolvedTwitchAccount ? host.resolvedTwitchAccount.login : ""
                 ownChatChannel: ""
