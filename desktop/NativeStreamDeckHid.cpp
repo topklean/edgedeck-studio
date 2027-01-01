@@ -609,9 +609,9 @@ bool NativeStreamDeckHid::setKeySpec(const QString &serial, int keyIndex, const 
     return ok;
 }
 
-bool NativeStreamDeckHid::setTouchstripSpecs(const QString &serial, const QVariantList &slots) {
+bool NativeStreamDeckHid::setTouchstripSpecs(const QString &serial, const QVariantList &stripSlots) {
     const QByteArray digest = QCryptographicHash::hash(
-        QJsonDocument::fromVariant(slots).toJson(QJsonDocument::Compact),
+        QJsonDocument::fromVariant(stripSlots).toJson(QJsonDocument::Compact),
         QCryptographicHash::Sha1);
     {
         QMutexLocker locker(&m_devMutex);
@@ -627,11 +627,11 @@ bool NativeStreamDeckHid::setTouchstripSpecs(const QString &serial, const QVaria
 
     QPainter p(&img);
     p.setRenderHint(QPainter::Antialiasing, true);
-    const int count = std::max(1, std::min(4, static_cast<int>(slots.size())));
+    const int count = std::max(1, std::min(4, static_cast<int>(stripSlots.size())));
     const int slotW = kW / count;
 
     for (int i = 0; i < count; ++i) {
-        const QVariantMap s = slots.at(i).toMap();
+        const QVariantMap s = stripSlots.at(i).toMap();
         const int x0 = i * slotW;
         const QColor accent = parseColor(s.value(QStringLiteral("accentColor")).toString(), QColor(QStringLiteral("#6366f1")));
         const QColor fg = parseColor(s.value(QStringLiteral("textColor")).toString(), QColor(QStringLiteral("#f8fafc")));

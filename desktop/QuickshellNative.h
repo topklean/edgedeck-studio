@@ -76,7 +76,7 @@ public:
     Q_INVOKABLE bool setStreamDeckKeyImageBase64(const QString &serial, int keyIndex, const QString &b64) { return m_hid ? m_hid->setKeyImageBase64(serial, keyIndex, b64) : false; }
     Q_INVOKABLE bool setStreamDeckKeySvg(const QString &serial, int keyIndex, const QString &svg, int size = 96) { return m_hid ? m_hid->setKeySvg(serial, keyIndex, svg, size) : false; }
     Q_INVOKABLE bool setStreamDeckKeySpec(const QString &serial, int keyIndex, const QVariantMap &spec) { return m_hid ? m_hid->setKeySpec(serial, keyIndex, spec) : false; }
-    Q_INVOKABLE bool setStreamDeckTouchstripSpecs(const QString &serial, const QVariantList &slots) { return m_hid ? m_hid->setTouchstripSpecs(serial, slots) : false; }
+    Q_INVOKABLE bool setStreamDeckTouchstripSpecs(const QString &serial, const QVariantList &stripSlots) { return m_hid ? m_hid->setTouchstripSpecs(serial, stripSlots) : false; }
     Q_INVOKABLE bool clearStreamDeckKey(const QString &serial, int keyIndex) { return m_hid ? m_hid->clearKey(serial, keyIndex) : false; }
 
 signals:

@@ -31,7 +31,7 @@ public:
     bool setKeyImageBase64(const QString &serial, int keyIndex, const QString &base64Bytes);
     bool setKeySvg(const QString &serial, int keyIndex, const QString &svgText, int size = 96);
     bool setKeySpec(const QString &serial, int keyIndex, const QVariantMap &spec);
-    bool setTouchstripSpecs(const QString &serial, const QVariantList &slots);
+    bool setTouchstripSpecs(const QString &serial, const QVariantList &stripSlots);
     bool clearKey(const QString &serial, int keyIndex);
 
 signals:
