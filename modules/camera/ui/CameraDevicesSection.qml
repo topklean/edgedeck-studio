@@ -100,6 +100,7 @@ Rectangle {
             readonly property bool isSelected: modelData.id === section.selectedCameraId
             readonly property bool isEnabled: modelData.enabled !== false
             readonly property string st: !isEnabled ? "disabled" : String(modelData.status || "offline")
+            opacity: isEnabled ? 1.0 : (isSelected ? 0.60 : 0.45)
             color: camCardBtn.pressed ? section.colors.pressed
                 : isSelected ? section.colors.selected
                 : camCardBtn.containsMouse ? section.colors.hover : section.colors.surface
@@ -176,7 +177,6 @@ Rectangle {
 
                     Text {
                         Layout.fillWidth: true
-                        opacity: camCard.isEnabled ? 1.0 : 0.65
                         text: {
                             if (!camCard.isEnabled) return section.tr("camera.disabledCardHint", null, "Désactivée dans ce profil")
                             if (!camCard.modelData.online) return section.tr("camera.status.offline", null, "Hors ligne")

@@ -743,6 +743,7 @@ Item {
                                 Layout.minimumHeight: 112
                                 implicitHeight: Math.max(112, entry.implicitHeight + 24)
                                 radius: 10
+                                opacity: screenCard.isDeckOn ? 1.0 : (screenCard.isSelected ? 0.60 : 0.45)
                                 color: screenCardButton.down ? page.colors.pressed
                                     : screenCard.isSelected ? page.colors.selected
                                     : screenCardButton.hovered ? page.colors.hover

@@ -532,6 +532,16 @@ bool NativeStreamDeckHid::resetDevice(const QString &serial) {
 #ifdef EDGEDECK_HAS_HIDAPI
     if (!m_initialized) return false;
     QMutexLocker locker(&m_devMutex);
+    // Invalidate cached key & touchstrip hashes for this device so the next sync redraws everything.
+    const QString prefix = serial + QStringLiteral(":");
+    for (auto hit = m_keyHashCache.begin(); hit != m_keyHashCache.end(); ) {
+        if (hit.key().startsWith(prefix)) {
+            hit = m_keyHashCache.erase(hit);
+        } else {
+            ++hit;
+        }
+    }
+    m_stripHashCache.remove(serial);
     auto it = g_openDevices.find(serial);
     if (it != g_openDevices.end() && it->second.handle) {
         const bool gen2 = (!it->second.info || it->second.info->gen2);

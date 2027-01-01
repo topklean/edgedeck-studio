@@ -555,11 +555,17 @@ Singleton {
         if (!next.devices[serial]) return false
         const nextEnabled = !!enabled
         next.devices[serial].enabled = nextEnabled
+        if (_sleepingBySerial[serial]) {
+            const sl = Object.assign({}, _sleepingBySerial)
+            delete sl[serial]
+            _sleepingBySerial = sl
+        }
         _commitConfig(next)
         if (!nextEnabled) {
             _sendWorker({ type: "reset", serial: serial })
             _sendWorker({ type: "set_brightness", serial: serial, brightness: 0 })
         } else {
+            _sendWorker({ type: "reset", serial: serial })
             _sendWorker({ type: "set_brightness", serial: serial, brightness: next.devices[serial].brightness })
             scheduleSyncKeys()
         }
@@ -1661,7 +1667,7 @@ Singleton {
             if (t === "set_brightness" && typeof Quickshell.setStreamDeckBrightness === "function") {
                 return Quickshell.setStreamDeckBrightness(ser, Number(obj.brightness) || 0)
             }
-            if (t === "reset" && typeof Quickshell.resetStreamDeck === "function") {
+            if ((t === "reset" || t === "clear") && typeof Quickshell.resetStreamDeck === "function") {
                 return Quickshell.resetStreamDeck(ser)
             }
             if (t === "set_keys" && Array.isArray(obj.keys) && typeof Quickshell.setStreamDeckKeySpec === "function") {
@@ -2247,7 +2253,14 @@ Singleton {
             const d = list[j]
             if (d && d.serial && d.supported !== false) {
                 const cfg = runtime.config.devices && runtime.config.devices[d.serial]
-                if (cfg) runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: cfg.brightness })
+                if (cfg) {
+                    if (cfg.enabled === false) {
+                        runtime._sendWorker({ type: "reset", serial: d.serial })
+                        runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: 0 })
+                    } else {
+                        runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: cfg.brightness })
+                    }
+                }
             }
         }
         runtime.scheduleSyncKeys()
@@ -2319,7 +2332,14 @@ Singleton {
                             const d = devs[j]
                             if (d && d.serial && d.supported !== false) {
                                 const cfg = runtime.config.devices && runtime.config.devices[d.serial]
-                                if (cfg) runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: cfg.brightness })
+                                if (cfg) {
+                    if (cfg.enabled === false) {
+                        runtime._sendWorker({ type: "reset", serial: d.serial })
+                        runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: 0 })
+                    } else {
+                        runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: cfg.brightness })
+                    }
+                }
                             }
                         }
                         runtime.scheduleSyncKeys()

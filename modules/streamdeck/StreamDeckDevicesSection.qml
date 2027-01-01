@@ -132,6 +132,7 @@ Rectangle {
             radius: 10
             readonly property bool isSelected: modelData.serial === section.selectedSerial
             readonly property bool isEnabled: modelData.enabled !== false
+            opacity: isEnabled ? 1.0 : (isSelected ? 0.60 : 0.45)
             color: sdCardBtn.down ? section.colors.pressed
                 : isSelected ? section.colors.selected
                 : sdCardBtn.hovered ? section.colors.hover : section.colors.surface
@@ -161,7 +162,6 @@ Rectangle {
                 anchors.fill: parent
                 anchors.margins: 11
                 spacing: 6
-                opacity: sdCard.isEnabled ? 1.0 : 0.65
 
                 RowLayout {
                     Layout.fillWidth: true
