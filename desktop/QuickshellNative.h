@@ -86,6 +86,7 @@ public:
     Q_INVOKABLE void rescanStreamDecks() { if (m_hid) m_hid->rescan(); }
     Q_INVOKABLE bool setStreamDeckBrightness(const QString &serial, int percent) { return m_hid ? m_hid->setBrightness(serial, percent) : false; }
     Q_INVOKABLE bool resetStreamDeck(const QString &serial) { return m_hid ? m_hid->resetDevice(serial) : false; }
+    Q_INVOKABLE bool blankStreamDeck(const QString &serial) { return m_hid ? m_hid->blankDevice(serial) : false; }
     Q_INVOKABLE bool setStreamDeckKeyImageBase64(const QString &serial, int keyIndex, const QString &b64) { return m_hid ? m_hid->setKeyImageBase64(serial, keyIndex, b64) : false; }
     Q_INVOKABLE bool setStreamDeckKeySvg(const QString &serial, int keyIndex, const QString &svg, int size = 96) { return m_hid ? m_hid->setKeySvg(serial, keyIndex, svg, size) : false; }
     Q_INVOKABLE bool setStreamDeckKeySpec(const QString &serial, int keyIndex, const QVariantMap &spec) { return m_hid ? m_hid->setKeySpec(serial, keyIndex, spec) : false; }

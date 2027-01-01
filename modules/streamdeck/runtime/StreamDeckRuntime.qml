@@ -588,10 +588,8 @@ Singleton {
         }
         _commitConfig(next)
         if (!nextEnabled) {
-            _sendWorker({ type: "reset", serial: serial })
-            _sendWorker({ type: "set_brightness", serial: serial, brightness: 0 })
+            _sendWorker({ type: "blank", serial: serial })
         } else {
-            _sendWorker({ type: "reset", serial: serial })
             _sendWorker({ type: "set_brightness", serial: serial, brightness: next.devices[serial].brightness })
             scheduleSyncKeys()
         }
@@ -1693,6 +1691,9 @@ Singleton {
             if (t === "set_brightness" && typeof Quickshell.setStreamDeckBrightness === "function") {
                 return Quickshell.setStreamDeckBrightness(ser, Number(obj.brightness) || 0)
             }
+            if (t === "blank" && typeof Quickshell.blankStreamDeck === "function") {
+                return Quickshell.blankStreamDeck(ser)
+            }
             if ((t === "reset" || t === "clear") && typeof Quickshell.resetStreamDeck === "function") {
                 return Quickshell.resetStreamDeck(ser)
             }
@@ -1710,6 +1711,11 @@ Singleton {
         }
         if (!worker.running) return false
         try {
+            if (obj && obj.type === "blank" && obj.serial) {
+                worker.write(JSON.stringify({ type: "clear", serial: obj.serial }) + "\n")
+                worker.write(JSON.stringify({ type: "set_brightness", serial: obj.serial, brightness: 0 }) + "\n")
+                return true
+            }
             worker.write(JSON.stringify(obj) + "\n")
             return true
         } catch (_) {
@@ -2255,8 +2261,7 @@ Singleton {
                 const cfg = runtime.config.devices && runtime.config.devices[d.serial]
                 if (cfg) {
                     if (cfg.enabled === false) {
-                        runtime._sendWorker({ type: "reset", serial: d.serial })
-                        runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: 0 })
+                        runtime._sendWorker({ type: "blank", serial: d.serial })
                     } else {
                         runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: cfg.brightness })
                     }
@@ -2343,8 +2348,7 @@ Singleton {
                                 const cfg = runtime.config.devices && runtime.config.devices[d.serial]
                                 if (cfg) {
                     if (cfg.enabled === false) {
-                        runtime._sendWorker({ type: "reset", serial: d.serial })
-                        runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: 0 })
+                        runtime._sendWorker({ type: "blank", serial: d.serial })
                     } else {
                         runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: cfg.brightness })
                     }

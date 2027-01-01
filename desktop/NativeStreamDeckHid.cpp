@@ -5,6 +5,7 @@
 #include <QCryptographicHash>
 #include <QDebug>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QFont>
 #include <QFontMetrics>
@@ -114,6 +115,32 @@ static QString extractAsciiSerial(const unsigned char *buf, int start, int len) 
     return QString::fromLatin1(out);
 }
 
+static QString hidErrorString(hid_device *handle) {
+    const wchar_t *err = handle ? hid_error(handle) : hid_error(nullptr);
+    return err ? QString::fromWCharArray(err) : QStringLiteral("unknown");
+}
+
+static QString sysfsElgatoSignature() {
+    QDir usbDir(QStringLiteral("/sys/bus/usb/devices"));
+    if (!usbDir.exists()) return QString();
+    const QStringList entries = usbDir.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    QStringList matched;
+    for (const QString &name : entries) {
+        if (name.contains(QLatin1Char(':'))) continue;
+        QFile f(usbDir.filePath(name + QStringLiteral("/idVendor")));
+        if (!f.open(QIODevice::ReadOnly)) continue;
+        const QByteArray vid = f.readAll().trimmed().toLower();
+        if (vid == "0fd9") {
+            QFile fp(usbDir.filePath(name + QStringLiteral("/idProduct")));
+            QByteArray pid;
+            if (fp.open(QIODevice::ReadOnly)) pid = fp.readAll().trimmed().toLower();
+            matched.append(name + QStringLiteral(":") + QString::fromLatin1(pid));
+        }
+    }
+    matched.sort();
+    return matched.join(QLatin1Char('|'));
+}
+
 static QString readFirmwareSerial(hid_device *handle, const ElgatoModelInfo *info) {
     if (!handle) return QString();
     const bool gen2 = (!info || info->gen2);
@@ -133,6 +160,10 @@ static QString readFirmwareSerial(hid_device *handle, const ElgatoModelInfo *inf
             const QString s = extractAsciiSerial(buf, 2, end);
             if (isValidUsbSerial(s)) return s;
         }
+        const int dumpLen = std::clamp(n, 0, 16);
+        qWarning() << "[EdgeDeck HID] feature 0x06 serial illisible: n=" << n
+                   << "hex=" << QByteArray(reinterpret_cast<const char *>(buf), dumpLen).toHex(' ')
+                   << "err=" << hidErrorString(handle);
     } else {
         // Elgato Gen1 protocol (Original, Mini):
         // GET Feature Report ID 0x03 (17 bytes) -> [5..]=ASCII serial.
@@ -142,6 +173,10 @@ static QString readFirmwareSerial(hid_device *handle, const ElgatoModelInfo *inf
             const QString s = extractAsciiSerial(buf, 5, n);
             if (isValidUsbSerial(s)) return s;
         }
+        const int dumpLen = std::clamp(n, 0, 16);
+        qWarning() << "[EdgeDeck HID] feature 0x03 serial illisible: n=" << n
+                   << "hex=" << QByteArray(reinterpret_cast<const char *>(buf), dumpLen).toHex(' ')
+                   << "err=" << hidErrorString(handle);
     }
     return QString();
 }
@@ -345,6 +380,13 @@ void NativeStreamDeckHid::stopMonitoring() {
         if (kv.second.handle) hid_close(kv.second.handle);
     }
     g_openDevices.clear();
+    {
+        QMutexLocker cmdLocker(&m_cmdMutex);
+        m_pendingWork.clear();
+        m_deviceMetaCache.clear();
+        m_keyHashCache.clear();
+        m_stripHashCache.clear();
+    }
 #endif
 }
 
@@ -360,13 +402,30 @@ void NativeStreamDeckHid::rescan() {
 
 void NativeStreamDeckHid::monitorLoop() {
 #ifdef EDGEDECK_HAS_HIDAPI
-    int scanTicks = 500; // Force immediate first scan
+    bool firstScan = true;
+    int sysfsTicks = 0;
+    QString lastSysfsSig;
     QStringList lastSerials;
 
     while (m_monitoring.load()) {
         const bool forcedRescan = m_forceRescan.exchange(false);
-        if (scanTicks >= 500 || forcedRescan) {
-            scanTicks = 0;
+        bool needEnumerate = firstScan || forcedRescan;
+        if (!needEnumerate && sysfsTicks >= 250) {
+            sysfsTicks = 0;
+            const QString curSig = sysfsElgatoSignature();
+            if (curSig.isEmpty() && lastSysfsSig.isEmpty()) {
+                // Non-sysfs fallback: only rescan when no devices are open
+                QMutexLocker locker(&m_devMutex);
+                if (g_openDevices.empty()) needEnumerate = true;
+            } else if (curSig != lastSysfsSig) {
+                lastSysfsSig = curSig;
+                needEnumerate = true;
+            }
+        }
+        if (needEnumerate) {
+            firstScan = false;
+            sysfsTicks = 0;
+            lastSysfsSig = sysfsElgatoSignature();
             QVariantList candidates;
             std::map<QString, unsigned short> foundPaths;
 
@@ -419,7 +478,9 @@ void NativeStreamDeckHid::monitorLoop() {
 
                     hid_device *h = hid_open_path(pathStr.toUtf8().constData());
                     if (!h) {
-                        qWarning() << "[EdgeDeck HID] échec hid_open_path:" << pathStr;
+                        qWarning() << "[EdgeDeck HID] échec hid_open_path:" << pathStr
+                                   << "err=" << hidErrorString(nullptr)
+                                   << "(vérifier /etc/udev/rules.d/50-elgato.rules pour usb + hidraw)";
                         continue;
                     }
                     const unsigned short pid = static_cast<unsigned short>(m.value(QStringLiteral("pid")).toInt());
@@ -457,18 +518,35 @@ void NativeStreamDeckHid::monitorLoop() {
                             << "(usb=" << usbSerial << "fw=" << fwSerial << "path=" << pathStr << "iface=" << ifaceNum << ")"
                             << "keys=" << keyCount << "dials=" << dialCount;
                 }
+                // Update lightweight device metadata cache for UI thread (read without touching USB)
+                QMutexLocker cmdLocker(&m_cmdMutex);
+                m_deviceMetaCache.clear();
+                for (const auto &kv : g_openDevices) {
+                    CachedDeviceMeta meta;
+                    if (kv.second.info) {
+                        meta.keyPx = kv.second.info->keyPx;
+                        meta.keyCount = kv.second.info->cols * kv.second.info->rows;
+                        meta.rotate180 = kv.second.info->rotate180;
+                        meta.gen2 = kv.second.info->gen2;
+                        meta.hasTouchstrip = kv.second.info->hasTouchstrip;
+                    }
+                    m_deviceMetaCache.insert(kv.first, meta);
+                }
             }
             openedSerials.sort();
             if (forcedRescan || topologyChanged || openedSerials != lastSerials) {
                 lastSerials = openedSerials;
                 {
-                    QMutexLocker locker(&m_devMutex);
+                    QMutexLocker cmdLocker(&m_cmdMutex);
                     m_keyHashCache.clear();
                     m_stripHashCache.clear();
                 }
                 emit devicesChanged(openedList);
             }
         }
+
+        // Execute queued UI write commands asynchronously on the HID thread (never stalls Qt GUI)
+        drainPendingWork();
 
         bool anyRead = false;
         struct QueuedKey { QString serial; int idx; bool pressed; };
@@ -545,7 +623,7 @@ void NativeStreamDeckHid::monitorLoop() {
                 }
             }
         }
-        // Emit all signals outside m_devMutex to eliminate lock contention with setTouchstripSpecs/setKeySpec
+        // Emit all signals outside m_devMutex
         for (const auto &k : qKeys) emit keyEvent(k.serial, k.idx, k.pressed);
         for (const auto &p : qPresses) emit dialPress(p.serial, p.idx, p.pressed);
         for (const auto &t : qTurns) emit dialTurn(t.serial, t.idx, t.delta);
@@ -554,42 +632,12 @@ void NativeStreamDeckHid::monitorLoop() {
         if (!anyRead) {
             QThread::msleep(4);
         }
-        scanTicks += 1;
+        sysfsTicks += 1;
     }
 #endif
 }
 
-bool NativeStreamDeckHid::setBrightness(const QString &serial, int percent) {
-#ifdef EDGEDECK_HAS_HIDAPI
-    if (!m_initialized) return false;
-    const unsigned char clamped = static_cast<unsigned char>(std::clamp(percent, 0, 100));
-    QMutexLocker locker(&m_devMutex);
-    auto it = g_openDevices.find(serial);
-    if (it != g_openDevices.end() && it->second.handle) {
-        const bool gen2 = (!it->second.info || it->second.info->gen2);
-        if (gen2) {
-            unsigned char report[32] = {};
-            report[0] = 0x03; report[1] = 0x08; report[2] = clamped;
-            return hid_send_feature_report(it->second.handle, report, sizeof(report)) >= 0;
-        } else {
-            unsigned char report[17] = {};
-            report[0] = 0x05; report[1] = 0x55; report[2] = 0xaa; report[3] = 0xd1; report[4] = 0x01; report[5] = clamped;
-            return hid_send_feature_report(it->second.handle, report, sizeof(report)) >= 0;
-        }
-    }
-    return false;
-#else
-    Q_UNUSED(serial);
-    Q_UNUSED(percent);
-    return false;
-#endif
-}
-
-bool NativeStreamDeckHid::resetDevice(const QString &serial) {
-#ifdef EDGEDECK_HAS_HIDAPI
-    if (!m_initialized) return false;
-    QMutexLocker locker(&m_devMutex);
-    // Invalidate cached key & touchstrip hashes for this device so the next sync redraws everything.
+void NativeStreamDeckHid::invalidateCacheForSerial(const QString &serial) {
     const QString prefix = serial + QStringLiteral(":");
     for (auto hit = m_keyHashCache.begin(); hit != m_keyHashCache.end(); ) {
         if (hit.key().startsWith(prefix)) {
@@ -599,20 +647,196 @@ bool NativeStreamDeckHid::resetDevice(const QString &serial) {
         }
     }
     m_stripHashCache.remove(serial);
+}
+
+void NativeStreamDeckHid::drainPendingWork() {
+#ifdef EDGEDECK_HAS_HIDAPI
+    std::map<QString, PendingDeviceWork> batch;
+    {
+        QMutexLocker cmdLocker(&m_cmdMutex);
+        if (m_pendingWork.empty()) return;
+        batch.swap(m_pendingWork);
+    }
+    for (const auto &kv : batch) {
+        const QString &serial = kv.first;
+        const PendingDeviceWork &work = kv.second;
+        if (work.hasBlank) {
+            applyBlankSync(serial);
+            continue;
+        }
+        if (work.hasReset) {
+            applyResetSync(serial);
+        }
+        if (work.hasBrightness) {
+            applyBrightnessSync(serial, work.brightness);
+        }
+        for (const auto &jk : work.rawKeyJpegs) {
+            writeKeyJpegToSerial(serial, jk.first, jk.second);
+        }
+        if (work.hasTouchstrip && !work.touchstripJpeg.isEmpty()) {
+            writeTouchstripJpegToSerial(serial, work.touchstripJpeg, work.touchWidth, work.touchHeight);
+        }
+    }
+#endif
+}
+
+bool NativeStreamDeckHid::applyBrightnessSync(const QString &serial, int percent) {
+#ifdef EDGEDECK_HAS_HIDAPI
+    if (!m_initialized) return false;
+    const unsigned char clamped = static_cast<unsigned char>(std::clamp(percent, 0, 100));
+    QMutexLocker locker(&m_devMutex);
     auto it = g_openDevices.find(serial);
     if (it != g_openDevices.end() && it->second.handle) {
         const bool gen2 = (!it->second.info || it->second.info->gen2);
+        int res = -1;
+        if (gen2) {
+            unsigned char report[32] = {};
+            report[0] = 0x03; report[1] = 0x08; report[2] = clamped;
+            res = hid_send_feature_report(it->second.handle, report, sizeof(report));
+        } else {
+            unsigned char report[17] = {};
+            report[0] = 0x05; report[1] = 0x55; report[2] = 0xaa; report[3] = 0xd1; report[4] = 0x01; report[5] = clamped;
+            res = hid_send_feature_report(it->second.handle, report, sizeof(report));
+        }
+        if (res < 0) {
+            qWarning() << "[EdgeDeck HID] setBrightness échec" << serial << "pct=" << int(clamped)
+                       << "err=" << hidErrorString(it->second.handle);
+        }
+        return res >= 0;
+    }
+    return false;
+#else
+    Q_UNUSED(serial);
+    Q_UNUSED(percent);
+    return false;
+#endif
+}
+
+bool NativeStreamDeckHid::applyResetSync(const QString &serial) {
+#ifdef EDGEDECK_HAS_HIDAPI
+    if (!m_initialized) return false;
+    QMutexLocker locker(&m_devMutex);
+    auto it = g_openDevices.find(serial);
+    if (it != g_openDevices.end() && it->second.handle) {
+        const bool gen2 = (!it->second.info || it->second.info->gen2);
+        int res = -1;
         if (gen2) {
             unsigned char report[32] = {};
             report[0] = 0x03; report[1] = 0x02;
-            return hid_send_feature_report(it->second.handle, report, sizeof(report)) >= 0;
+            res = hid_send_feature_report(it->second.handle, report, sizeof(report));
         } else {
             unsigned char report[17] = {};
             report[0] = 0x0b; report[1] = 0x63;
-            return hid_send_feature_report(it->second.handle, report, sizeof(report)) >= 0;
+            res = hid_send_feature_report(it->second.handle, report, sizeof(report));
         }
+        if (res < 0) {
+            qWarning() << "[EdgeDeck HID] resetDevice échec" << serial << "err=" << hidErrorString(it->second.handle);
+        }
+        return res >= 0;
     }
     return false;
+#else
+    Q_UNUSED(serial);
+    return false;
+#endif
+}
+
+bool NativeStreamDeckHid::applyBlankSync(const QString &serial) {
+#ifdef EDGEDECK_HAS_HIDAPI
+    if (!m_initialized) return false;
+    // Generate solid black JPEG tiles once and paint all keys + touchstrip black, plus brightness=0.
+    // This guarantees a truly dark screen even on firmwares where brightness=0 alone leaves backlight/logo on.
+    int keyCount = 0;
+    int keyPx = 96;
+    bool gen2 = true;
+    bool hasTouchstrip = false;
+    {
+        QMutexLocker locker(&m_devMutex);
+        auto it = g_openDevices.find(serial);
+        if (it == g_openDevices.end() || !it->second.handle) return false;
+        if (it->second.info) {
+            keyCount = it->second.info->cols * it->second.info->rows;
+            keyPx = it->second.info->keyPx;
+            gen2 = it->second.info->gen2;
+            hasTouchstrip = it->second.info->hasTouchstrip;
+        }
+    }
+    if (gen2 && keyCount > 0) {
+        QImage blackKey(keyPx, keyPx, QImage::Format_RGB32);
+        blackKey.fill(Qt::black);
+        QByteArray keyJpeg;
+        QBuffer kb(&keyJpeg);
+        kb.open(QIODevice::WriteOnly);
+        if (blackKey.save(&kb, "JPEG", 80)) {
+            for (int k = 0; k < keyCount; ++k) {
+                writeKeyJpegToSerial(serial, k, keyJpeg);
+            }
+        }
+    }
+    if (hasTouchstrip) {
+        QImage blackStrip(800, 100, QImage::Format_RGB32);
+        blackStrip.fill(Qt::black);
+        QByteArray stripJpeg;
+        QBuffer sb(&stripJpeg);
+        sb.open(QIODevice::WriteOnly);
+        if (blackStrip.save(&sb, "JPEG", 80)) {
+            writeTouchstripJpegToSerial(serial, stripJpeg, 800, 100);
+        }
+    }
+    return applyBrightnessSync(serial, 0);
+#else
+    Q_UNUSED(serial);
+    return false;
+#endif
+}
+
+bool NativeStreamDeckHid::setBrightness(const QString &serial, int percent) {
+#ifdef EDGEDECK_HAS_HIDAPI
+    if (!m_initialized || serial.isEmpty()) return false;
+    QMutexLocker cmdLocker(&m_cmdMutex);
+    PendingDeviceWork &w = m_pendingWork[serial];
+    w.hasBlank = false;
+    w.hasBrightness = true;
+    w.brightness = std::clamp(percent, 0, 100);
+    return true;
+#else
+    Q_UNUSED(serial);
+    Q_UNUSED(percent);
+    return false;
+#endif
+}
+
+bool NativeStreamDeckHid::resetDevice(const QString &serial) {
+#ifdef EDGEDECK_HAS_HIDAPI
+    if (!m_initialized || serial.isEmpty()) return false;
+    QMutexLocker cmdLocker(&m_cmdMutex);
+    invalidateCacheForSerial(serial);
+    PendingDeviceWork &w = m_pendingWork[serial];
+    w.hasReset = true;
+    w.hasBlank = false;
+    w.rawKeyJpegs.clear();
+    w.hasTouchstrip = false;
+    w.touchstripJpeg.clear();
+    return true;
+#else
+    Q_UNUSED(serial);
+    return false;
+#endif
+}
+
+bool NativeStreamDeckHid::blankDevice(const QString &serial) {
+#ifdef EDGEDECK_HAS_HIDAPI
+    if (!m_initialized || serial.isEmpty()) return false;
+    QMutexLocker cmdLocker(&m_cmdMutex);
+    invalidateCacheForSerial(serial);
+    PendingDeviceWork &w = m_pendingWork[serial];
+    w.hasBlank = true;
+    w.hasReset = false;
+    w.hasBrightness = false;
+    w.rawKeyJpegs.clear();
+    w.hasTouchstrip = false;
+    w.touchstripJpeg.clear();
+    return true;
 #else
     Q_UNUSED(serial);
     return false;
@@ -627,7 +851,11 @@ bool NativeStreamDeckHid::writeKeyJpegToSerial(const QString &serial, int keyInd
     if (it == g_openDevices.end() || !it->second.handle) return false;
     const bool gen2 = (!it->second.info || it->second.info->gen2);
     if (!gen2) return false;
-    return sendGen2KeyJpeg(it->second.handle, keyIndex, jpegBytes);
+    const bool ok = sendGen2KeyJpeg(it->second.handle, keyIndex, jpegBytes);
+    if (!ok) {
+        qWarning() << "[EdgeDeck HID] writeKey échec" << serial << "key=" << keyIndex << "err=" << hidErrorString(it->second.handle);
+    }
+    return ok;
 #else
     Q_UNUSED(serial);
     Q_UNUSED(keyIndex);
@@ -643,7 +871,11 @@ bool NativeStreamDeckHid::writeTouchstripJpegToSerial(const QString &serial, con
     auto it = g_openDevices.find(serial);
     if (it == g_openDevices.end() || !it->second.handle) return false;
     if (!it->second.info || !it->second.info->hasTouchstrip) return false;
-    return sendPlusTouchstripJpeg(it->second.handle, jpegBytes, width, height);
+    const bool ok = sendPlusTouchstripJpeg(it->second.handle, jpegBytes, width, height);
+    if (!ok) {
+        qWarning() << "[EdgeDeck HID] writeTouchstrip échec" << serial << "err=" << hidErrorString(it->second.handle);
+    }
+    return ok;
 #else
     Q_UNUSED(serial);
     Q_UNUSED(jpegBytes);
@@ -654,12 +886,19 @@ bool NativeStreamDeckHid::writeTouchstripJpegToSerial(const QString &serial, con
 }
 
 bool NativeStreamDeckHid::setKeyImageBase64(const QString &serial, int keyIndex, const QString &base64Bytes) {
+    if (!m_initialized || serial.isEmpty() || keyIndex < 0) return false;
     const QByteArray img = QByteArray::fromBase64(base64Bytes.toLatin1());
-    return writeKeyJpegToSerial(serial, keyIndex, img);
+    if (img.isEmpty()) return false;
+    QMutexLocker cmdLocker(&m_cmdMutex);
+    PendingDeviceWork &w = m_pendingWork[serial];
+    w.hasBlank = false;
+    w.rawKeyJpegs[keyIndex] = img;
+    return true;
 }
 
 bool NativeStreamDeckHid::setKeySvg(const QString &serial, int keyIndex, const QString &svgText, int size) {
 #ifdef EDGEDECK_HAS_QTSVG
+    if (!m_initialized || serial.isEmpty() || keyIndex < 0) return false;
     const int dim = std::clamp(size, 48, 256);
     QSvgRenderer renderer(svgText.toUtf8());
     if (!renderer.isValid()) return false;
@@ -674,7 +913,11 @@ bool NativeStreamDeckHid::setKeySvg(const QString &serial, int keyIndex, const Q
     QBuffer buf(&jpegBytes);
     buf.open(QIODevice::WriteOnly);
     if (!rotated.save(&buf, "JPEG", 90)) return false;
-    return writeKeyJpegToSerial(serial, keyIndex, jpegBytes);
+    QMutexLocker cmdLocker(&m_cmdMutex);
+    PendingDeviceWork &w = m_pendingWork[serial];
+    w.hasBlank = false;
+    w.rawKeyJpegs[keyIndex] = jpegBytes;
+    return true;
 #else
     Q_UNUSED(serial);
     Q_UNUSED(keyIndex);
@@ -685,29 +928,24 @@ bool NativeStreamDeckHid::setKeySvg(const QString &serial, int keyIndex, const Q
 }
 
 bool NativeStreamDeckHid::setKeySpec(const QString &serial, int keyIndex, const QVariantMap &spec) {
+    if (!m_initialized || serial.isEmpty() || keyIndex < 0) return false;
     const QString cacheKey = serial + QStringLiteral(":") + QString::number(keyIndex);
     const QByteArray digest = QCryptographicHash::hash(
         QJsonDocument::fromVariant(spec).toJson(QJsonDocument::Compact),
         QCryptographicHash::Sha1);
+    int dim = 96;
+    bool rotate180 = true;
     {
-        QMutexLocker locker(&m_devMutex);
+        QMutexLocker cmdLocker(&m_cmdMutex);
         if (m_keyHashCache.value(cacheKey) == digest) {
             return true;
         }
-    }
-
-    int dim = 96;
-    bool rotate180 = true;
-#ifdef EDGEDECK_HAS_HIDAPI
-    {
-        QMutexLocker locker(&m_devMutex);
-        auto it = g_openDevices.find(serial);
-        if (it != g_openDevices.end() && it->second.info) {
-            dim = it->second.info->keyPx;
-            rotate180 = it->second.info->rotate180;
+        auto metaIt = m_deviceMetaCache.constFind(serial);
+        if (metaIt != m_deviceMetaCache.constEnd()) {
+            dim = metaIt->keyPx;
+            rotate180 = metaIt->rotate180;
         }
     }
-#endif
 
     QImage img(dim, dim, QImage::Format_RGB32);
     const QColor bg = parseColor(
@@ -824,20 +1062,23 @@ bool NativeStreamDeckHid::setKeySpec(const QString &serial, int keyIndex, const 
     buf.open(QIODevice::WriteOnly);
     if (!outImg.save(&buf, "JPEG", 90)) return false;
 
-    const bool ok = writeKeyJpegToSerial(serial, keyIndex, jpegBytes);
-    if (ok) {
-        QMutexLocker locker(&m_devMutex);
+    {
+        QMutexLocker cmdLocker(&m_cmdMutex);
         m_keyHashCache.insert(cacheKey, digest);
+        PendingDeviceWork &w = m_pendingWork[serial];
+        w.hasBlank = false;
+        w.rawKeyJpegs[keyIndex] = jpegBytes;
     }
-    return ok;
+    return true;
 }
 
 bool NativeStreamDeckHid::setTouchstripSpecs(const QString &serial, const QVariantList &stripSlots) {
+    if (!m_initialized || serial.isEmpty()) return false;
     const QByteArray digest = QCryptographicHash::hash(
         QJsonDocument::fromVariant(stripSlots).toJson(QJsonDocument::Compact),
         QCryptographicHash::Sha1);
     {
-        QMutexLocker locker(&m_devMutex);
+        QMutexLocker cmdLocker(&m_cmdMutex);
         if (m_stripHashCache.value(serial) == digest) {
             return true;
         }
@@ -908,12 +1149,17 @@ bool NativeStreamDeckHid::setTouchstripSpecs(const QString &serial, const QVaria
     buf.open(QIODevice::WriteOnly);
     if (!img.save(&buf, "JPEG", 90)) return false;
 
-    const bool ok = writeTouchstripJpegToSerial(serial, jpegBytes, kW, kH);
-    if (ok) {
-        QMutexLocker locker(&m_devMutex);
+    {
+        QMutexLocker cmdLocker(&m_cmdMutex);
         m_stripHashCache.insert(serial, digest);
+        PendingDeviceWork &w = m_pendingWork[serial];
+        w.hasBlank = false;
+        w.hasTouchstrip = true;
+        w.touchstripJpeg = jpegBytes;
+        w.touchWidth = kW;
+        w.touchHeight = kH;
     }
-    return ok;
+    return true;
 }
 
 bool NativeStreamDeckHid::clearKey(const QString &serial, int keyIndex) {
@@ -921,7 +1167,7 @@ bool NativeStreamDeckHid::clearKey(const QString &serial, int keyIndex) {
         "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////"
         "wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=");
     {
-        QMutexLocker locker(&m_devMutex);
+        QMutexLocker cmdLocker(&m_cmdMutex);
         m_keyHashCache.remove(serial + QStringLiteral(":") + QString::number(keyIndex));
     }
     return setKeyImageBase64(serial, keyIndex, kBlankJpegB64);

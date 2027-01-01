@@ -9,10 +9,13 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <atomic>
+#include <map>
 
 // Native USB HID bridge for Elgato Stream Deck devices via libhidapi.
-// Provides zero-Python hardware enumeration, hotplug monitoring, key/dial/touch input events,
-// brightness, reset, chunked Gen2 JPEG key & Stream Deck + touchstrip rendering.
+// Provides zero-Python hardware enumeration, sysfs-gated hotplug monitoring, non-blocking
+// key/dial/touch input events, and 100% asynchronous background writes (brightness, blank,
+// reset, chunked Gen2 JPEG key & Stream Deck + touchstrip rendering) so the Qt UI thread
+// never stalls on USB I/O.
 class NativeStreamDeckHid : public QObject {
     Q_OBJECT
 
@@ -29,6 +32,7 @@ public:
 
     bool setBrightness(const QString &serial, int percent);
     bool resetDevice(const QString &serial);
+    bool blankDevice(const QString &serial);
     bool setKeyImageBase64(const QString &serial, int keyIndex, const QString &base64Bytes);
     bool setKeySvg(const QString &serial, int keyIndex, const QString &svgText, int size = 96);
     bool setKeySpec(const QString &serial, int keyIndex, const QVariantMap &spec);
@@ -43,9 +47,34 @@ signals:
     void touchEvent(const QString &serial, const QString &eventType, int x, int y, int x2, int y2);
 
 private:
+    struct PendingDeviceWork {
+        bool hasReset = false;
+        bool hasBlank = false;
+        bool hasBrightness = false;
+        int brightness = 75;
+        std::map<int, QByteArray> rawKeyJpegs;
+        bool hasTouchstrip = false;
+        QByteArray touchstripJpeg;
+        int touchWidth = 800;
+        int touchHeight = 100;
+    };
+
+    struct CachedDeviceMeta {
+        int keyPx = 96;
+        int keyCount = 15;
+        bool rotate180 = true;
+        bool gen2 = true;
+        bool hasTouchstrip = false;
+    };
+
     void monitorLoop();
+    void drainPendingWork();
+    bool applyBrightnessSync(const QString &serial, int percent);
+    bool applyResetSync(const QString &serial);
+    bool applyBlankSync(const QString &serial);
     bool writeKeyJpegToSerial(const QString &serial, int keyIndex, const QByteArray &jpegBytes);
     bool writeTouchstripJpegToSerial(const QString &serial, const QByteArray &jpegBytes, int width, int height);
+    void invalidateCacheForSerial(const QString &serial);
     QString resolveAssetPath(const QString &raw) const;
 
     QString m_rootDir;
@@ -54,6 +83,9 @@ private:
     std::atomic<bool> m_forceRescan{false};
     QThread *m_monitorThread = nullptr;
     mutable QMutex m_devMutex;
+    mutable QMutex m_cmdMutex;
+    std::map<QString, PendingDeviceWork> m_pendingWork;
+    QHash<QString, CachedDeviceMeta> m_deviceMetaCache;
     QHash<QString, QByteArray> m_keyHashCache;
     QHash<QString, QByteArray> m_stripHashCache;
 };
