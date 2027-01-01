@@ -1,17 +1,18 @@
-# État de développement — v0.8.35
+# État de développement — v0.8.36
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.35` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.35` — **sélecteur d'applications `.desktop` natif, Stream Deck virtuel embarqué (`streamdeck_pad`), Wayland `wlr-layer-shell` exclusif & lancement hors Deck sous Niri**.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.36` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.36` — **galerie de widgets modale avec vignettes PNG, sondes Monitoring configurables, inspecteur rétractable à modales par catégorie & padding intérieur des boutons Deck**.
 
-## Dernier lot livré — App Picker, Stream Deck virtuel, Wayland Layer-Shell & Niri (`0.8.35`)
-- **`feat/app-picker` → `main`** :
-  - `core/edgedeck-core/src/{DesktopAppsModule.tenor,StreamDeckModule.tenor,RpcRouter.tenor}`, `desktop/{NativeLayerShell.h,NativeLayerShell.cpp,CMakeLists.txt,QuickshellNative.cpp,qml/Quickshell/PanelWindow.qml,protocols/wlr-layer-shell-unstable-v1.xml}`, `widgets/StreamDeckPadWidget.qml`, `studio/{StudioAppPickerDialog.qml,StudioStreamDeckPadProperties.qml,StudioPageList.qml,StudioCanvasCatalog.qml,StudioPluginActionProperties.qml,StudioMacrosTab.qml}`, `modules/streamdeck/{StreamDeckPagesEditor.qml,streamdeck_config.py,streamdeck_sysaction.py,runtime/StreamDeckRuntime.qml}`, `core/DashboardStore.qml`, `shell.qml`, `i18n/{en,fr}.js`, `tests/{qml/tst_StreamDeckView.qml,test_streamdeck.py}`.
-  - Validation : build C++ `edgedeck-desktop` (`EDGEDECK_HAS_WLR_LAYER_SHELL=1`) + Tenor `edgedeck-core` (`17` modules), `test_i18n`, `test_streamdeck.js` (`158`), `test_sysaction_niri_focus_non_deck_before_launch`, `qmllint`, `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP audio offscreen) et validation matérielle réelle Niri + Corsair Xeneon Edge (`DP-3`) **PASS**.
+## Dernier lot livré — Galerie de widgets, Inspecteur rétractable & Padding boutons (`0.8.36`)
+- **`feat/widget-gallery-redesign` → `main`** :
+  - `studio/{StudioWidgetGalleryDialog.qml,StudioCanvasCatalog.qml,StudioCatalog.js,MonitorProperties.qml,StudioPageList.qml,StudioPages.qml,StudioWidgetProperties.qml,StudioPreferences.qml,StudioWindow.qml,StudioStreamDeckPadProperties.qml,StudioPluginActionProperties.qml}`, `studio/previews/*.png` (`59` vignettes), `scripts/generate-widget-previews.py`, `core/DashboardStore.qml`, `widgets/{StreamDeckPad.js,StreamDeckPadWidget.qml,PluginAction.js,PluginActionWidget.qml}`, `i18n/{en,fr}.js`, `tests/{test_studio_catalog.js,test_i18n.js,test_obs_stream.py}`.
+  - Validation : `test_studio_catalog.js` (`709`), `test_i18n.js`, `test_streamdeck.js` (`158`), `qmllint` et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP audio offscreen) **PASS**.
 
-## Lots précédents — `0.8.34` à `0.8.2`
+## Lots précédents — `0.8.35` à `0.8.2`
+- **`0.8.35`** : sélecteur d'applications `.desktop` natif Tenor, Stream Deck virtuel embarqué (`streamdeck_pad`), Wayland `wlr-layer-shell` natif exclusif (`edgedeck-desktop`) & bascule automatique du focus Niri hors Deck au lancement d'applications.
 - **`0.8.34`** : compte YouTube OAuth 2.0 (import JSON + 1 clic PKCE + Device Code), onglets Studio responsifs/configurables & chat Twitch EventSub natif Tenor (historique, subs/raids/annonces, bandeau épinglé).
 - **`0.8.33`** : refonte de l'onglet Périphériques (cartes unifiées `StudioDeviceCard`, renommage inline `StudioInlineRename`, caméra multi-colonnes animée `StudioResponsiveColumns`, sous-onglets `StudioSegmentedTab`) & driver HID Stream Deck natif `hidapi-hidraw` asynchrone avec hotplug sysfs et `blankDevice()`.
 - **`0.8.32`** : optimisation RAM (`StudioWindow` paresseux + `trimMemory()`, `-183 Mo VmRSS` à la fermeture), zéro warning QML au démarrage et packaging natif (`./scripts/build-all.sh`, `./launch.sh` natif `--tray`, registre plugins via `edgedeck-core`).

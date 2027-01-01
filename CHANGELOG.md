@@ -2,6 +2,21 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.36` (2027-01-01)
+
+### Galerie de widgets modale avec aperçus PNG, sondes Monitoring configurables, inspecteur rétractable à modales & padding intérieur des boutons
+- **Galerie de widgets modale & canvas plein espace (`studio/StudioWidgetGalleryDialog.qml`, `studio/StudioCanvasCatalog.qml`, `studio/StudioCatalog.js`, `scripts/generate-widget-previews.py`, `studio/previews/*.png`)** :
+  - Retrait du panneau bas permanent sous le canvas Deck au profit d’un espace de travail plein cadre, avec bouton **`+ Ajouter`** (`Ctrl+K`) et invitation centrée sur page vide.
+  - Modale galerie agrandie (~88 % de la fenêtre Studio), centrée sur `Overlay.overlay`, zoomée selon `win.uiScale`, synchronisée en direct avec le thème Studio actif et **déplaçable par la barre du haut** (double-clic pour recentrer), avec ajout multiple via `Shift+clic`.
+  - **6 catégories claires** ouvertes par défaut sur **Essentiels**, recherche instantanée dans les 180+ widgets/sondes, et **59 vignettes PNG (`440×200`)** générées sur le thème générique couvrant 100 % du catalogue.
+  - **Consolidation des 94 sondes Monitoring en 7 « Sondes configurables »** (*CPU, GPU, RAM, Stockage, Réseau, Matériel, Linux*) avec sélecteurs **Famille** et **Métrique** directement dans l’inspecteur (`studio/MonitorProperties.qml`, `core/DashboardStore.qml::setWidgetKind`), et sauvegarde par profil du mode affiché (`galleryShowAllProbes` dans `studio.ini`).
+- **Colonne Pages & Inspecteur rétractable (`studio/StudioPageList.qml`, `studio/StudioPages.qml`, `studio/StudioWidgetProperties.qml`, `studio/StudioPreferences.qml`, `studio/StudioWindow.qml`)** :
+  - Remplacement des icônes de rétraction de la colonne *Pages* par les flèches standard (`arrow-left` / `arrow-right`).
+  - Bouton flèche de rétraction sur l’inspecteur (`inspectorCollapsed` persisté dans `studio.ini`) : en mode rétracté (`48 px` animé), barre verticale d’icônes ouvrant une **modale de configuration dédiée par catégorie** (*Général*, *Position et dimensions*, *Configuration du widget*, *Apparence*) sans rouvrir l’inspecteur complet.
+- **Padding intérieur configurable sur les boutons Deck (`widgets/StreamDeckPad.js`, `widgets/StreamDeckPadWidget.qml`, `studio/StudioStreamDeckPadProperties.qml`, `widgets/PluginAction.js`, `widgets/PluginActionWidget.qml`, `studio/StudioPluginActionProperties.qml`)** :
+  - Curseur **`0–32 px`** sur le Stream Deck virtuel (`keyPadding`) et les boutons d’action individuels (`buttonPadding`) : la bordure reste fixe à l’extérieur avec un espace transparent laissant voir le fond de la page, tandis que la plaque intérieure (couleur de fond, image de fond, icône, badge, titre) se décale vers l’intérieur.
+- **Localisation & validation** : EN/FR complets (`i18n/en.js`, `i18n/fr.js`), `test_studio_catalog.js` (`709` assertions dont vérification des PNG pour les 135 widgets), `test_i18n.js`, `test_streamdeck.js` (`158`), `qmllint` et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP audio offscreen) **PASS**.
+
 ## `0.8.35` (2027-01-01)
 
 ### Sélecteur d'applications `.desktop` natif, Stream Deck virtuel embarqué sur Deck (`streamdeck_pad`), Wayland `wlr-layer-shell` exclusif & lancement hors Deck sous Niri
