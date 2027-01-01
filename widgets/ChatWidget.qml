@@ -38,12 +38,26 @@ Rectangle {
                     required property string replySender
                     required property string fragmentsJson
                     required property string badgesJson
-                    width:list.width; height:message.implicitHeight+8; color:chat.theme.surface; radius:4
+                    property string noticeType: ""
+                    property string systemMessage: ""
+                    property string noticeColor: ""
+                    readonly property bool isNotice: noticeType.length > 0 || systemMessage.length > 0
+                    readonly property color resolvedNoticeColor: noticeColor.length > 0 ? noticeColor : "#9146ff"
+                    width:list.width; height:message.implicitHeight+8
+                    color: isNotice ? Qt.tint(chat.theme.surface, Qt.rgba(resolvedNoticeColor.r, resolvedNoticeColor.g, resolvedNoticeColor.b, 0.14)) : chat.theme.surface
+                    radius:4; clip: true
+                    Rectangle {
+                        visible: chatRow.isNotice
+                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                        width: 3
+                        color: chatRow.resolvedNoticeColor
+                    }
                     CoreUi.ChatMessageContent {
                         id: message
                         linkColor: chat.theme.accent
-                        x: 4; y: 4; width: Math.max(0, parent.width - 8); spacing: 2
+                        x: chatRow.isNotice ? 7 : 4; y: 4; width: Math.max(0, parent.width - (chatRow.isNotice ? 11 : 8)); spacing: 2
                         replySenderText: chatRow.replySender
+                        noticeTypeText: chatRow.noticeType; systemMessageText: chatRow.systemMessage; noticeAccentColor: chatRow.resolvedNoticeColor
                         senderText: chatRow.sender; bodyText: chatRow.body; stampText: chatRow.stamp
                         fragmentsJson: chatRow.fragmentsJson; badgesJson: chatRow.badgesJson
                         senderColor: chatRow.nameColor; bodyColor: chat.theme.text; stampColor: chat.theme.muted

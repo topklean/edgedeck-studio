@@ -40,7 +40,14 @@ const msg=i=>JSON.stringify({type:'message',message_id:String(i),sender:'a',repl
 for(let i=0;i<105;i++) c.acceptLine(msg(i));
 assert.equal(rows.length,100);
 assert.deepEqual(JSON.parse(JSON.stringify(rows[0])),{messageId:'5',replySender:'b',sender:'a',
-    body:'text',stamp:'now',nameColor:'#abc',fragmentsJson:'[{"text":"text"}]',badgesJson:'["vip"]'});
+    body:'text',stamp:'now',nameColor:'#abc',noticeType:'',systemMessage:'',noticeColor:'',
+    fragmentsJson:'[{"text":"text"}]',badgesJson:'["vip"]'});
+c.acceptLine(JSON.stringify({type:'message',message_id:'n1',sender:'subber',reply_sender:'',
+    body:'GG!',stamp:'now',notice_type:'resub',system_message:'subber subscribed for 6 months',
+    notice_color:'#9146ff',fragments:[{text:'GG!'}],badges:[]}));
+assert.equal(rows.at(-1).noticeType,'resub');
+assert.equal(rows.at(-1).systemMessage,'subber subscribed for 6 months');
+assert.equal(rows.at(-1).noticeColor,'#9146ff');
 c.selected='beta'; c.changeChannel();
 c.selected='alpha'; c.changeChannel();
 c.acceptLine(msg(106));

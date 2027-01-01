@@ -25,7 +25,12 @@ Item {
     property alias volumePreferences: audioPrefs
     property alias chatMessages: chat.chatMessages
     property alias chatStatus: chat.chatStatus
+    property alias pinnedMessage: chat.pinnedMessage
     property alias ownChannel: chat.ownChannel
+    function pinChatMessage(sender, body, systemMessage, noticeColor) {
+        chat.pinMessage(sender, body, systemMessage, noticeColor, false)
+    }
+    function clearPinnedMessage() { chat.clearPinnedMessage() }
     property alias desiredChat: chat.desiredChat
     property alias toolbarItem: toolbar
     property alias video: playerPane.output

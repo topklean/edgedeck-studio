@@ -20,7 +20,9 @@ MouseArea {
         return text
     }
     property bool replyEnabled: false
+    property bool pinEnabled: false
     signal replyRequested(string messageId, string sender, string snapshot, bool reaction)
+    signal pinRequested(string sender, string snapshot, string systemMessage, string noticeColor)
     property point origin
     property real previousY: 0
     property int axis: 0
@@ -61,7 +63,9 @@ MouseArea {
         // Snapshot: incoming messages, emote loads and list recycling cannot change the selection.
         selection.messageId = message.messageId
         selection.sender = message.senderText
-        selection.snapshot = message.bodyText
+        selection.snapshot = message.bodyText || message.systemMessageText
+        selection.systemMessage = message.systemMessageText || ""
+        selection.noticeColor = message.noticeTypeText ? String(message.noticeAccentColor) : ""
         followTail = false
         selection.open()
         return true
@@ -221,6 +225,8 @@ MouseArea {
         property string messageId: ""
         property string sender: ""
         property string snapshot: ""
+        property string systemMessage: ""
+        property string noticeColor: ""
         property bool copied: false
         onOpened: {
             copied = false
@@ -313,9 +319,11 @@ MouseArea {
             }
             RowLayout {
                 Layout.fillWidth: true
-                visible: gesture.replyEnabled && selection.messageId.length > 0
+                visible: (gesture.replyEnabled && selection.messageId.length > 0) || gesture.pinEnabled
                 Button {
-                    Layout.fillWidth: true; text: gesture.tr("chat.gesture.reply", null, "Répondre")
+                    Layout.fillWidth: true
+                    visible: gesture.replyEnabled && selection.messageId.length > 0
+                    text: gesture.tr("chat.gesture.reply", null, "Répondre")
                     onClicked: {
                         const id = selection.messageId, sender = selection.sender, body = selection.snapshot
                         selection.close()
@@ -323,11 +331,24 @@ MouseArea {
                     }
                 }
                 Button {
-                    Layout.fillWidth: true; text: gesture.tr("chat.gesture.react", null, "Réagir")
+                    Layout.fillWidth: true
+                    visible: gesture.replyEnabled && selection.messageId.length > 0
+                    text: gesture.tr("chat.gesture.react", null, "Réagir")
                     onClicked: {
                         const id = selection.messageId, sender = selection.sender, body = selection.snapshot
                         selection.close()
                         gesture.replyRequested(id, sender, body, true)
+                    }
+                }
+                Button {
+                    Layout.fillWidth: true
+                    visible: gesture.pinEnabled
+                    text: gesture.tr("chat.gesture.pin", null, "Épingler")
+                    onClicked: {
+                        const sender = selection.sender, body = selection.snapshot
+                        const sysMsg = selection.systemMessage, nCol = selection.noticeColor
+                        selection.close()
+                        gesture.pinRequested(sender, body, sysMsg, nCol)
                     }
                 }
             }

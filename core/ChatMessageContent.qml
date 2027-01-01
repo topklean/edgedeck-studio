@@ -6,6 +6,9 @@ Column {
     id: content
     property string messageId: ""
     property string replySenderText: ""
+    property string systemMessageText: ""
+    property string noticeTypeText: ""
+    property color noticeAccentColor: "#9146ff"
     property string senderText: ""
     property string bodyText: ""
     property string stampText: ""
@@ -32,6 +35,17 @@ Column {
     spacing: 2
 
     Text {
+        width: content.width
+        visible: content.systemMessageText.length > 0
+        text: content.systemMessageText
+        textFormat: Text.PlainText
+        color: content.noticeAccentColor
+        font.pixelSize: Math.max(11, content.nameSize)
+        font.bold: true
+        wrapMode: Text.Wrap
+        height: visible ? implicitHeight : 0
+    }
+    Text {
         width: content.width; visible: content.replySenderText.length > 0
         text: "↪ " + content.replySenderText; textFormat: Text.PlainText
         color: content.stampColor; font.pixelSize: content.stampSize; elide: Text.ElideRight
@@ -39,6 +53,8 @@ Column {
     }
     RowLayout {
         width: content.width
+        visible: content.senderText.length > 0 || content.badgeSources.length > 0
+        height: visible ? implicitHeight : 0
         spacing: 4
         Row {
             spacing: 2
@@ -98,6 +114,8 @@ Column {
     Text {
         id: bodyLabel
         width: content.width
+        visible: content.bodyText.length > 0 || content.systemMessageText.length === 0
+        height: visible ? implicitHeight : 0
         textFormat: Text.StyledText
         wrapMode: Text.Wrap
         linkColor: content.linkColor

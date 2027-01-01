@@ -531,16 +531,21 @@ ShellRoot {
                 else if (act === "toggle_studio") root.studioOpen = !root.studioOpen
                 else if (act === "page" && typeof data.pageId === "string" && data.pageId.length > 0) dashboard.choosePage(data.pageId)
             } else if (eventName === "twitch.chat.message" && data && root.chatChannel && String(data.channel || "").toLowerCase() === root.chatChannel.toLowerCase()) {
-                const now = new Date()
-                const hh = String(now.getHours()).padStart(2, "0")
-                const mm = String(now.getMinutes()).padStart(2, "0")
+                const tsVal = Number(data.ts)
+                const msgDate = (Number.isFinite(tsVal) && tsVal > 1000000000000) ? new Date(tsVal) : new Date()
+                const hh = String(msgDate.getHours()).padStart(2, "0")
+                const mm = String(msgDate.getMinutes()).padStart(2, "0")
+                const noticeType = String(data.noticeType || "")
                 messages.append({
                     messageId: String(data.messageId || ""),
                     replySender: String(data.replySender || ""),
-                    sender: String(data.user || "viewer"),
+                    sender: String(data.user || (noticeType ? "" : "viewer")),
                     body: String(data.text || ""),
                     stamp: hh + ":" + mm,
                     nameColor: String(data.color || "#b7a0ff"),
+                    noticeType: noticeType,
+                    systemMessage: String(data.systemMessage || ""),
+                    noticeColor: String(data.noticeColor || ""),
                     fragmentsJson: JSON.stringify(Array.isArray(data.fragments) ? data.fragments : []),
                     badgesJson: JSON.stringify(Array.isArray(data.badges) ? data.badges : [])
                 })
@@ -639,7 +644,7 @@ ShellRoot {
         command:["python3","-u",Quickshell.shellDir+"/backend/chat.py"]
         stdout:SplitParser { onRead:line=>{
             if(root.twitchAccount.changing)return; try{let d=JSON.parse(line);if(d.type==="status"){root.chatStatus=d.message;if(d.channel&&d.channel!==root.chatChannel){messages.clear();root.chatChannel=d.channel}}
-            else if(d.type==="message"){messages.append({messageId:d.message_id||"",replySender:d.reply_sender||"",sender:d.sender,body:d.body,stamp:d.stamp,nameColor:d.color||"#b7a0ff",fragmentsJson:JSON.stringify(d.fragments||[]),badgesJson:JSON.stringify(d.badges||[])});if(messages.count>100)messages.remove(0)}}catch(e){console.warn("EdgeDeck: invalid chat sample")}
+            else if(d.type==="message"){messages.append({messageId:d.message_id||"",replySender:d.reply_sender||"",sender:d.sender,body:d.body,stamp:d.stamp,nameColor:d.color||"#b7a0ff",noticeType:d.notice_type||"",systemMessage:d.system_message||"",noticeColor:d.notice_color||"",fragmentsJson:JSON.stringify(d.fragments||[]),badgesJson:JSON.stringify(d.badges||[])});if(messages.count>100)messages.remove(0)}}catch(e){console.warn("EdgeDeck: invalid chat sample")}
         } }
         onExited:(code,status)=>{if(code!==0)root.chatStatus=i18nService.t("shell.chatStoppedOAuth", null, "Chat arrêté • vérifier l'autorisation OAuth")}
     }

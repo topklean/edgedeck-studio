@@ -42,11 +42,28 @@ QtObject {
     property string chatFor: ""
     property string chatForKey: ""
     property string chatStatus: tr("twitch.chatCtrl.selectChannel", "Sélectionne une chaîne.")
+    property var pinnedMessage: null
     readonly property ListModel chatMessages: ListModel { id: messages }
+
+    function pinMessage(sender, body, systemMessage, noticeColor, isAnnouncement) {
+        const s = String(sender || "").trim()
+        const b = String(body || "").trim()
+        const sys = String(systemMessage || "").trim()
+        if (!s && !b && !sys) return
+        pinnedMessage = {
+            sender: s,
+            body: b,
+            systemMessage: sys,
+            noticeColor: String(noticeColor || ""),
+            announcement: isAnnouncement === true
+        }
+    }
+    function clearPinnedMessage() { pinnedMessage = null }
 
     function changeChannel() {
         const prev = chatFor
         messages.clear()
+        pinnedMessage = null
         chatStatus = tr("shell.chatConnecting", "Connexion au chat…")
         chatFor = ""
         chatForKey = ""
@@ -107,6 +124,9 @@ QtObject {
                     messageId: data.message_id || "", replySender: data.reply_sender || "",
                     sender: data.sender, body: data.body, stamp: data.stamp,
                     nameColor: data.color || fallbackColor,
+                    noticeType: data.notice_type || "",
+                    systemMessage: data.system_message || "",
+                    noticeColor: data.notice_color || "",
                     fragmentsJson: JSON.stringify(data.fragments || []),
                     badgesJson: JSON.stringify(data.badges || [])
                 })
@@ -146,17 +166,26 @@ QtObject {
             const msgDate = (Number.isFinite(tsVal) && tsVal > 1000000000000) ? new Date(tsVal) : new Date()
             const hh = String(msgDate.getHours()).padStart(2, "0")
             const mm = String(msgDate.getMinutes()).padStart(2, "0")
+            const noticeType = String(data.noticeType || "")
+            const systemMessage = String(data.systemMessage || "")
+            const noticeColor = String(data.noticeColor || "")
             messages.append({
                 messageId: String(data.messageId || ""),
                 replySender: String(data.replySender || ""),
-                sender: String(data.user || "viewer"),
+                sender: String(data.user || (noticeType ? "" : "viewer")),
                 body: String(data.text || ""),
                 stamp: hh + ":" + mm,
                 nameColor: String(data.color || controller.fallbackColor),
+                noticeType: noticeType,
+                systemMessage: systemMessage,
+                noticeColor: noticeColor,
                 fragmentsJson: JSON.stringify(Array.isArray(data.fragments) ? data.fragments : []),
                 badgesJson: JSON.stringify(Array.isArray(data.badges) ? data.badges : [])
             })
             if (messages.count > 100) messages.remove(0)
+            if (noticeType === "announcement" && data.historical !== true) {
+                controller.pinMessage(data.user || "", data.text || "", systemMessage, noticeColor, true)
+            }
         }
     }
     readonly property Process worker: Process {
