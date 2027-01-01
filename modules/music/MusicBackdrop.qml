@@ -95,6 +95,7 @@ Item {
         anchors.fill: parent
         visible: backdrop.effectiveMode === "image" && status === Image.Ready
         source: backdrop.effectiveMode === "image" ? backdrop.resolvedImageUrl : ""
+        sourceSize: Qt.size(1280, 720)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: true

@@ -2,6 +2,22 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.32` (2027-01-01)
+
+### Optimisation RAM (`StudioWindow` paresseux), zéro warning QML & packaging natif
+- **Mémoire & chargement paresseux de Studio** :
+  - `shell.qml` : instanciation paresseuse de `StudioWindow` via `Instantiator { active: root.studioOpen }` + minuterie `studioMemoryTrimTimer` (400 ms) à la fermeture.
+  - `desktop/QuickshellNative.h/.cpp` + `desktop/main.cpp` : nouvelle méthode `Quickshell.trimMemory()` (`trimComponentCache()`, `collectGarbage()`, `QPixmapCache::clear()`, `malloc_trim(0)`). Mesuré sur machine cible : **-183 Mo `VmRSS` / -147 Mo `RssAnon`** à la fermeture de Studio, sans fuite à la réouverture.
+  - `sourceSize` bornés sur les images potentiellement haute résolution (`MusicBackdrop.qml`, `MusicPlayerWidget.qml`, `WidgetHost.qml`, `StudioCanvasCatalog.qml`, `PluginActionWidget.qml`, `Obs*Widget.qml`, `StudioProfileAvatar.qml`, `StudioDeviceArtworkDialog.qml`).
+- **Packaging & scripts natifs** :
+  - `scripts/build-all.sh` : script unifié pour compiler `edgedeck-core` + `edgedeck-desktop` (`--fast`, `--release`, `--core-only`, `--desktop-only`, `--clean`).
+  - `launch.sh` : lancement natif par défaut via `desktop/build/edgedeck-desktop` avec `MALLOC_ARENA_MAX=2`, nouvelle option `--tray` / `--no-studio` (`EDGE_STUDIO_OPEN=0`) et repli `--quickshell`.
+  - `studio/StudioWindow.qml` : découverte des plugins via `plugins.list` sur `edgedeck-core` en priorité (sans lancer `plugin_registry.py`).
+  - Documentation mise à jour : `docs/INSTALLATION.md` et `docs/ROADMAP_TENOR.md`.
+- **Propreté QML (0 warning au démarrage sur machine cible)** :
+  - Correction de `MusicService.enabled` override, `Keys` sur `Popup`, binding loops `StudioWindow.globalStore` et `TwitchFavoritesService` (`resolvedFavorites`), `MouseArea` dans `ColumnLayout` (`MusicPlayerWidget`), `undefined` sur `QString` (`StudioCanvasCatalog`) et `Grid` `rows*columns` (`StreamDeckPagesEditor`).
+- **Validation** : build C++ CMake Release, `qmllint`, `qmltestrunner` (`136/136` PASS, `2` SKIP audio), `test_i18n`, `test_streamdeck` (`140`), `test_music_player` (`393`), `test_twitch_chat_controller`, `test_edgedeck_core_poc` (`7/7`), `test_camera` (`15/15`) et recette matérielle réelle (0 warning, -183 Mo à la fermeture Studio) **PASS**.
+
 ## `0.8.31` (2027-01-01)
 
 ### Bascule complète zéro-Python au quotidien (Tenor Core 16 modules + C++/Qt 6 natif)

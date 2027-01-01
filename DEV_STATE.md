@@ -1,17 +1,18 @@
-# État de développement — v0.8.31
+# État de développement — v0.8.32
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.31` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.31` — **bascule complète zéro-Python au quotidien** : `edgedeck-core` (16 modules Tenor : OBS WS v5 complet, chat Twitch IRC, monitoring HAL, plugins registry, DSP SIMD waveforms/LUFS) + `edgedeck-desktop` C++/Qt 6 (`NativeStreamDeckHid` `hidapi-libusb` 250 Hz non-bloquant XL + Stream Deck+, `NativeMusicLibrary` `libsqlite3` asynchrone + miniatures `SHA-256[:24]` Qt 512 px, `Pipewire.qml` *leading-edge throttle* 0 ms, porte V4L2 caméra). **0 processus Python** en fonctionnement quotidien (avec repli par variable d'environnement `EDGE_LEGACY_*=1`).
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.32` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.32` — **optimisation RAM (`StudioWindow` paresseux + `trimMemory()`, -183 Mo à la fermeture), zéro warning QML au démarrage et packaging natif** (`./scripts/build-all.sh`, `./launch.sh` natif avec `--tray` et `MALLOC_ARENA_MAX=2`, registre plugins via `edgedeck-core`).
 
-## Dernier lot livré — Bascule zéro-Python complète (`0.8.31`)
-- **`feat/tenor-full-migration` → `main`** :
-  - `core/edgedeck-core/src/{ObsWsClient,TwitchChatModule,PluginRegistryModule,SystemHalModule,MusicDspModule,MusicLibraryModule,RpcRouter}.tenor`, `desktop/{CMakeLists.txt,main.cpp,QuickshellNative.h,NativeStreamDeckHid.h,NativeStreamDeckHid.cpp,NativeMusicLibrary.h,NativeMusicLibrary.cpp,qml/Quickshell/Services/Pipewire/Pipewire.qml}`, `core/{DashboardCollectors,MusicService}.qml`, `modules/{streamdeck/runtime/StreamDeckRuntime,music/MusicBackendClient,camera/runtime/CameraService,twitch/TwitchChatController}.qml`, `pages/FavoritesPage.qml`, `widgets/WidgetHost.qml`, `shell.qml`.
-  - Validation : `tenorc --emit-ll-only` (16 modules), `qmllint`, `test_edgedeck_core_poc`, `test_i18n`, `test_streamdeck`, `test_camera`, `test_music_player`, `test_twitch_chat_controller` et recette matérielle réelle (0 Python, Stream Deck XL + Plus, OBS, musique) **PASS**.
+## Dernier lot livré — Optimisation RAM, propreté QML & packaging natif (`0.8.32`)
+- **`feat/native-polish-ram` → `main`** :
+  - `shell.qml`, `desktop/{main.cpp,QuickshellNative.h,QuickshellNative.cpp}`, `launch.sh`, `scripts/build-all.sh`, `studio/{StudioWindow,StudioCanvasCatalog,StudioProfileAvatar,StudioDeviceArtworkDialog}.qml`, `core/MusicService.qml`, `modules/{music/MusicBackdrop,twitch/TwitchFavoritesService,streamdeck/StreamDeckPagesEditor}.qml`, `widgets/{MusicPlayerWidget,WidgetHost,PluginActionWidget,ObsFilterWidget,ObsSourceWidget,ObsSceneWidget,ObsMacroWidget}.qml`, `docs/{INSTALLATION,ROADMAP_TENOR}.md`.
+  - Validation : build C++ CMake Release (`538 Ko`, 0 warning), `qmllint`, `qmltestrunner` (`136/136` PASS, `2` SKIP audio), `test_i18n`, `test_streamdeck` (`140`), `test_music_player` (`393`), `test_twitch_chat_controller`, `test_edgedeck_core_poc` (`7/7`), `test_camera` (`15/15`) et recette matérielle réelle (0 warning au démarrage, `-183 Mo VmRSS` / `-147 Mo RssAnon` à la fermeture de Studio) **PASS**.
 
-## Lots précédents — `0.8.30` à `0.8.2`
+## Lots précédents — `0.8.31` à `0.8.2`
+- **`0.8.31`** : bascule complète zéro-Python au quotidien (`edgedeck-core` 16 modules Tenor : OBS WS v5 complet, chat Twitch IRC, monitoring HAL, plugins registry, DSP SIMD waveforms/LUFS + `edgedeck-desktop` C++/Qt 6 : `NativeStreamDeckHid` `hidapi-libusb` 250 Hz XL + Plus, `NativeMusicLibrary` `libsqlite3` asynchrone + miniatures `SHA-256[:24]` Qt 512 px, `Pipewire.qml` *leading-edge throttle* 0 ms, porte V4L2 caméra). **0 processus Python** au quotidien.
 - **`0.8.30`** : Web Deck PWA interactif 4 onglets (`/deck`) avec pilotage distant (`deck.command`, `core.webdeckInfo`, opt-in LAN `EDGE_WEBDECK_LAN=1`), lanceur **Ouvrir /deck ↗** dans Studio (`GlobalSettings.qml`, EN/FR), acceptation Elgato `VID 0x0fd9` et `--skip-ddc` par défaut (`device_probe.py`).
 - **`0.8.29`** : socle Tenor `edgedeck-core` (14 modules) + hôte natif Qt 6 `edgedeck-desktop` sans Quickshell (tray natif `QSystemTrayIcon`, VU-mètres `libpipewire-0.3` dBFS, HID `libhidapi`, swipe flick fluide sans freeze, monitoring complet `hal.monitor.sample`, volume musical perceptuel, mini-lecteur Bibliothèque Lot C).
 - **`0.8.28`** : Roadmap Tenor Jalon 0 POC Go/No-Go validé GO (`core/edgedeck-core/` : daemon natif Tenor WebSocket JSON-RPC + Météo + OBS WS v5 + plugins M07 sandboxés `TenorScriptEngine`).

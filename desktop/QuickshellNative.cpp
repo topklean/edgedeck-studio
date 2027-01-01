@@ -1,8 +1,12 @@
 #include "QuickshellNative.h"
 
 #include <QDir>
+#include <QPixmapCache>
 #include <QProcessEnvironment>
 #include <QSaveFile>
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
 
 QuickshellSingleton::QuickshellSingleton(const QString &rootDir, QObject *parent)
     : QObject(parent), m_rootDir(rootDir) {
@@ -55,6 +59,17 @@ void QuickshellSingleton::bindWindowToScreen(QWindow *win, QObject *screenWrappe
     if (fullscreen) {
         win->showFullScreen();
     }
+}
+
+void QuickshellSingleton::trimMemory() {
+    if (m_engine) {
+        m_engine->trimComponentCache();
+        m_engine->collectGarbage();
+    }
+    QPixmapCache::clear();
+#ifdef __GLIBC__
+    malloc_trim(0);
+#endif
 }
 
 void NativeSplitParser::feed(const QByteArray &chunk) {

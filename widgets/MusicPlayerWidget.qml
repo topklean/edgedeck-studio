@@ -1104,28 +1104,33 @@ Design.EdgeSurface {
                             Layout.fillWidth: true
                             spacing: 8
 
-                            ColumnLayout {
+                            Item {
                                 Layout.fillWidth: true
-                                spacing: 1
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: root.preview ? "Bibliothèque" : (root.currentPlaylistName || "Playlist")
-                                    color: root.theme.text
-                                    opacity: 0.92
-                                    font.pixelSize: 16
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                    textFormat: Text.PlainText
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: root.preview
-                                        ? "4 pistes"
-                                        : MusicLogic.formatPlaylistMeta(root.totalTracksCount > 0 ? root.totalTracksCount : root.tracks.length, root.currentPlaylistDuration, "")
-                                    color: root.theme.muted
-                                    font.pixelSize: 11
-                                    elide: Text.ElideRight
-                                    textFormat: Text.PlainText
+                                implicitHeight: stdHeaderCol.implicitHeight
+                                ColumnLayout {
+                                    id: stdHeaderCol
+                                    anchors.fill: parent
+                                    spacing: 1
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: root.preview ? "Bibliothèque" : (root.currentPlaylistName || "Playlist")
+                                        color: root.theme.text
+                                        opacity: 0.92
+                                        font.pixelSize: 16
+                                        font.bold: true
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: root.preview
+                                            ? "4 pistes"
+                                            : MusicLogic.formatPlaylistMeta(root.totalTracksCount > 0 ? root.totalTracksCount : root.tracks.length, root.currentPlaylistDuration, "")
+                                        color: root.theme.muted
+                                        font.pixelSize: 11
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
                                 }
                                 MouseArea {
                                     visible: !playlistPane.showSidebar
@@ -1972,6 +1977,7 @@ Design.EdgeSurface {
                                         Image {
                                             anchors.fill: parent
                                             source: root.currentCoverUrl
+                                            sourceSize: Qt.size(96, 96)
                                             fillMode: Image.PreserveAspectCrop
                                             asynchronous: true
                                             visible: status === Image.Ready

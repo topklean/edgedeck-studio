@@ -224,6 +224,7 @@ Popup {
                                         Image {
                                             anchors.fill: parent; anchors.margins: 8
                                             source: String(resCard.modelData.thumbUrl || resCard.modelData.imageUrl || "")
+                                            sourceSize: Qt.size(320, 240)
                                             fillMode: Image.PreserveAspectFit
                                             asynchronous: true
                                             smooth: true

@@ -8,28 +8,27 @@ TwitchFavoritesState {
     id: service
     script: Quickshell.shellDir + "/backend/native_favorites.py"
     profileScript: Quickshell.shellDir + "/backend/favorite_profiles.py"
-    property var accountServices: ({})
-    property var serviceComponent: null
+    property var _cache: ({ comp: null, map: {} })
     function forAccount(id) {
         if (typeof id !== "string" || !/^[0-9]{1,32}$/.test(id)) return service
         if (accountId === id) return service
-        if (Object.prototype.hasOwnProperty.call(accountServices, id) && accountServices[id])
-            return accountServices[id]
-        if (!serviceComponent)
-            serviceComponent = Qt.createComponent(Qt.resolvedUrl("TwitchFavoritesService.qml"))
-        if (!serviceComponent || serviceComponent.status !== Component.Ready) return service
-        const instance = serviceComponent.createObject(service, { accountId: id, i18n: Qt.binding(() => service.i18n) })
+        if (Object.prototype.hasOwnProperty.call(_cache.map, id) && _cache.map[id])
+            return _cache.map[id]
+        if (!_cache.comp)
+            _cache.comp = Qt.createComponent(Qt.resolvedUrl("TwitchFavoritesService.qml"))
+        if (!_cache.comp || _cache.comp.status !== Component.Ready) return service
+        const instance = _cache.comp.createObject(service, { accountId: id, i18n: Qt.binding(() => service.i18n) })
         if (!instance) return service
-        accountServices[id] = instance
+        _cache.map[id] = instance
         return instance
     }
     function reloadAllForProfile() {
-        const keys = Object.keys(accountServices || ({}))
+        const keys = Object.keys(_cache.map || ({}))
         for (let i = 0; i < keys.length; ++i) {
-            const inst = accountServices[keys[i]]
+            const inst = _cache.map[keys[i]]
             if (inst && typeof inst.destroy === "function") inst.destroy()
         }
-        accountServices = ({})
+        _cache.map = ({})
         loaded = false
         channels = []
         profiles = ({})

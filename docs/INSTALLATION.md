@@ -15,7 +15,7 @@ done
 
 ## Depuis GitHub
 
-Le dépôt de référence est `https://github.com/topklean/edgedeck-studio.git`. `VERSION` indique `0.8.0`. Vérifier le [statut courant](../DEV_STATE.md) avant utilisation. Une configuration provenant de la branche Waveform nécessite une copie compatible sans le type `audio_waveform` ; conserver son original (voir [dépannage](TROUBLESHOOTING.md#dashboard-vide-après-changement-de-branche)).
+Le dépôt de référence est `https://github.com/topklean/edgedeck-studio.git`. Vérifier `VERSION` et le [statut courant](../DEV_STATE.md) avant utilisation. Une configuration provenant de la branche Waveform nécessite une copie compatible sans le type `audio_waveform` ; conserver son original (voir [dépannage](TROUBLESHOOTING.md#dashboard-vide-après-changement-de-branche)).
 
 Première récupération, depuis le dossier parent choisi :
 
@@ -35,47 +35,50 @@ git rev-parse HEAD
 git pull --ff-only origin main
 ```
 
-Après vérification des dépendances ci-dessous :
+## Compilation et lancement natif (recommandé, sans Quickshell ni Python au quotidien)
+
+EdgeDeck Studio fonctionne désormais avec son hôte natif Qt 6/C++ (`desktop/build/edgedeck-desktop`) et son daemon Tenor (`core/bin/edgedeck-core`), avec **0 processus Python** en fonctionnement quotidien.
+
+### Dépendances système (Arch Linux)
 
 ```bash
-EDGE_OUTPUT=DP-3 EDGE_STUDIO_OUTPUT=DP-1 EDGE_STUDIO_OPEN=1 ./launch.sh
+sudo pacman -Syu --needed cmake pkgconf base-devel qt6-base qt6-declarative qt6-multimedia qt6-svg qt6-websockets hidapi pipewire sqlite
 ```
 
-Adapter les noms de sorties aux écrans réels. Une configuration neuve contient une page vide ; ajouter les widgets dans Studio. Ne pas lancer deux versions en parallèle. Les ZIP de release sont facultatifs ; pour une ancienne archive, respecter ses instructions historiques. Avant essai, sauvegarder également les favoris locaux si nécessaire (voir [configuration](CONFIGURATION.md)) sans partager de données privées ou de jetons OAuth.
-
-Première installation Arch uniquement (commande héritée de la version précédente, à vérifier selon les paquets disponibles sur le poste) :
-
-```bash
-sudo pacman -Syu --needed quickshell qt6-multimedia qt6-svg pyside6 streamlink python-websockets python-pillow
-```
-
-- `python-pillow` (recommandé) : utilisé pour le redimensionnement et le **détourage automatique** (suppression du fond uni) des visuels de périphériques téléchargés dans le bandeau de *Pages et widgets*, ainsi que pour le rendu matériel Stream Deck.
+- `streamlink` (optionnel) : requis uniquement pour la lecture vidéo Twitch en direct.
 - `wtype` (optionnel sous Wayland : Niri/Hyprland/Sway) ou `xdotool` (X11) : requis uniquement pour les widgets système *Raccourci clavier* et *Saisie de texte*.
+- Outils optionnels : `smartmontools`, `iputils`, `bind`, `iw`, `iproute2`, `nvidia-smi`, `Docker`/`Podman`/`libvirt` selon les métriques souhaitées. Ne pas exécuter EdgeDeck en root.
 
-Qt Multimedia 6.10+ requis pour les profils de latence. L'environnement cible rapporté utilise Quickshell 0.3.2 et Qt 6.12.1. Si Quickshell signale une divergence de version de Qt, traiter séparément ce problème de compatibilité des paquets ; ne pas rétrograder le système pour un bug QML. Sur le poste rapporté, paquet officiel `extra/quickshell` 0.3.2-1 compilé avec Qt 6.12.0, système Qt 6.12.1. Vérifier la disponibilité d’une reconstruction officielle et effectuer les mises à jour complètes Arch (`pacman -Syu`) lors d’une fenêtre adaptée. Si nécessaire, reconstruire le paquet officiel selon la procédure Arch, indépendamment du projet ; ne pas masquer l’avertissement. Noctalia partage potentiellement le même binaire. Aucune action système automatisée. Outils optionnels : smartmontools, iputils, bind, iw, iproute2, nvidia-smi, Docker/Podman/libvirt selon les métriques souhaitées. Ne pas exécuter EdgeDeck en root.
+### Compilation unifiée (`edgedeck-core` + `edgedeck-desktop`)
 
-## Support Elgato Stream Deck (optionnel, Arch Linux)
+```bash
+./scripts/build-all.sh           # build rapide (dev)
+# ou pour un build optimisé (-O3 + compress) :
+./scripts/build-all.sh --release
+```
 
-EdgeDeck Studio intègre nativement les **Elgato Stream Deck** (**Mini 3×2**, **Original / MK.2 5×3**, **XL 8×4**, **Neo 4×2**, **Stream Deck+ 4×2 + 4 molettes + bande tactile 800×100**). Le **mode virtuel Studio** (onglet *Périphériques* → *Ajouter virtuel*) fonctionne immédiatement **sans aucune dépendance supplémentaire**.
+### Lancement
+
+```bash
+# Lance automatiquement desktop/build/edgedeck-desktop (avec MALLOC_ARENA_MAX=2) :
+./launch.sh
+
+# Démarrage discret dans le tray sans ouvrir la fenêtre Studio (~250–350 Mo RAM économisés) :
+./launch.sh --tray
+
+# Repli historique Quickshell (si besoin) :
+./launch.sh --quickshell
+```
+
+Adapter les noms de sorties aux écrans réels via `EDGE_OUTPUT` / `EDGE_STUDIO_OUTPUT` si nécessaire. Une configuration neuve contient une page vide ; ajouter les widgets dans Studio. Ne pas lancer deux versions en parallèle. Avant essai, sauvegarder également les favoris locaux si nécessaire (voir [configuration](CONFIGURATION.md)) sans partager de données privées ou de jetons OAuth.
+
+## Support Elgato Stream Deck (Arch Linux)
+
+EdgeDeck Studio pilote nativement en C++ (`hidapi-libusb` + `Qt6::Svg`, sans venv Python ni Pillow) les **Elgato Stream Deck** (**Mini 3×2**, **Original / MK.2 5×3**, **XL 8×4**, **Neo 4×2**, **Stream Deck+ 4×2 + 4 molettes + bande tactile 800×100**). Le **mode virtuel Studio** (onglet *Périphériques* → *Ajouter virtuel*) fonctionne immédiatement **sans aucune dépendance supplémentaire**.
 
 Pour connecter un **boîtier USB physique** sous Arch Linux (aucune modification système n'est faite automatiquement par EdgeDeck) :
 
-### 1. Dépendances système (HID + rendu d'icônes SVG/PNG)
-
-```bash
-sudo pacman -Syu --needed hidapi python-pillow librsvg
-```
-
-### 2. Bibliothèque Python `streamdeck` dans un environnement virtuel dédié (recommandé)
-
-EdgeDeck Studio détecte automatiquement le venv `~/.local/share/edge-deck-studio/streamdeck-venv` (ou la variable `EDGE_STREAMDECK_PYTHON`) sans polluer le Python système :
-
-```bash
-python -m venv ~/.local/share/edge-deck-studio/streamdeck-venv
-~/.local/share/edge-deck-studio/streamdeck-venv/bin/pip install --upgrade pip streamdeck pillow
-```
-
-### 3. Règle udev pour l'accès USB sans root
+### 1. Règle udev pour l'accès USB sans root
 
 Créer le fichier `/etc/udev/rules.d/50-elgato.rules` :
 
