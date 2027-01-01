@@ -2,6 +2,18 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.41` (2027-01-02)
+
+### Sélecteur de couleur visuel universel, Thèmes v2 & boîtes de dialogue déplaçables
+- **Sélecteur de couleur visuel partagé (`studio/ColorPickerLogic.js`, `studio/StudioColorPickerPopup.qml`, `studio/StudioColorField.qml`)** :
+  - Sélecteur HSV interactif natif Qt 6 (carré Saturation/Luminosité souris & tactile, barre de Teinte 0–360°, aperçu Avant/Après, pastilles rapides, saisie `#RRGGBB`, bouton reset optionnel), compatible thèmes sombres/clairs et zoom `win.uiScale`.
+  - Déployé sur **les 7 écrans (25 champs de couleur)** : `StudioThemeEditorDialog.qml`, `MonitorProperties.qml`, `StudioGroupFrameProperties.qml`, `StudioMusicPlayerProperties.qml`, `StudioPluginActionProperties.qml`, `StreamDeckPagesEditor.qml` (touches & molette) et `StudioMacroNodeCanvas.qml` (cadres de macro).
+- **Thèmes v2 (`core/ThemeSchema.js`, `core/DashboardStore.qml`, `core/DeckCanvas.qml`, `studio/StudioThemeSettings.qml`, `studio/StudioThemeEditorDialog.qml`)** :
+  - Ajout optionnel dans le JSON des thèmes de : couleurs sémantiques (`success`, `warning`, `danger`, `live`), fond dégradé optionnel sur le Deck (`bgGradient`), et préréglage de style facultatif (`preset`) appliqué uniquement en mode opt-in (*« Appliquer aussi le style du thème »*).
+- **Boîtes de dialogue centrées à l’ouverture & déplaçables (`studio/StudioDialogDragHandle.qml`, `core/DeletionDialog.qml`)** :
+  - Composant partagé `StudioDialogDragHandle.qml` (centrage auto à chaque ouverture, drag multi-zoom borné dans la fenêtre, double-clic pour recentrer) déployé sur **les 13 boîtes de dialogue statiques** (`StudioColorPickerPopup`, `StudioThemeEditorDialog`, `StudioProfileDialog`, `StudioProfileTransferDialog`, `StudioPageIconDialog`, `StudioAppPickerDialog`, `StudioDeviceArtworkDialog`, `favoriteManager`, `resetDialog`, `resetGlobalsDialog`, `disconnectDialog`, `youtubeDisconnectDialog` + `core/DeletionDialog` autonome).
+- **Validation** : `tests/test_draggable_dialogs.js` (`26`), `tests/test_color_picker.js` (`32`), `tests/test_themes.js` (`89`), `tests/test_layout.js` (`54 623`), `tests/test_studio_theme.js` (`544`), `tests/test_design_system.js` (`7 671`), `tests/test_extended_appearance.js` (`18 606`), `tests/test_studio_minimal.js` (`3 340`), `tests/test_profiles_ui.js` (`104`), `tests/test_streamdeck.js` (`158`), `tests/test_group_frame.py` (`4/4`), `tests/test_i18n.js` (EN/FR), `qmllint` et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP) **PASS** ; essai utilisateur sur machine cible validé.
+
 ## `0.8.40` (2027-01-01)
 
 ### Catalogue de 16 thèmes intégrés, détection clair/sombre par luminance & thèmes personnalisés JSON

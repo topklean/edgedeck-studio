@@ -1,30 +1,20 @@
-# État de développement — v0.8.40
+# État de développement — v0.8.41
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.40` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.40` — **16 thèmes intégrés (dont 8 thèmes populaires), détection clair/sombre par luminance & thèmes personnalisés JSON (éditeur visuel WCAG + import/export Studio)**.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.41` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.41` — **sélecteur de couleur visuel universel (7 écrans / 25 champs), Thèmes v2 (sémantique, dégradé Deck, préréglages opt-in) & 13 boîtes de dialogue centrées à l’ouverture et déplaçables**.
 
-## Travail en cours — Branche `feat/themes-v2-colorpicker` (worktree `.worktrees/themes-v2-colorpicker`)
-- **Sélecteur de couleur visuel universel (`studio/ColorPickerLogic.js`, `studio/StudioColorPickerPopup.qml`, `studio/StudioColorField.qml`)** :
-  - Sélecteur HSV interactif partagé (carré Saturation/Luminosité + barre Teinte 0–360° + aperçu Avant/Après + pastilles rapides + saisie `#RRGGBB` + reset optionnel), compatible zoom `uiScale` et thèmes sombres/clairs.
-  - Déployé sur **les 7 écrans (25 champs de couleur)** : `StudioThemeEditorDialog.qml`, `MonitorProperties.qml`, `StudioGroupFrameProperties.qml`, `StudioMusicPlayerProperties.qml`, `StudioPluginActionProperties.qml`, `StreamDeckPagesEditor.qml` (touches + molette) et `StudioMacroNodeCanvas.qml` (cadres de macro).
-- **Thèmes v2 (`core/ThemeSchema.js`, `core/DashboardStore.qml`, `core/DeckCanvas.qml`, `studio/StudioThemeSettings.qml`, `studio/StudioThemeEditorDialog.qml`)** :
-  - Couleurs sémantiques optionnelles (`success`, `warning`, `danger`, `live`), fond dégradé optionnel sur le Deck (`bgGradient`), et préréglages de style facultatifs (`preset`) appliqués uniquement en mode opt-in (*« Appliquer aussi le style du thème »*).
-  - Localisation complète EN/FR (`i18n/en.js`, `i18n/fr.js`).
-- **Boîtes de dialogue centrées à l’ouverture & déplaçables (`studio/StudioDialogDragHandle.qml`, `core/DeletionDialog.qml`)** :
-  - Composant partagé `StudioDialogDragHandle.qml` (centrage auto à `onAboutToShow`, drag multi-zoom borné dans l’overlay, double-clic recentre) déployé sur **les 13 dialogues statiques** (`StudioColorPickerPopup`, `StudioThemeEditorDialog`, `StudioProfileDialog`, `StudioProfileTransferDialog`, `StudioPageIconDialog`, `StudioAppPickerDialog`, `StudioDeviceArtworkDialog`, `favoriteManager`, `resetDialog`, `resetGlobalsDialog`, `disconnectDialog`, `youtubeDisconnectDialog` + `core/DeletionDialog` autonome).
+## Dernier lot livré — Sélecteur de couleur visuel, Thèmes v2 & dialogues déplaçables (`0.8.41`)
+- **`feat/themes-v2-colorpicker` → `main`** :
+  - **Sélecteur de couleur visuel universel (`studio/ColorPickerLogic.js`, `studio/StudioColorPickerPopup.qml`, `studio/StudioColorField.qml`)** : sélecteur HSV partagé (carré SV + barre Teinte + Avant/Après + pastilles + `#RRGGBB` + reset) déployé sur les 7 écrans (`StudioThemeEditorDialog`, `MonitorProperties`, `StudioGroupFrameProperties`, `StudioMusicPlayerProperties`, `StudioPluginActionProperties`, `StreamDeckPagesEditor`, `StudioMacroNodeCanvas`).
+  - **Thèmes v2 (`core/ThemeSchema.js`, `core/DashboardStore.qml`, `core/DeckCanvas.qml`, `studio/StudioThemeSettings.qml`, `studio/StudioThemeEditorDialog.qml`)** : couleurs sémantiques, fond dégradé Deck (`bgGradient`), préréglages de style opt-in (`preset`), localisation EN/FR complète.
+  - **Boîtes de dialogue centrées à l’ouverture & déplaçables (`studio/StudioDialogDragHandle.qml`, `core/DeletionDialog.qml`)** : centrage auto à `onAboutToShow`, drag multi-zoom borné, double-clic recentre sur les 13 dialogues statiques.
+  - **Validation** : `test_draggable_dialogs.js` (`26`), `test_color_picker.js` (`32`), `test_themes.js` (`89`), `test_layout.js` (`54 623`), `test_studio_theme.js` (`544`), `test_design_system.js` (`7 671`), `test_extended_appearance.js` (`18 606`), `test_studio_minimal.js` (`3 340`), `test_profiles_ui.js` (`104`), `test_streamdeck.js` (`158`), `test_group_frame.py` (`4/4`), `test_i18n.js`, `qmllint` (`0` erreur) et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP) **PASS**.
 
-## Dernier lot livré — Catalogue de 16 thèmes & thèmes personnalisés JSON (`0.8.40`)
-- **`feat/themes-catalog-json` → `main`** :
-  - **Catalogue enrichi (`core/LayoutCatalog.js`, `studio/StudioPalette.js`)** : +8 thèmes populaires en fin de liste (indices `0..7` historiques préservés) : *Dracula*, *Tokyo Night*, *One Dark Pro*, *Rosé Pine*, *Kanagawa*, *Catppuccin Latte*, *Rosé Pine Dawn*, *GitHub Light* (`16` thèmes Deck intégrés + *Studio Minimal* = `17` choix Studio).
-  - **Détection clair/sombre par luminance (`design/Tokens.js`, `core/ThemeSchema.js`)** : `Tokens.isLightTheme()` remplace le test en dur `Arctic Light` pour sélectionner automatiquement les icônes sombres sur tous les thèmes clairs (intégrés et personnalisés).
-  - **Thèmes personnalisés JSON zéro-Python (`core/ThemeSchema.js`, `core/CustomThemesStore.qml`, `core/LayoutOptions.js`, `core/DashboardStore.qml`, `core/DeckSecondaryStore.qml`)** : stockage atomique dans `<configRoot>/themes.json` via `FileView`, rétro-compatibilité schéma 1 (`themeIndex` + `globalSettings.themeId`), propagation multi-écran et suivi Studio (`studio/StudioTheme.qml`).
-  - **UI Studio (`studio/StudioThemeSettings.qml`, `studio/StudioThemeEditorDialog.qml`)** : création/duplication, édition visuelle des 9 rôles avec aperçu live et ratio de contraste WCAG, import/export `.json` via `FileBrowserService`, suppression confirmée, localisation EN/FR complète (`i18n/en.js`, `i18n/fr.js`).
-  - **Validation** : `test_themes.js` (`81`), `test_studio_theme.js` (`544` états / `17` palettes WCAG), `test_layout.js` (`136` kinds), `test_design_system.js` (`7 665`), `test_extended_appearance.js` (`18 606`), `test_studio_minimal.js` (`3 340`), `test_profiles_ui.js` (`104`), `test_i18n.js`, `qmllint` (`0` erreur) et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP, `1 440` combinaisons dans `tst_StudioTheme.qml`) **PASS** ; recette sur machine cible validée par l’utilisateur.
-
-## Lots précédents — `0.8.39` à `0.8.2`
+## Lots précédents — `0.8.40` à `0.8.2`
+- **`0.8.40`** : catalogue de 16 thèmes intégrés (+8 thèmes populaires), détection clair/sombre par luminance (`Tokens.isLightTheme`) & thèmes personnalisés JSON zéro-Python (`CustomThemesStore.qml`, `ThemeSchema.js`, `StudioThemeEditorDialog.qml`).
 - **`0.8.39`** : focus clavier Wayland `OnDemand` sur le Deck plein écran (`NativeLayerShell.cpp`, `shell.qml`), reprise de session musicale au démarrage (`updatedAt`) & directive permanente d’analyse vérifiée (`0.0–1.0` + effets de bord).
 - **`0.8.38`** : framework HAL Monitoring multiplateforme (5 providers OS natifs Tenor : Linux, Windows, macOS, BSD, Android) & filtrage automatique par OS dans la galerie et l'inspecteur (`hal.monitor.capabilities`).
 - **`0.8.37`** : Monitoring HAL v2 (94 sondes Linux multi-sources, processus temps réel `top_cpu`/`top_ram`, courbes vivantes `stamp`, dédoublonnage multi-NVMe `hwmonN`) & inspecteur de Monitoring homogène.
