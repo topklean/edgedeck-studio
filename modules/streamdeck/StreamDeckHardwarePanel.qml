@@ -14,6 +14,7 @@ ColumnLayout {
     property var i18n: null
     property var device: null
     property var workerStatus: ({ available: false, missing: [], udevWarning: false, error: "" })
+    property string sdSubTab: "hardware"
 
     signal renameRequested(string serial, string label)
     signal brightnessChanged(string serial, int brightness)
@@ -85,9 +86,44 @@ ColumnLayout {
         }
     }
 
+    // Option A: pill sub-tabs bar for Stream Deck details
+    Rectangle {
+        objectName: "sdSubTabsBar"
+        Layout.fillWidth: true
+        implicitHeight: sdTabsRow.implicitHeight + 12
+        radius: 10
+        color: panel.colors.panel
+        border.width: 1
+        border.color: panel.colors.border
+
+        RowLayout {
+            id: sdTabsRow
+            anchors.fill: parent
+            anchors.margins: 6
+            spacing: 6
+
+            Repeater {
+                model: [
+                    { key: "hardware", label: panel.tr("streamdeck.tab.hardware", null, "Matériel & Profil") },
+                    { key: "diagnostic", label: panel.tr("streamdeck.tab.diagnostic", null, "Diagnostic") }
+                ]
+                delegate: Studio.StudioButton {
+                    required property var modelData
+                    objectName: "sdSubTab_" + modelData.key
+                    Layout.fillWidth: true
+                    implicitHeight: 34
+                    text: modelData.label
+                    highlighted: panel.sdSubTab === modelData.key
+                    onClicked: panel.sdSubTab = modelData.key
+                }
+            }
+        }
+    }
+
     // Hardware settings card
     Design.EdgeSurface {
         Layout.fillWidth: true
+        visible: panel.sdSubTab === "hardware"
         implicitHeight: settingsCol.implicitHeight + 24
         radius: Tokens.cardRadius
         color: panel.colors.panel
@@ -209,6 +245,7 @@ ColumnLayout {
     Design.EdgeSurface {
         id: diagSurface
         Layout.fillWidth: true
+        visible: panel.sdSubTab === "diagnostic"
         readonly property bool hasMissing: panel.workerStatus && Array.isArray(panel.workerStatus.missing) && panel.workerStatus.missing.length > 0
         readonly property bool hasUdev: !!(panel.workerStatus && panel.workerStatus.udevWarning)
         implicitHeight: diagCol.implicitHeight + 24

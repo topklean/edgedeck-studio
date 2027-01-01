@@ -46,6 +46,11 @@ Item {
     property string cameraObsPreviewImageData: ""
     property bool cameraObsConnected: false
     property string selectedCameraId: ""
+    property string displaySubTab: "deck"
+    onSelectedIsEdgeChanged: {
+        if (!selectedIsEdge && (displaySubTab === "display" || displaySubTab === "hardware"))
+            displaySubTab = "deck"
+    }
     property var camRescanReal: null
     property var camAcquirePreviewReal: null
     property var camReleasePreviewReal: null
@@ -593,8 +598,12 @@ Item {
                         enabled: page.scanAvailable && !page.probeBusy
                         tip: page.probeBusy ? page.tr("devices.scanBusy", null, "Opération en cours…")
                             : page.probeResult ? page.tr("devices.scanRescan", null, "Relancer le scan détaillé")
-                            : page.tr("devices.scanRun", null, "Scanner les écrans")
-                        onClicked: page.requestScan()
+                            : page.tr("devices.scanRun", null, "Scanner tous les périphériques")
+                        onClicked: {
+                            page.requestScan()
+                            if (typeof page.sdRescanReal === "function") page.sdRescanReal()
+                            if (typeof page.camRescanReal === "function") page.camRescanReal()
+                        }
                     }
                     QuickActionButton {
                         objectName: "quickPreferredMode"
@@ -633,26 +642,6 @@ Item {
                     }
                 }
 
-                SectionRule {}
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-                    Text {
-                        Layout.fillWidth: true
-                        text: page.tr("devices.detectedHeading", null, "ÉCRANS DÉTECTÉS")
-                        color: page.colors.muted
-                        font.pixelSize: 11
-                        font.bold: true
-                        Layout.leftMargin: 2
-                    }
-                    StatusBadge {
-                        visible: page.activeDeckCount > 0
-                        label: page.trn("devices.deckCount", page.activeDeckCount, null, "{count} Deck", "{count} Decks")
-                        tone: "accent"
-                    }
-                }
-
                 ScrollView {
                     id: devicesListScroll
                     objectName: "devicesLeftListScroll"
@@ -664,16 +653,75 @@ Item {
 
                     ColumnLayout {
                         width: Math.max(0, devicesListScroll.availableWidth - 6)
-                        spacing: 8
+                        spacing: 12
 
-                        Text {
+                        // Group card 1: Displays & Decks (GlobalSettings card style)
+                        Rectangle {
+                            objectName: "devicesNavGroupScreens"
                             Layout.fillWidth: true
-                            visible: !page.inventory.rows.length
-                            text: page.tr("devices.noQtDisplay", null, "Aucun écran détecté par Qt.")
-                            color: page.colors.muted
-                            font.pixelSize: 12
-                            wrapMode: Text.Wrap
-                        }
+                            implicitHeight: screensGroupCol.implicitHeight + 16
+                            radius: 10
+                            color: page.colors.bg
+                            border.width: 1
+                            border.color: (!page.selectedStreamDeckDevice && !page.selectedCameraDevice) ? page.colors.accent : page.colors.border
+
+                            ColumnLayout {
+                                id: screensGroupCol
+                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                                spacing: 8
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 4
+                                    Layout.rightMargin: 4
+                                    spacing: 6
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: page.tr("devices.detectedHeading", null, "ÉCRANS DÉTECTÉS").toUpperCase()
+                                        color: page.colors.accentText
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                        font.letterSpacing: 0.7
+                                        textFormat: Text.PlainText
+                                    }
+                                    StatusBadge {
+                                        visible: page.activeDeckCount > 0
+                                        label: page.trn("devices.deckCount", page.activeDeckCount, null, "{count} Deck", "{count} Decks")
+                                        tone: "accent"
+                                    }
+                                    Rectangle {
+                                        implicitWidth: 22
+                                        implicitHeight: 18
+                                        radius: 9
+                                        color: page.colors.surface
+                                        border.width: 1
+                                        border.color: page.colors.border
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: String(page.inventory.rows.length)
+                                            color: page.colors.muted
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    height: 1
+                                    color: page.colors.border
+                                    opacity: 0.65
+                                }
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    visible: !page.inventory.rows.length
+                                    text: page.tr("devices.noQtDisplay", null, "Aucun écran détecté par Qt.")
+                                    color: page.colors.muted
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                }
 
                         Repeater {
                             model: page.inventory.rows
@@ -1001,6 +1049,8 @@ Item {
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
                         }
+                            }
+                        }
 
                         StreamDeckUI.StreamDeckDevicesSection {
                             Layout.fillWidth: true
@@ -1269,6 +1319,50 @@ Item {
                 }
             }
 
+            // Option A: pill sub-tabs bar for Display details
+            Rectangle {
+                objectName: "displaySubTabsBar"
+                Layout.fillWidth: true
+                implicitHeight: displayTabsRow.implicitHeight + 12
+                radius: 10
+                color: page.colors.panel
+                border.width: 1
+                border.color: page.colors.border
+
+                RowLayout {
+                    id: displayTabsRow
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    spacing: 6
+
+                    Repeater {
+                        model: page.selectedIsEdge
+                            ? [
+                                { key: "deck", label: page.tr("devices.tab.deck", null, "Deck & Espace") },
+                                { key: "display", label: page.tr("devices.tab.display", null, "Affichage") },
+                                { key: "hardware", label: page.tr("devices.tab.hardware", null, "Matériel (DDC/CI)") },
+                                { key: "specs", label: page.tr("devices.tab.specs", null, "Fiche & Diagnostic") }
+                              ]
+                            : [
+                                { key: "deck", label: page.tr("devices.tab.deck", null, "Deck & Espace") },
+                                { key: "specs", label: page.tr("devices.tab.specs", null, "Fiche & Diagnostic") }
+                              ]
+                        delegate: Studio.StudioButton {
+                            required property var modelData
+                            objectName: "displaySubTab_" + modelData.key
+                            Layout.fillWidth: true
+                            implicitHeight: 34
+                            text: modelData.label
+                            highlighted: page.displaySubTab === modelData.key
+                            onClicked: {
+                                page.displaySubTab = modelData.key
+                                viewport.contentY = 0
+                            }
+                        }
+                    }
+                }
+            }
+
             Flickable {
                 id: viewport
                 objectName: "devicesViewport"
@@ -1331,6 +1425,7 @@ Item {
                     // SECTION 1: Contextual Deck Mode (parallel multi-Deck inside active profile) & adaptive grid
                     SectionCard {
                         objectName: "sectionDeckMode"
+                        visible: page.displaySubTab === "deck"
                         title: page.tr("devices.sectionDeckTitle", null, "Mode Deck & Espace d’affichage")
                         subtitle: (page.activeProfileName ? page.tr("devices.sectionDeckProfilePrefix", { name: page.activeProfileName }, "Profil « " + page.activeProfileName + " » · ") : "")
                                   + page.tr("devices.sectionDeckSubtitle", null, "activation indépendante de cet écran (plusieurs Decks possibles en parallèle)")
@@ -1550,7 +1645,7 @@ Item {
                     // SECTION 2: Real Display settings (compositor — contextual to verified XENEON EDGE)
                     SectionCard {
                         objectName: "sectionDisplay"
-                        visible: page.selectedIsEdge
+                        visible: page.selectedIsEdge && page.displaySubTab === "display"
                         title: page.tr("devices.sectionDisplayTitle", null, "Affichage réel")
                         subtitle: page.display ? page.tr("devices.sectionDisplaySubtitleBackend", { backend: page.display.backend || page.tr("devices.probeCompositor", null, "Compositeur") }, (page.display.backend || "Compositeur") + " · modes vidéo, échelle et orientation") : page.tr("devices.sectionDisplaySubtitle", null, "Modes vidéo, échelle et orientation")
                         badgeText: page.realAvailable ? page.tr("devices.realBadge", null, "Réel · 20 s") : page.tr("devices.readOnlyBadge", null, "Lecture seule")
@@ -1801,7 +1896,7 @@ Item {
                     // SECTION 3: Hardware settings (DDC/CI — contextual to verified XENEON EDGE)
                     SectionCard {
                         objectName: "sectionHardware"
-                        visible: page.selectedIsEdge
+                        visible: page.selectedIsEdge && page.displaySubTab === "hardware"
                         title: page.tr("devices.sectionHardwareTitle", null, "Réglages matériels réels (DDC/CI)")
                         subtitle: page.ddc
                             ? page.tr("devices.ddcSummary", {
@@ -2002,6 +2097,7 @@ Item {
                     // SECTION 4: Contextual technical specifications (EDID/DDC for Edge, Qt metadata for any other display)
                     SectionCard {
                         objectName: "sectionSpecs"
+                        visible: page.displaySubTab === "specs"
                         title: page.tr("devices.sectionSpecsTitle", null, "Fiche technique")
                         subtitle: page.selectedIsEdge
                             ? page.tr("devices.specsEdgeSubtitle", null, "Identification matérielle (EDID / DDC) et caractéristiques d’affichage")

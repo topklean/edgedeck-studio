@@ -5,9 +5,10 @@ import "../../../studio" as Studio
 import "../../../studio/StudioPalette.js" as StudioPalette
 import "../Camera.js" as Cam
 
-// Embedded in DevicesView left rail below Stream Deck section.
-ColumnLayout {
+// Embedded in DevicesView left rail as a Global-style group card.
+Rectangle {
     id: section
+    objectName: "devicesNavGroupCameras"
     property var colors: StudioPalette.fallback
     readonly property var studioThemeScope: ({ colors: colors })
     property var i18n: null
@@ -31,33 +32,61 @@ ColumnLayout {
         return text
     }
 
-    spacing: 8
+    implicitHeight: camGroupCol.implicitHeight + 16
+    radius: 10
+    color: section.colors.bg
+    border.width: 1
+    border.color: section.selectedCameraId ? section.colors.accent : section.colors.border
 
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.topMargin: 6
-        implicitHeight: 1
-        color: section.colors.border
-    }
+    ColumnLayout {
+        id: camGroupCol
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+        spacing: 8
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 6
-        Text {
-            text: section.tr("camera.sectionTitle", null, "CAMÉRAS")
-            font.pixelSize: 11
-            font.bold: true
-            color: section.colors.muted
+        RowLayout {
             Layout.fillWidth: true
-            textFormat: Text.PlainText
+            Layout.leftMargin: 4
+            Layout.rightMargin: 4
+            spacing: 6
+            Text {
+                text: section.tr("camera.sectionTitle", null, "CAMÉRAS").toUpperCase()
+                font.pixelSize: 11
+                font.bold: true
+                font.letterSpacing: 0.7
+                color: section.colors.accentText
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+            }
+            Rectangle {
+                implicitWidth: 22
+                implicitHeight: 18
+                radius: 9
+                color: section.colors.surface
+                border.width: 1
+                border.color: section.colors.border
+                Text {
+                    anchors.centerIn: parent
+                    text: String(Array.isArray(section.cameras) ? section.cameras.length : 0)
+                    color: section.colors.muted
+                    font.pixelSize: 10
+                    font.bold: true
+                    textFormat: Text.PlainText
+                }
+            }
+            Studio.StudioButton {
+                objectName: "cameraDevicesRescanBtn"
+                text: section.tr("camera.rescan", null, "Scanner")
+                implicitHeight: 26
+                onClicked: section.rescanRequested()
+            }
         }
-        Studio.StudioButton {
-            objectName: "cameraDevicesRescanBtn"
-            text: section.tr("camera.rescan", null, "Scanner")
-            implicitHeight: 28
-            onClicked: section.rescanRequested()
+
+        Rectangle {
+            Layout.fillWidth: true
+            height: 1
+            color: section.colors.border
+            opacity: 0.65
         }
-    }
 
     Repeater {
         model: Array.isArray(section.cameras) ? section.cameras : []
@@ -181,5 +210,6 @@ ColumnLayout {
         color: section.colors.muted
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
+    }
     }
 }

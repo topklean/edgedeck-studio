@@ -111,12 +111,14 @@ Item {
             tryVerify(() => !!findChild(page, "value_Échelle (Qt)"))
             compare(findChild(page, "value_Échelle (Qt)").text, "2×")
             verify(findChild(page, "probeStatus").text.includes("non lancé"))
+            page.displaySubTab = "specs"
             const grid = findChild(page, "informationGrid")
             tryCompare(grid, "columns", 2)
             scene.width = 600
             tryCompare(grid, "columns", 1)
             scene.width = 900
             tryCompare(grid, "columns", 2)
+            page.displaySubTab = "deck"
             const viewport = findChild(page, "devicesViewport")
             viewport.contentY = 0
             const scan = findChild(page, "scanDevices")
@@ -276,12 +278,29 @@ Item {
             verify(!findChild(page, "sectionHardware").visible)
             verify(findChild(page, "selectedDisplayTitle").text.includes("HDMI-A-1"))
 
-            // Switch back to Edge display in left column
+            // Global-style left-rail group cards
+            verify(!!findChild(page, "devicesNavGroupScreens"))
+            verify(!!findChild(page, "devicesNavGroupStreamDeck"))
+            verify(!!findChild(page, "devicesNavGroupCameras"))
+
+            // Switch back to Edge display in left column and test Option A pill sub-tabs
             mouseClick(findChild(page, "choose_DP-3"))
             compare(page.requestedOutput, "DP-3")
             verify(page.selectedIsEdge)
+            verify(!!findChild(page, "displaySubTabsBar"))
+            const tabDisplay = findChild(page, "displaySubTab_display")
+            verify(!!tabDisplay)
+            tabDisplay.clicked()
+            compare(page.displaySubTab, "display")
             verify(findChild(page, "sectionDisplay").visible)
+            verify(!findChild(page, "sectionHardware").visible)
+            const tabHardware = findChild(page, "displaySubTab_hardware")
+            verify(!!tabHardware)
+            tabHardware.clicked()
+            compare(page.displaySubTab, "hardware")
             verify(findChild(page, "sectionHardware").visible)
+            verify(!findChild(page, "sectionDisplay").visible)
+            page.displaySubTab = "deck"
 
             // Light theme (Arctic Light) propagation to StudioComboBox
             scene.colors = Palette.resolve({bg:"#f4f7fb",panel:"#ffffff",surface:"#e8eef5",border:"#c4d0df",accent:"#1976d2",text:"#16202a",muted:"#4a5a6a",secondary:"#5a6b7c"})
@@ -687,6 +706,15 @@ Item {
             testBtn.clicked()
             compare(releaseCalls.length, 1)
             compare(releaseCalls[0], "insta360_link2_1")
+
+            // Option A Camera pill sub-tabs
+            verify(!!findChild(page, "cameraSubTabsBar"))
+            for (const key of ["control", "image", "presets", "profile"]) {
+                const t = findChild(page, "cameraSubTab_" + key)
+                verify(!!t, "Missing camera sub-tab: " + key)
+                t.clicked()
+            }
+            findChild(page, "cameraSubTab_control").clicked()
 
             // Cleanup
             page.cameraPreviewCameraId = ""

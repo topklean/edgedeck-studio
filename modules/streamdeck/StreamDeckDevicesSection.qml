@@ -5,10 +5,10 @@ import "../../studio" as Studio
 import "../../studio/StudioPalette.js" as StudioPalette
 import "StreamDeck.js" as SD
 
-// Embedded in DevicesView left rail below the screens list.
-// Uses full-card Button + explicit ColumnLayout heights (no nested ScrollView, zero text overlap).
-ColumnLayout {
+// Embedded in DevicesView left rail as a Global-style group card.
+Rectangle {
     id: section
+    objectName: "devicesNavGroupStreamDeck"
     property var colors: StudioPalette.fallback
     readonly property var studioThemeScope: ({ colors: colors })
     property var i18n: null
@@ -36,34 +36,61 @@ ColumnLayout {
         return text
     }
 
-    spacing: 8
+    implicitHeight: sdGroupCol.implicitHeight + 16
+    radius: 10
+    color: section.colors.bg
+    border.width: 1
+    border.color: section.selectedSerial ? section.colors.accent : section.colors.border
 
-    // Section divider & title
-    Rectangle {
-        Layout.fillWidth: true
-        Layout.topMargin: 6
-        height: 1
-        color: section.colors.border
-    }
+    ColumnLayout {
+        id: sdGroupCol
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+        spacing: 8
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 6
-        Text {
-            text: section.tr("streamdeck.sectionTitle", null, "STREAM DECK")
-            font.pixelSize: 11
-            font.bold: true
-            color: section.colors.muted
+        RowLayout {
             Layout.fillWidth: true
-            textFormat: Text.PlainText
+            Layout.leftMargin: 4
+            Layout.rightMargin: 4
+            spacing: 6
+            Text {
+                text: section.tr("streamdeck.sectionTitle", null, "STREAM DECK").toUpperCase()
+                font.pixelSize: 11
+                font.bold: true
+                font.letterSpacing: 0.7
+                color: section.colors.accentText
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+            }
+            Rectangle {
+                implicitWidth: 22
+                implicitHeight: 18
+                radius: 9
+                color: section.colors.surface
+                border.width: 1
+                border.color: section.colors.border
+                Text {
+                    anchors.centerIn: parent
+                    text: String(Array.isArray(section.devices) ? section.devices.length : 0)
+                    color: section.colors.muted
+                    font.pixelSize: 10
+                    font.bold: true
+                    textFormat: Text.PlainText
+                }
+            }
+            Studio.StudioButton {
+                objectName: "sdDevicesRescanBtn"
+                text: section.tr("streamdeck.rescan", null, "Scanner")
+                implicitHeight: 26
+                onClicked: section.rescanRequested()
+            }
         }
-        Studio.StudioButton {
-            objectName: "sdDevicesRescanBtn"
-            text: section.tr("streamdeck.rescan", null, "Scanner")
-            implicitHeight: 28
-            onClicked: section.rescanRequested()
+
+        Rectangle {
+            Layout.fillWidth: true
+            height: 1
+            color: section.colors.border
+            opacity: 0.65
         }
-    }
 
     // Virtual Stream Deck quick creator
     RowLayout {
@@ -211,5 +238,6 @@ ColumnLayout {
         color: section.colors.muted
         text: section.tr("streamdeck.emptyList", null, "Aucun Stream Deck détecté. Branche un appareil USB ou ajoute un Stream Deck virtuel ci-dessus.")
         textFormat: Text.PlainText
+    }
     }
 }

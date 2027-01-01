@@ -30,9 +30,10 @@ Flickable {
     property bool obsConnected: false
 
     readonly property string studioTestOwnerId: "studio_device_test"
+    property string cameraSubTab: "control"
     readonly property bool isPreviewOwner: !!(camera && previewCameraId === camera.id && previewOwnerId === studioTestOwnerId && previewMode !== "none")
-    readonly property bool directPreviewActive: visible && isPreviewOwner && previewMode === "direct"
-    readonly property bool obsPreviewActive: visible && isPreviewOwner && previewMode === "obs"
+    readonly property bool directPreviewActive: visible && cameraSubTab === "control" && isPreviewOwner && previewMode === "direct"
+    readonly property bool obsPreviewActive: visible && cameraSubTab === "control" && isPreviewOwner && previewMode === "obs"
     property string _streamTestErr: ""
     property bool _diagRequested: false
 
@@ -52,11 +53,22 @@ Flickable {
             releasePreviewRequested(previewCameraId)
         }
     }
+    onCameraSubTabChanged: {
+        scroller.contentY = 0
+        if (cameraSubTab !== "control" && previewOwnerId === studioTestOwnerId && previewCameraId) {
+            releasePreviewRequested(previewCameraId)
+        }
+    }
     onCameraChanged: {
         _streamTestErr = ""
         _diagRequested = false
         if (previewOwnerId === studioTestOwnerId && previewCameraId && (!camera || camera.id !== previewCameraId)) {
             releasePreviewRequested(previewCameraId)
+        }
+        if (camera && !camera.online && (cameraSubTab === "control" || cameraSubTab === "image")) {
+            cameraSubTab = "profile"
+        } else if (camera && camera.online && cameraSubTab === "profile") {
+            cameraSubTab = "control"
         }
     }
     Component.onDestruction: {
@@ -192,10 +204,47 @@ Flickable {
             }
         }
 
+        // Option A: pill sub-tabs bar for Camera details
+        Rectangle {
+            objectName: "cameraSubTabsBar"
+            Layout.fillWidth: true
+            implicitHeight: camTabsRow.implicitHeight + 12
+            radius: 10
+            color: scroller.colors.panel
+            border.width: 1
+            border.color: scroller.colors.border
+
+            RowLayout {
+                id: camTabsRow
+                anchors.fill: parent
+                anchors.margins: 6
+                spacing: 6
+
+                Repeater {
+                    model: [
+                        { key: "control", label: scroller.tr("camera.tab.control", null, "Aperçu & Contrôle"), needOnline: true },
+                        { key: "image",   label: scroller.tr("camera.tab.image", null, "Image (V4L2)"), needOnline: true },
+                        { key: "presets", label: scroller.tr("camera.tab.presets", null, "Presets"), needOnline: false },
+                        { key: "profile", label: scroller.tr("camera.tab.profile", null, "Profil & Diagnostic"), needOnline: false }
+                    ]
+                    delegate: Studio.StudioButton {
+                        required property var modelData
+                        objectName: "cameraSubTab_" + modelData.key
+                        Layout.fillWidth: true
+                        implicitHeight: 34
+                        text: modelData.label
+                        enabled: !modelData.needOnline || panel.isOnline
+                        highlighted: scroller.cameraSubTab === modelData.key
+                        onClicked: scroller.cameraSubTab = modelData.key
+                    }
+                }
+            }
+        }
+
         // 1 bis. Live video test & quick hardware diagnostic
         Design.EdgeSurface {
             Layout.fillWidth: true
-            visible: panel.isOnline
+            visible: panel.isOnline && scroller.cameraSubTab === "control"
             implicitHeight: testCol.implicitHeight + 24
             radius: Tokens.cardRadius
             color: scroller.colors.panel
@@ -362,6 +411,7 @@ Flickable {
         // 2. Profile settings (name, OBS mirror source, auto-release delay)
         Design.EdgeSurface {
             Layout.fillWidth: true
+            visible: scroller.cameraSubTab === "profile"
             implicitHeight: settingsCol.implicitHeight + 24
             radius: Tokens.cardRadius
             color: scroller.colors.panel
@@ -556,7 +606,7 @@ Flickable {
         // 3. Quick live controls (no video stream opened)
         Design.EdgeSurface {
             Layout.fillWidth: true
-            visible: panel.isOnline
+            visible: panel.isOnline && scroller.cameraSubTab === "control"
             implicitHeight: controlsCol.implicitHeight + 24
             radius: Tokens.cardRadius
             color: scroller.colors.panel
@@ -834,7 +884,27 @@ Flickable {
         Design.EdgeSurface {
             Layout.fillWidth: true
             readonly property bool hasAnyImageCtrl: !!(panel.ctrls.focus_auto || panel.ctrls.focus || panel.ctrls.exposure_auto || panel.ctrls.exposure || panel.ctrls.gain || panel.ctrls.sharpness || panel.ctrls.power_line_frequency || panel.ctrls.backlight_compensation || panel.ctrls.wb_auto || panel.ctrls.wb_temp || panel.ctrls.brightness || panel.ctrls.contrast || panel.ctrls.saturation)
-            visible: panel.isOnline && hasAnyImageCtrl
+            visible: panel.isOnline && scroller.cameraSubTab === "image" && !hasAnyImageCtrl
+            implicitHeight: noImgCtrlTxt.implicitHeight + 24
+            radius: Tokens.cardRadius
+            color: scroller.colors.panel
+            border.color: scroller.colors.border
+            Text {
+                id: noImgCtrlTxt
+                anchors.fill: parent
+                anchors.margins: 12
+                text: scroller.tr("camera.diag.noControls", null, "Aucun contrôle exposé")
+                font.pixelSize: 12
+                color: scroller.colors.muted
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+            }
+        }
+
+        Design.EdgeSurface {
+            Layout.fillWidth: true
+            readonly property bool hasAnyImageCtrl: !!(panel.ctrls.focus_auto || panel.ctrls.focus || panel.ctrls.exposure_auto || panel.ctrls.exposure || panel.ctrls.gain || panel.ctrls.sharpness || panel.ctrls.power_line_frequency || panel.ctrls.backlight_compensation || panel.ctrls.wb_auto || panel.ctrls.wb_temp || panel.ctrls.brightness || panel.ctrls.contrast || panel.ctrls.saturation)
+            visible: panel.isOnline && scroller.cameraSubTab === "image" && hasAnyImageCtrl
             implicitHeight: imageCtrlCol.implicitHeight + 24
             radius: Tokens.cardRadius
             color: scroller.colors.panel
@@ -1227,6 +1297,7 @@ Flickable {
         // 4. Named Presets card
         Design.EdgeSurface {
             Layout.fillWidth: true
+            visible: scroller.cameraSubTab === "presets"
             implicitHeight: presetsCol.implicitHeight + 24
             radius: Tokens.cardRadius
             color: scroller.colors.panel
@@ -1356,11 +1427,11 @@ Flickable {
             }
         }
 
-        // 5. Collapsible dynamic hardware diagnostics (V4L2 controls & UVC XU GUIDs)
+        // 5. Dynamic hardware diagnostics (V4L2 controls & UVC XU GUIDs)
         Studio.StudioFold {
             Layout.fillWidth: true
-            visible: panel.isOnline
-            expanded: false
+            visible: panel.isOnline && scroller.cameraSubTab === "profile"
+            expanded: true
             title: scroller.tr("camera.diag.title", null, "Capacités & diagnostic V4L2 / UVC XU")
 
             Text {
