@@ -1749,10 +1749,9 @@ SplitView {
                                         color: "#0b0d14"; border.width: 1; border.color: pageRow.isCurrent ? editor.colors.accent : editor.colors.border
                                         Grid {
                                             anchors.centerIn: parent
-                                            columns: editor.device ? editor.device.cols : 5
-                                            rows: editor.device ? editor.device.rows : 3
+                                            columns: Math.max(1, editor.device ? editor.device.cols : 5)
                                             spacing: 1
-                                            readonly property int dotPx: Math.max(2, Math.min(5, Math.floor(28 / Math.max(columns, rows))))
+                                            readonly property int dotPx: Math.max(2, Math.min(5, Math.floor(28 / Math.max(columns, editor.device ? editor.device.rows : 3))))
                                             Repeater {
                                                 model: editor.device ? editor.device.keys : 15
                                                 delegate: Rectangle {
@@ -1959,10 +1958,9 @@ SplitView {
                             color: "#0b0d14"; border.width: 1; border.color: sdPageListWrap.dragSelected ? editor.colors.accent : editor.colors.border
                             Grid {
                                 anchors.centerIn: parent
-                                columns: editor.device ? editor.device.cols : 5
-                                rows: editor.device ? editor.device.rows : 3
+                                columns: Math.max(1, editor.device ? editor.device.cols : 5)
                                 spacing: 1
-                                readonly property int dotPx: Math.max(2, Math.min(5, Math.floor(28 / Math.max(columns, rows))))
+                                readonly property int dotPx: Math.max(2, Math.min(5, Math.floor(28 / Math.max(columns, editor.device ? editor.device.rows : 3))))
                                 Repeater {
                                     model: editor.device ? editor.device.keys : 15
                                     delegate: Rectangle {
@@ -2400,8 +2398,7 @@ SplitView {
                                 Grid {
                                     id: keyGrid
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    columns: previewContainer.cols
-                                    rows: previewContainer.rows
+                                    columns: Math.max(1, previewContainer.cols)
                                     spacing: previewContainer.spacingPx
 
                                     Repeater {

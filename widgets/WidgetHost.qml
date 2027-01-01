@@ -230,7 +230,7 @@ Item {
                 anchors.fill: parent
                 anchors.margins: imgTile.border.width > 0 ? Math.max(1, imgTile.border.width) : 0
                 radius: Math.max(0, imgTile.radius - (imgTile.border.width > 0 ? Math.max(1, imgTile.border.width) : 0))
-                Image { id:photo; anchors.fill:parent; anchors.margins:3; source:host.path.startsWith("/")?"file://"+host.path:host.path.startsWith("file://")?host.path:""; fillMode:Image.PreserveAspectFit; asynchronous:true; smooth:true }
+                Image { id:photo; anchors.fill:parent; anchors.margins:3; source:host.path.startsWith("/")?"file://"+host.path:host.path.startsWith("file://")?host.path:""; sourceSize: Qt.size(1280, 720); fillMode:Image.PreserveAspectFit; asynchronous:true; smooth:true }
             }
             Text { anchors.centerIn:parent; width:parent.width-8; horizontalAlignment:Text.AlignHCenter; wrapMode:Text.Wrap; visible:photo.status!==Image.Ready; text:host.tr("widget.image.empty", null, "Choisis une image locale dans Studio"); color:host.theme.muted; font.pixelSize:12 }
         }

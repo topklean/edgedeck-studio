@@ -1,6 +1,6 @@
 # Roadmap de refonte Tenor & Multiplateforme — EdgeDeck Studio
 
-> Statut : **Jalon 0 validé GO (`0.8.28`)** · Mesures réelles `edgedeck-core` sur machine cible : `RssAnon` **`2,36 Mo`** au repos (`3,70 Mo` après 102 appels WS), démarrage `< 1 ms`, latence WS JSON-RPC médiane **`0,043 ms`**, plugin M07 sandboxé **`21–39 µs`** (`loadedFromCache: true`). · **Jalon 1 en cours**.
+> Statut : **Bascule zéro-Python Linux livrée (`0.8.31`)** · `edgedeck-core` (16 modules Tenor) + hôte natif Qt 6/C++ `edgedeck-desktop` (`hidapi-libusb`, `libpipewire-0.3`, `libsqlite3`, `QSystemTrayIcon`, `Qt6::Svg`) + Web Deck PWA (`/deck`). Mesures réelles `edgedeck-core` : `RssAnon` **`2,36 Mo`** au repos, démarrage `< 1 ms`, latence WS JSON-RPC médiane **`0,043 ms`**, plugin M07 sandboxé **`21–39 µs`**. · **0 processus Python au quotidien**.
 
 ## 1. Objectif & invariants préservés
 
@@ -79,14 +79,14 @@ Le découplage WebSocket (`tenor-web.folio`) rend l'UI interchangeable :
 
 ## 7. Plan de transformation incrémental (6 jalons)
 
-| Jalon | Périmètre | Livrable vérifiable | Estimation |
+| Jalon | Périmètre | Livrable vérifiable | État |
 |---|---|---|---|
-| **Jalon 0 — POC Go/No-Go** *(clos `0.8.28` — **GO**)* | Embryon `edgedeck-core` : `weather` + `OBS WS v5` + serveur WebSocket `tenor-web.folio` + 1 plugin test `TenorScriptEngine` | Mesures réelles : `RssAnon 2,36 Mo`, WS `0,043 ms`, plugin `21 µs` (`loadedFromCache`) — **GO** | Clos |
-| **Jalon 1 — Socle & Réseau** | Profils/Schéma 1, i18n, Twitch (Helix/IRC/OAuth/Favoris), moteur plugins M07 `TenorScriptEngine`, client WS `shell.qml` | -3 workers Python ; plugins `.tenor` sandboxés actifs | 3–4 sem. |
-| **Jalon 2 — Musique 50K+ & DSP SIMD** | Portage `music_*` (~6 600 L) avec FFI `libsqlite3`, waveforms & LUFS en `struct` + SIMD ; évaluation `tenor-sound.folio` | Plus gros bloc Python éliminé, scans/waveforms natifs | 4–6 sem. |
-| **Jalon 3 — Stream Deck natif** | Portage `streamdeck_worker` + `streamdeck_config` via FFI `libhidapi` + `tenor-svg.folio` ; HAL `OsActionsBackend` | Zéro `streamdeck-venv`, zéro `Pillow`/`rsvg` | 3–4 sem. |
-| **Jalon 4 — Couche HAL OS complète** | Backends Linux / Windows / macOS pour `SystemMetrics` (`/proc` · PDH/NVML · `sysctl`), `Audio` (PipeWire · WASAPI · CoreAudio), `Camera` (V4L2 · DirectShow · AVFoundation), `Display` | **0 % Python** dans le runtime EdgeDeck Studio | 5–7 sem. |
-| **Jalon 5 — UI Multiplateforme** | Hôte Qt 6/QML sans Quickshell + Deck Web/PWA (`tenor-web` + WASM) + POC `tenor-ui.folio` | Exécutable natif Linux, Windows, macOS (+ Web/tablette) | 6–10 sem. |
+| **Jalon 0 — POC Go/No-Go** | Embryon `edgedeck-core` : `weather` + `OBS WS v5` + serveur WebSocket `tenor-web.folio` + 1 plugin test `TenorScriptEngine` | Mesures réelles : `RssAnon 2,36 Mo`, WS `0,043 ms`, plugin `21 µs` (`loadedFromCache`) — **GO** | **Clos (`0.8.28`)** |
+| **Jalon 1 — Socle & Réseau** | Profils/Schéma 1, OBS WS v5 complet (`EventSubscription::All`), Twitch IRC (`TwitchChatModule.tenor`), registre plugins `PluginRegistryModule.tenor` + `TenorScriptEngine` | `obs_stream.py`, `chat.py`, `plugin_registry.py` remplacés par `edgedeck-core` | **Clos (`0.8.31`)** |
+| **Jalon 2 — Musique 50K+ & DSP SIMD** | `NativeMusicLibrary` C++ `libsqlite3` + miniatures Qt 512 px (`SHA-256[:24]`) + `MusicDspModule.tenor` SIMD waveforms/LUFS + `MusicLibraryModule.tenor` | `music_worker.py` éliminé du quotidien ; scans/recherches natifs | **Clos (`0.8.31`)** |
+| **Jalon 3 — Stream Deck natif** | `NativeStreamDeckHid` C++ (`hidapi-libusb` 250 Hz non-bloquant, `QPainter`/`Qt6::Svg` LCD + touchstrip 800×100, XL + Plus) + `StreamDeckRuntime.qml` | Zéro `streamdeck_worker.py`, zéro `streamdeck-venv` au quotidien | **Clos (`0.8.31`)** |
+| **Jalon 4 — Couche HAL OS Linux** | `SystemHalModule.tenor` (`/proc`, `hwmon`, DRM, PipeWire, MPRIS, V4L2) + `PipewirePeakMonitor` C++ (`libpipewire-0.3` dBFS) + porte caméra V4L2 | **0 processus Python** au quotidien sous Linux (repli `EDGE_LEGACY_*=1` conservé) ; portage Windows/macOS en backlog | **Linux clos (`0.8.31`)** |
+| **Jalon 5 — Hôte natif & Web Deck** | Hôte natif Qt 6/C++ `edgedeck-desktop` (sans Quickshell), tray natif, lazy-load `StudioWindow` + `trimMemory()`, `./scripts/build-all.sh`, Web Deck PWA `/deck` | Exécutable natif Linux + Web/tablette ; packaging Windows/macOS à venir | **Linux clos (`0.8.31+`)** |
 
 ## 8. Protocole de build & mesure
 

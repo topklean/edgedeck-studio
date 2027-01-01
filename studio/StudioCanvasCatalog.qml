@@ -1756,7 +1756,7 @@ ColumnLayout {
                         id:musicPlayerPreview
                         MusicPlayerWidget {
                             theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; widgetId:block.wid
-                            musicService:win.service.musicService; folderPath:block.path
+                            musicService:win.service.musicService; folderPath:block.path || ""
                             libraryRevision:win.store.musicLibraryRevision
                             preview:false; activePage:canvasPanel.livePreviewActive
                             preferencesJson:{win.store.revision;return MusicPlayer.effective(win.store,block.wid)}
@@ -1781,7 +1781,7 @@ ColumnLayout {
                         id:mediaMirrorPreview
                         StudioMediaMirrorPreview {
                             theme:win.store.theme; kind:block.kind; service:win.service; i18n:canvasPanel.i18n
-                            label:block.label; path:block.path; twitchAccountId:block.twitchAccountId
+                            label:block.label || ""; path:block.path || ""; twitchAccountId:block.twitchAccountId || ""
                         }
                     }
                     Component {
@@ -1822,7 +1822,11 @@ ColumnLayout {
                                 Image {
                                     id: previewPhoto
                                     anchors.fill:parent; anchors.margins:3
-                                    source:block.path.startsWith("/")?"file://"+block.path:block.path.startsWith("file://")?block.path:""
+                                    source: {
+                                        const p = block.path || ""
+                                        return p.startsWith("/") ? "file://" + p : p.startsWith("file://") ? p : ""
+                                    }
+                                    sourceSize: Qt.size(640, 360)
                                     fillMode:Image.PreserveAspectFit; asynchronous:true; smooth:true
                                 }
                             }

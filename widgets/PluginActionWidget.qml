@@ -92,6 +92,7 @@ Button {
             Image {
                 anchors.fill: parent
                 source: control.vis.bgImagePath ? control.iconUrlFor(control.vis.bgImagePath) : ""
+                sourceSize: Qt.size(512, 512)
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 smooth: true

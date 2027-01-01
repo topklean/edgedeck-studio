@@ -16,7 +16,7 @@ FloatingWindow {
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
         return typeof fallbackText === "string" ? fallbackText : key
     }
-    readonly property var globalStore: (win.service && typeof win.service.profileGlobalStore === "function" && win.service.profileGlobalStore()) || win.store
+    readonly property var globalStore: (win.service && win.service.globalDashboard) ? win.service.globalDashboard : win.store
     implicitWidth: 1400; implicitHeight: 850
     minimumSize: Qt.size(900,600)
     title: "EdgeDeck Studio"
@@ -110,6 +110,18 @@ FloatingWindow {
         function discover() {
             if (!win.visible || startedOnce) return
             startedOnce = true
+            const daemon = win.service && win.service.coreDaemon ? win.service.coreDaemon : null
+            if (daemon && daemon.ready && Quickshell.env("EDGE_LEGACY_PLUGINS") !== "1") {
+                daemon.rpcCall("plugins.list", {}, function(data) {
+                    if (data && data.ok !== false && data.plugins) {
+                        win.contributions = Tabs.contributions(data)
+                        if (data.errors && Object.keys(data.errors).length) console.warn("Studio : extensions rejetées par le registre")
+                    } else {
+                        running = true
+                    }
+                })
+                return
+            }
             running = true
         }
         Component.onCompleted: discover()
@@ -757,10 +769,6 @@ FloatingWindow {
         closePolicy: Popup.NoAutoClose
         background: Item {}
         visible: !!(win.service && win.service.fileBrowser && win.service.fileBrowser.opened && win.service.fileBrowser.target === "studio")
-        Keys.onEscapePressed: event => {
-            event.accepted = true
-            if (win.service && win.service.fileBrowser) win.service.fileBrowser.cancel()
-        }
         contentItem: Dashboard.FileBrowserOverlay {
             id: studioFileBrowser
             browserService: win.service ? win.service.fileBrowser : null

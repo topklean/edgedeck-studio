@@ -24,7 +24,7 @@ Item {
         }
         return text
     }
-    property bool enabled: false
+    enabled: false
     property string activeWidgetId: ""
     property string fallbackFolderPath: ""
     property string defaultMusicDir: ""

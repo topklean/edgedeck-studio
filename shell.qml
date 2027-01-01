@@ -1,6 +1,7 @@
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import QtQml
 import QtQuick
 import QtQuick.Controls
 import "core"
@@ -108,6 +109,7 @@ ShellRoot {
         function onGlobalSettingsChanged() { secondaryStores.syncGlobals() }
         function onReadyChanged() { if (dashboard.ready) secondaryStores.syncGlobals() }
     }
+    readonly property var globalDashboard: dashboard
     function profileGlobalStore() {
         return dashboard
     }
@@ -730,7 +732,41 @@ ShellRoot {
         collectors.checkCollectors()
         if(needsChat)syncOwnChat()
     }
-    StudioWindow { store:root.studioStore(); service:root; screen:root.editorScreen; visible:root.studioOpen; onHideRequested:root.studioOpen=false; onClosed:root.studioOpen=false }
+    Timer {
+        id: studioMemoryTrimTimer
+        interval: 400
+        repeat: false
+        onTriggered: {
+            if (!root.studioOpen) {
+                gc()
+                if (typeof Quickshell.trimMemory === "function") Quickshell.trimMemory()
+            }
+        }
+    }
+    onStudioOpenChanged: {
+        if (!studioOpen) {
+            if (dashboard) {
+                dashboard.clearTwitchToolbarPreview()
+                dashboard.clearMonitorSimulationPreview()
+            }
+            studioMemoryTrimTimer.restart()
+        } else {
+            studioMemoryTrimTimer.stop()
+        }
+    }
+    Instantiator {
+        id: studioInstantiator
+        active: root.studioOpen
+        model: 1
+        delegate: StudioWindow {
+            store: root.studioStore()
+            service: root
+            screen: root.editorScreen
+            visible: true
+            onHideRequested: root.studioOpen = false
+            onClosed: root.studioOpen = false
+        }
+    }
     Variants {
         model: root.targets.filter(s => root.isDisplayFullscreen(s.name))
         PanelWindow {

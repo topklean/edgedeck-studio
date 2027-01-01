@@ -37,6 +37,7 @@ Rectangle {
             id: photoImg
             anchors.fill: parent
             source: root.avatarSource
+            sourceSize: Qt.size(256, 256)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false

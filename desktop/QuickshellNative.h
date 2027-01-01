@@ -6,6 +6,7 @@
 #include <QGuiApplication>
 #include <QObject>
 #include <QProcess>
+#include <QQmlEngine>
 #include <QScreen>
 #include <QString>
 #include <QStringList>
@@ -54,6 +55,7 @@ public:
     QVariantList screens() const { return m_screens; }
     bool nativeTrayAvailable() const { return m_nativeTrayAvailable; }
     void setNativeTrayAvailable(bool available) { m_nativeTrayAvailable = available; }
+    void setQmlEngine(QQmlEngine *engine) { m_engine = engine; }
     bool nativeHidAvailable() const { return m_hid && m_hid->isAvailable(); }
     bool nativeMusicAvailable() const { return m_music && m_music->isAvailable(); }
     void setMusicLibrary(NativeMusicLibrary *music) {
@@ -76,6 +78,7 @@ public:
     Q_INVOKABLE QString env(const QString &name) const;
     Q_INVOKABLE QString iconPath(const QString &name, bool fallback = true) const;
     Q_INVOKABLE void bindWindowToScreen(QWindow *win, QObject *screenWrapper, bool fullscreen) const;
+    Q_INVOKABLE void trimMemory();
     Q_INVOKABLE void setTrayLocale(const QString &lang) { emit trayLocaleRequested(lang); }
     Q_INVOKABLE QVariantList enumerateStreamDecks() const { return m_hid ? m_hid->enumerateDevices() : QVariantList(); }
     Q_INVOKABLE void startStreamDeckMonitor() { if (m_hid) m_hid->startMonitoring(); }
@@ -111,6 +114,7 @@ private:
     bool m_nativeTrayAvailable = false;
     NativeStreamDeckHid *m_hid = nullptr;
     NativeMusicLibrary *m_music = nullptr;
+    QQmlEngine *m_engine = nullptr;
 };
 
 class NativeSplitParser : public QObject {

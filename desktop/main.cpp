@@ -50,6 +50,7 @@ int main(int argc, char *argv[]) {
     qmlRegisterType<NativePwPeakMonitor>("Quickshell.Services.Pipewire", 1, 0, "PwNodePeakMonitor");
 
     QQmlApplicationEngine engine;
+    qsSingleton->setQmlEngine(&engine);
     engine.addImportPath(rootDir + QStringLiteral("/desktop/qml"));
     engine.addImportPath(rootDir);
 

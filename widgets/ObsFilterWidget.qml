@@ -148,6 +148,7 @@ Item {
                     visible: tile.hasCustomImage
                     anchors.fill: parent
                     source: tile.customImageUrl
+                    sourceSize: Qt.size(512, 512)
                     fillMode: Image.PreserveAspectCrop
                     asynchronous: true
                     smooth: true
