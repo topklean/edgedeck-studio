@@ -265,15 +265,20 @@ Flickable {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    Text {
-                        objectName: "selectedCameraTitle"
-                        Layout.fillWidth: true
-                        text: panel.cam ? (panel.cam.label || panel.cam.modelName) : "Insta360"
-                        font.pixelSize: 21
-                        font.bold: true
-                        color: scroller.colors.text
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
+                    Studio.StudioInlineRename {
+                        colors: scroller.colors
+                        titleObjectName: "selectedCameraTitle"
+                        editButtonObjectName: "renameSelectedCameraBtn"
+                        displayText: panel.cam ? (panel.cam.label || panel.cam.modelName) : "Insta360"
+                        editValue: panel.cam ? (panel.cam.customLabel || panel.cam.label || "") : ""
+                        placeholderText: panel.cam ? (panel.cam.modelName || "Insta360") : "Insta360"
+                        textColor: scroller.colors.text
+                        fontPixelSize: 21
+                        canEdit: !!panel.cam
+                        editTip: scroller.tr("devices.renameTip", null, "Renommer")
+                        saveTip: scroller.tr("devices.renameConfirmTip", null, "Valider le nom")
+                        cancelTip: scroller.tr("devices.renameCancelTip", null, "Annuler")
+                        onCommitted: nextLabel => { if (panel.cam) scroller.renameRequested(panel.cam.id, nextLabel) }
                     }
                     Flow {
                         Layout.fillWidth: true
@@ -616,7 +621,7 @@ Flickable {
             }
         }
 
-        // 2. Profile settings in 2 responsive animated cards (Identity & OBS / PTZ sensitivity)
+        // 2. Profile settings (OBS mirror preview & offline forget; rename lives inline in header/card, PTZ steps in PTZ card)
         Studio.StudioResponsiveColumns {
             id: profileGrid
             objectName: "cameraProfileGrid"
@@ -628,33 +633,7 @@ Flickable {
 
             CameraGroupCard {
                 animateLayout: profileGrid.animateLayout
-                title: scroller.tr("camera.group.identityObs", null, "Identité & Aperçu OBS")
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 4
-                    Text {
-                        text: scroller.tr("camera.settings.label", null, "Nom affiché")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        textFormat: Text.PlainText
-                    }
-                    TextField {
-                        id: labelInput
-                        Layout.fillWidth: true
-                        implicitHeight: 34
-                        font.pixelSize: 13
-                        color: scroller.colors.text
-                        placeholderTextColor: scroller.colors.muted
-                        selectionColor: scroller.colors.accent
-                        selectedTextColor: scroller.colors.onAccent
-                        selectByMouse: true
-                        text: panel.cam ? (panel.cam.customLabel || panel.cam.label || "") : ""
-                        placeholderText: panel.cam ? (panel.cam.modelName || "Insta360 Link") : ""
-                        background: Studio.StudioControlBackground { owner: labelInput; ink: scroller.colors; down: false; focused: labelInput.activeFocus; radius: 8 }
-                        onEditingFinished: if (panel.cam) scroller.renameRequested(panel.cam.id, text)
-                    }
-                }
+                title: scroller.tr("camera.group.obsPreview", null, "Aperçu OBS")
 
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -704,31 +683,6 @@ Flickable {
                     stepSize: 15
                     value: panel.cam ? (panel.cam.autoReleaseSec || 60) : 60
                     onMovedValue: v => { if (panel.cam) scroller.autoReleaseChanged(panel.cam.id, Math.round(v)) }
-                }
-            }
-
-            CameraGroupCard {
-                animateLayout: profileGrid.animateLayout
-                title: scroller.tr("camera.group.ptzSensitivity", null, "Sensibilité PTZ")
-
-                CompactSliderRow {
-                    label: scroller.tr("camera.settings.ptzTapStep", null, "Pas Pan/Tilt (clic)")
-                    valueText: (panel.cam && panel.cam.ptzTapStepPct !== undefined ? panel.cam.ptzTapStepPct : 0.75).toFixed(2) + " %"
-                    from: 0.25
-                    to: 5.0
-                    stepSize: 0.25
-                    value: panel.cam && panel.cam.ptzTapStepPct !== undefined ? panel.cam.ptzTapStepPct : 0.75
-                    onMovedValue: v => { if (panel.cam) scroller.ptzTapStepChanged(panel.cam.id, Math.round(v * 100) / 100) }
-                }
-
-                CompactSliderRow {
-                    label: scroller.tr("camera.settings.ptzHoldStep", null, "Pas Pan/Tilt (maintenu)")
-                    valueText: (panel.cam && panel.cam.ptzHoldStepPct !== undefined ? panel.cam.ptzHoldStepPct : 0.50).toFixed(2) + " %"
-                    from: 0.25
-                    to: 3.0
-                    stepSize: 0.25
-                    value: panel.cam && panel.cam.ptzHoldStepPct !== undefined ? panel.cam.ptzHoldStepPct : 0.50
-                    onMovedValue: v => { if (panel.cam) scroller.ptzHoldStepChanged(panel.cam.id, Math.round(v * 100) / 100) }
                 }
 
                 RowLayout {
@@ -913,10 +867,10 @@ Flickable {
                 }
             }
 
-            // Card 3: PTZ Pad & Zoom
+            // Card 3: PTZ (pad + zoom + sensitivity steps)
             CameraGroupCard {
                 animateLayout: controlsGrid.animateLayout
-                title: scroller.tr("camera.group.ptzZoom", null, "Cadre PTZ & Zoom")
+                title: scroller.tr("camera.group.ptz", null, "PTZ")
 
                 RowLayout {
                     Layout.alignment: Qt.AlignHCenter
@@ -1015,6 +969,33 @@ Flickable {
                     color: scroller.colors.text
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 1
+                    color: scroller.colors.border
+                    opacity: 0.45
+                }
+
+                CompactSliderRow {
+                    label: scroller.tr("camera.settings.ptzTapStep", null, "Pas Pan/Tilt (clic)")
+                    valueText: (panel.cam && panel.cam.ptzTapStepPct !== undefined ? panel.cam.ptzTapStepPct : 0.75).toFixed(2) + " %"
+                    from: 0.25
+                    to: 5.0
+                    stepSize: 0.25
+                    value: panel.cam && panel.cam.ptzTapStepPct !== undefined ? panel.cam.ptzTapStepPct : 0.75
+                    onMovedValue: v => { if (panel.cam) scroller.ptzTapStepChanged(panel.cam.id, Math.round(v * 100) / 100) }
+                }
+
+                CompactSliderRow {
+                    label: scroller.tr("camera.settings.ptzHoldStep", null, "Pas Pan/Tilt (maintenu)")
+                    valueText: (panel.cam && panel.cam.ptzHoldStepPct !== undefined ? panel.cam.ptzHoldStepPct : 0.50).toFixed(2) + " %"
+                    from: 0.25
+                    to: 3.0
+                    stepSize: 0.25
+                    value: panel.cam && panel.cam.ptzHoldStepPct !== undefined ? panel.cam.ptzHoldStepPct : 0.50
+                    onMovedValue: v => { if (panel.cam) scroller.ptzHoldStepChanged(panel.cam.id, Math.round(v * 100) / 100) }
                 }
 
                 Text {

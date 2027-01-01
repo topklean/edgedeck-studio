@@ -20,6 +20,7 @@ Rectangle {
     signal cameraSelected(string cameraId)
     signal rescanRequested()
     signal toggleEnabledRequested(string cameraId, bool enabled)
+    signal renameRequested(string cameraId, string label)
 
     readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallback) {
@@ -121,14 +122,18 @@ Rectangle {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
-                    Text {
-                        Layout.fillWidth: true
-                        text: camCard.modelData.label || camCard.modelData.modelName || "Insta360"
-                        font.pixelSize: 13
-                        font.bold: true
-                        color: section.colors.text
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
+                    Studio.StudioInlineRename {
+                        colors: section.colors
+                        displayText: camCard.modelData.label || camCard.modelData.modelName || "Insta360"
+                        editValue: camCard.modelData.customLabel || camCard.modelData.label || ""
+                        placeholderText: camCard.modelData.modelName || "Insta360"
+                        textColor: camCard.isSelected ? section.colors.accentText : section.colors.text
+                        fontPixelSize: 13
+                        editButtonObjectName: "renameCamCard_" + camCard.modelData.id
+                        editTip: section.tr("devices.renameTip", null, "Renommer")
+                        saveTip: section.tr("devices.renameConfirmTip", null, "Valider le nom")
+                        cancelTip: section.tr("devices.renameCancelTip", null, "Annuler")
+                        onCommitted: nextLabel => section.renameRequested(camCard.modelData.id, nextLabel)
                     }
                     Rectangle {
                         radius: 6

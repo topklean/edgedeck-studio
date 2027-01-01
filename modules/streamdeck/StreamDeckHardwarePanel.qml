@@ -54,15 +54,20 @@ ColumnLayout {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                Text {
-                    objectName: "selectedStreamDeckTitle"
-                    Layout.fillWidth: true
-                    text: panel.device ? (panel.device.label || panel.device.name) : "Stream Deck"
-                    font.pixelSize: 21
-                    font.bold: true
-                    color: panel.colors.text
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
+                Studio.StudioInlineRename {
+                    colors: panel.colors
+                    titleObjectName: "selectedStreamDeckTitle"
+                    editButtonObjectName: "renameSelectedStreamDeckBtn"
+                    displayText: panel.device ? (panel.device.label || panel.device.name) : "Stream Deck"
+                    editValue: panel.device ? (panel.device.label || "") : ""
+                    placeholderText: panel.device ? panel.device.name : "Stream Deck"
+                    textColor: panel.colors.text
+                    fontPixelSize: 21
+                    canEdit: !!panel.device
+                    editTip: panel.tr("devices.renameTip", null, "Renommer")
+                    saveTip: panel.tr("devices.renameConfirmTip", null, "Valider le nom")
+                    cancelTip: panel.tr("devices.renameCancelTip", null, "Annuler")
+                    onCommitted: nextLabel => { if (panel.device) panel.renameRequested(panel.device.serial, nextLabel) }
                 }
                 Flow {
                     Layout.fillWidth: true
@@ -222,70 +227,6 @@ ColumnLayout {
                 font.bold: true
                 color: panel.colors.text
                 textFormat: Text.PlainText
-            }
-
-            // Custom name
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-                Text {
-                    text: panel.tr("streamdeck.hardware.name", null, "Nom d'affichage")
-                    font.pixelSize: 13
-                    color: panel.colors.muted
-                    Layout.preferredWidth: 160
-                    textFormat: Text.PlainText
-                }
-                TextField {
-                    id: nameField
-                    objectName: "sdHardwareNameInput"
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: 420
-                    implicitHeight: 34
-                    font.pixelSize: 13
-                    color: panel.colors.text
-                    placeholderTextColor: panel.colors.muted
-                    placeholderText: panel.device ? panel.device.name : "Stream Deck"
-                    text: panel.device ? (panel.device.label || "") : ""
-                    maximumLength: 48
-                    background: Studio.StudioControlBackground {
-                        owner: parent
-                        ink: panel.colors
-                        down: false
-                        focused: parent.activeFocus
-                        radius: 8
-                    }
-                    onEditingFinished: {
-                        if (panel.device) panel.renameRequested(panel.device.serial, text.trim())
-                    }
-                }
-            }
-
-            // Active in Pages & widgets
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 10
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    Text {
-                        text: panel.tr("streamdeck.hardware.enabled", null, "Actif dans Pages et widgets")
-                        font.pixelSize: 13
-                        color: panel.colors.text
-                        textFormat: Text.PlainText
-                    }
-                    Text {
-                        text: panel.tr("streamdeck.hardware.enabledHint", null, "Affiche cet appareil dans le sélecteur d'appareils pour configurer ses touches.")
-                        font.pixelSize: 11
-                        color: panel.colors.muted
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                    }
-                }
-                Studio.StudioSwitch {
-                    checked: !!(panel.device && panel.device.enabled !== false)
-                    onToggled: if (panel.device) panel.toggleEnabledRequested(panel.device.serial, checked)
-                }
             }
 
             // Brightness

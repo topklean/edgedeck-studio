@@ -23,6 +23,7 @@ Rectangle {
     signal removeVirtualRequested(string serial)
     signal removeOfflineRequested(string serial)
     signal toggleEnabledRequested(string serial, bool enabled)
+    signal renameRequested(string serial, string label)
 
     property string newVirtualModel: "mk2"
 
@@ -164,14 +165,18 @@ Rectangle {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
-                    Text {
-                        text: sdCard.modelData.label || sdCard.modelData.name
-                        font.pixelSize: 13
-                        font.bold: true
-                        color: sdCard.isSelected ? section.colors.accentText : section.colors.text
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
+                    Studio.StudioInlineRename {
+                        colors: section.colors
+                        displayText: sdCard.modelData.label || sdCard.modelData.name
+                        editValue: sdCard.modelData.label || ""
+                        placeholderText: sdCard.modelData.name || "Stream Deck"
+                        textColor: sdCard.isSelected ? section.colors.accentText : section.colors.text
+                        fontPixelSize: 13
+                        editButtonObjectName: "renameSdCard_" + sdCard.modelData.serial
+                        editTip: section.tr("devices.renameTip", null, "Renommer")
+                        saveTip: section.tr("devices.renameConfirmTip", null, "Valider le nom")
+                        cancelTip: section.tr("devices.renameCancelTip", null, "Annuler")
+                        onCommitted: nextLabel => section.renameRequested(sdCard.modelData.serial, nextLabel)
                     }
                     Rectangle {
                         radius: 6

@@ -1071,6 +1071,9 @@ Item {
                             onToggleEnabledRequested: (serial, en) => {
                                 if (typeof page.sdSetEnabledReal === "function") page.sdSetEnabledReal(serial, en)
                             }
+                            onRenameRequested: (serial, label) => {
+                                if (typeof page.sdSetLabelReal === "function") page.sdSetLabelReal(serial, label)
+                            }
                         }
 
                         CameraUI.CameraDevicesSection {
@@ -1089,6 +1092,9 @@ Item {
                             onRescanRequested: if (typeof page.camRescanReal === "function") page.camRescanReal()
                             onToggleEnabledRequested: (cid, en) => {
                                 if (typeof page.camSetEnabledReal === "function") page.camSetEnabledReal(cid, en)
+                            }
+                            onRenameRequested: (cid, lbl) => {
+                                if (typeof page.camRenameReal === "function") page.camRenameReal(cid, lbl)
                             }
                         }
                     }
@@ -1258,22 +1264,29 @@ Item {
                     anchors.margins: 14
                     spacing: 8
 
-                    Text {
-                        objectName: "selectedDisplayTitle"
-                        Layout.fillWidth: true
+                    Studio.StudioInlineRename {
+                        colors: page.colors
+                        titleObjectName: "selectedDisplayTitle"
+                        editButtonObjectName: "renameSelectedDisplayBtn"
                         readonly property string customLabel: page.selectedScreenRow ? Devices.displayLabel(page.selectedScreenRow.name, page.activeDisplays) : ""
-                        text: page.selectedScreenRow
+                        displayText: page.selectedScreenRow
                             ? (customLabel.length > 0
                                ? customLabel + " (" + page.selectedScreenRow.name + ")"
                                : (page.selectedScreenRow.details && page.selectedScreenRow.details.model
                                   ? page.selectedScreenRow.details.model + " (" + page.selectedScreenRow.name + ")"
                                   : page.tr("devices.displayTitleFallback", { name: page.selectedScreenRow.name }, "Écran " + page.selectedScreenRow.name)))
                             : (page.edge.target ? page.edge.target.details.model : "Corsair XENEON EDGE")
-                        textFormat: Text.PlainText
-                        font.pixelSize: 21
-                        font.bold: true
-                        color: page.colors.text
-                        elide: Text.ElideRight
+                        editValue: customLabel
+                        placeholderText: page.selectedScreenRow ? page.selectedScreenRow.name : "DP-3"
+                        textColor: page.colors.text
+                        fontPixelSize: 21
+                        canEdit: !!(page.enabled && page.selectedScreenRow && page.setDisplayLabelReal)
+                        editTip: page.tr("devices.renameTip", null, "Renommer")
+                        saveTip: page.tr("devices.renameConfirmTip", null, "Valider le nom")
+                        cancelTip: page.tr("devices.renameCancelTip", null, "Annuler")
+                        onCommitted: nextLabel => {
+                            if (page.selectedScreenRow) page.renameDisplay(page.selectedScreenRow.name, nextLabel)
+                        }
                     }
 
                     Flow {
