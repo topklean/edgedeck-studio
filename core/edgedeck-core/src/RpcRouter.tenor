@@ -1,5 +1,6 @@
 import tenor.json.JSON;
 import tenor.json.JSONObject;
+import tenor.net.http.HttpClient;
 import tenor.util.ArrayList;
 import tenor.web.WebSocket;
 import tenor.web.WebSocketMessage;
@@ -31,12 +32,12 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
     private final SystemHalModule hal;
     private volatile StdioSink stdioSink = None;
 
-    public RpcRouter(WeatherModule weather, PluginSandbox plugins, ProfileModule profiles, TwitchModule twitch, FileBrowserModule fs) {
+    public RpcRouter(WeatherModule weather, PluginSandbox plugins, ProfileModule profiles, TwitchModule twitch, FileBrowserModule fs, HttpClient http) {
         this.weather = weather;
         this.plugins = plugins;
         this.profiles = profiles;
         this.twitch = twitch;
-        this.twitchChat = new TwitchChatModule(this);
+        this.twitchChat = new TwitchChatModule(this, http, profiles);
         this.pluginRegistry = new PluginRegistryModule();
         this.fs = fs;
         this.obs = new ObsWsClient(this);
@@ -304,7 +305,7 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         if (method.equals("twitch.chat.connect")) {
             return okResp(id, this.twitchChat.connect(
                     params.optString("channel", ""),
-                    params.optString("nick", ""),
+                    params.optString("accountId", params.optString("nick", "")),
                     params.optString("token", "")));
         }
         if (method.equals("twitch.chat.disconnect")) {

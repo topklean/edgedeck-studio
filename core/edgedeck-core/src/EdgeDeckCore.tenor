@@ -110,9 +110,9 @@ public class EdgeDeckCore {
             PluginSandbox sandbox = new PluginSandbox(Path.of(pluginsDirStr), Path.of(cacheDirStr));
             int32 loadedPlugins = sandbox.reloadAll();
             ProfileModule profiles = new ProfileModule(Path.of(configDirStr), None);
-            RpcRouter rpc = new RpcRouter(weather, sandbox, profiles, twitch, fs);
+            RpcRouter rpc = new RpcRouter(weather, sandbox, profiles, twitch, fs, http);
             ProfileModule wiredProfiles = new ProfileModule(Path.of(configDirStr), rpc);
-            rpc = new RpcRouter(weather, sandbox, wiredProfiles, twitch, fs);
+            rpc = new RpcRouter(weather, sandbox, wiredProfiles, twitch, fs, http);
             activeRouter = rpc;
 
             if (not oncePayload.isEmpty()) {

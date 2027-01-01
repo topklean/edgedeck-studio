@@ -31,7 +31,10 @@ QtObject {
 
     property bool visited: false
     onActivePageChanged: if (activePage) visited = true
-    Component.onCompleted: if (activePage) visited = true
+    Component.onCompleted: {
+        if (activePage) visited = true
+        if (desiredChat) chatSync.restart()
+    }
     readonly property bool sameChatAccount: !accountId || !ownChatAccountId || accountId === ownChatAccountId
     readonly property bool ownChannel: sameChatAccount && selected.length > 0 && selected === ownChatChannel.toLowerCase()
     readonly property string desiredChat: (visited || activePage || wantPlayback) && !ownChannel && !accountChanging ? selected : ""
@@ -73,9 +76,10 @@ QtObject {
                     coreDaemon.rpcCall("twitch.chat.disconnect", { channel: prev }, function() {})
                 }
                 const targetCh = chatFor
-                coreDaemon.rpcCall("twitch.chat.connect", { channel: targetCh }, function(r) {
+                coreDaemon.rpcCall("twitch.chat.connect", { channel: targetCh, accountId: accountId || "" }, function(r) {
                     if (controller.chatFor !== targetCh) return
-                    if (r && r.ok && r.connected) chatStatus = "#" + targetCh
+                    const res = r && r.result ? r.result : r
+                    if (res && res.ok && res.connected) chatStatus = "#" + targetCh
                 })
             }
             return
@@ -127,8 +131,10 @@ QtObject {
             if (!data) return
             if (ev === "twitch.chat.status") {
                 if (!controller.chatFor) return
-                if (data.connected === true) {
+                if (data.connected === true && !data.lastError) {
                     controller.chatStatus = "#" + controller.chatFor
+                } else if (data.lastError) {
+                    controller.chatStatus = "#" + controller.chatFor + " • " + String(data.lastError)
                 } else {
                     controller.chatStatus = controller.tr("shell.chatConnecting", "Connexion au chat…")
                 }
@@ -146,8 +152,8 @@ QtObject {
                 body: String(data.text || ""),
                 stamp: hh + ":" + mm,
                 nameColor: String(data.color || controller.fallbackColor),
-                fragmentsJson: "[]",
-                badgesJson: "[]"
+                fragmentsJson: JSON.stringify(Array.isArray(data.fragments) ? data.fragments : []),
+                badgesJson: JSON.stringify(Array.isArray(data.badges) ? data.badges : [])
             })
             if (messages.count > 100) messages.remove(0)
         }

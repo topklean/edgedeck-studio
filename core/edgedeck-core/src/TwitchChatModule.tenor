@@ -1,38 +1,75 @@
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.json.JSON;
 import tenor.json.JSONArray;
 import tenor.json.JSONObject;
+import tenor.net.http.HttpClient;
+import tenor.net.http.Request;
+import tenor.net.http.Response;
 import tenor.time.Duration;
 import tenor.util.ArrayList;
+import tenor.util.Equalities;
+import tenor.util.HashMap;
 import tenor.web.WebSocket;
 import tenor.web.WebSocketMessage;
+import tenor.web.WebSocketOptions;
 
 /**
- * EdgeDeck Core — Multi-channel native Twitch IRC WebSocket chat client
- * (`wss://irc-ws.chat.twitch.tv:443`).
+ * EdgeDeck Core — Native Twitch EventSub WebSocket chat client
+ * (`wss://eventsub.wss.twitch.tv/ws`, TLS 1.3 native).
  *
- * Supports simultaneous channels (own chat widget + FavoritesPage player + secondary
- * widgets) over a single persistent WebSocket with JOIN/PART multiplexing,
- * generation-guarded lifecycle, and automatic reconnection.
+ * Supports multi-channel subscriptions (`channel.chat.message`) over a single
+ * persistent EventSub session, automatic OAuth token refresh, `session_reconnect`,
+ * global + channel badge catalogs, emote fragments, and reply metadata.
+ * Zero Python processes, zero secrets logged or emitted.
  */
 public final class TwitchChatModule {
     public interface ChatEventSink {
         void onChatEvent(String eventName, JSONObject data);
     }
 
+    private static final String EVENTSUB_WS = "wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30";
+    private static final String HELIX = "https://api.twitch.tv/helix/";
+    private static final String OAUTH_VALIDATE = "https://id.twitch.tv/oauth2/validate";
+    private static final String OAUTH_TOKEN = "https://id.twitch.tv/oauth2/token";
+    private static final String EMOTE_CDN = "https://static-cdn.jtvnw.net/emoticons/v2/";
+    private static final String BADGE_CDN = "https://static-cdn.jtvnw.net/badges/v1/";
+
     private final Object lock = new Object();
     private final ChatEventSink sink;
+    private final HttpClient http;
+    private final ProfileModule profiles;
+
     private final ArrayList<String> joinedChannels = new ArrayList<String>();
+    private final HashMap<String, String> channelSubIds = new HashMap<String, String>(Equalities.forString());
+    private final HashMap<String, String> broadcasterIds = new HashMap<String, String>(Equalities.forString());
+    private final HashMap<String, String> badgeUrls = new HashMap<String, String>(Equalities.forString());
+    private final ArrayList<String> seenMsgIds = new ArrayList<String>();
+    private boolean globalBadgesLoaded = false;
+
     private volatile WebSocket socket = None;
     private volatile boolean connected = false;
     private volatile boolean stopping = false;
     private volatile boolean loopRunning = false;
     private uint64 connGen = 0;
+    private String sessionId = "";
     private String primaryChannel = "";
-    private String nick = "";
-    private String token = "";
+    private String accountId = "";
     private String lastError = "";
 
-    public TwitchChatModule(ChatEventSink sink) {
+    // Active credentials in memory only (never emitted or logged).
+    private String clientId = "";
+    private String clientSecret = "";
+    private String accessToken = "";
+    private String refreshToken = "";
+    private String userId = "";
+    private String userLogin = "";
+
+    public TwitchChatModule(ChatEventSink sink, HttpClient http, ProfileModule profiles) {
         this.sink = sink;
+        this.http = http;
+        this.profiles = profiles;
     }
 
     public JSONObject status() {
@@ -46,26 +83,23 @@ public final class TwitchChatModule {
                     .put("connected", this.connected)
                     .put("channel", this.primaryChannel)
                     .put("channels", chans)
-                    .put("nick", this.nick)
+                    .put("nick", this.userLogin)
                     .put("lastError", this.lastError);
         }
     }
 
-    public JSONObject connect(String rawChannel, String rawNick, String rawOauthToken) {
+    public JSONObject connect(String rawChannel, String rawAccountId, String rawUnusedToken) {
         String ch = normalizeChannel(rawChannel);
         if (ch.isEmpty()) {
             return new JSONObject().put("ok", false).put("error", "missing_channel");
         }
+        String reqAcc = rawAccountId != None ? rawAccountId.trim() : "";
 
-        String reqNick = rawNick != None ? rawNick.trim().toLowerCase() : "";
-        String reqTok = rawOauthToken != None ? rawOauthToken.trim() : "";
-
-        WebSocket activeWs = None;
-        boolean needStart = false;
         boolean alreadyJoined = false;
+        boolean needStart = false;
+        boolean canSubNow = false;
+        String activeSessionId = "";
         uint64 myGen = 0;
-        String effectiveNick = "";
-        String effectiveTok = "";
 
         synchronized (this.lock) {
             for (uint64 i = 0; i < this.joinedChannels.size(); i = i + 1) {
@@ -78,23 +112,15 @@ public final class TwitchChatModule {
                 this.joinedChannels.add(ch);
             }
             this.primaryChannel = ch;
+            if (not reqAcc.isEmpty()) {
+                this.accountId = reqAcc;
+            }
             this.lastError = "";
             this.stopping = false;
 
-            if (not reqNick.isEmpty()) {
-                this.nick = reqNick;
-            } else if (this.nick.isEmpty()) {
-                this.nick = "justinfan" + (10000 + (System.currentTimeMillis() % 89999));
-            }
-            if (not reqTok.isEmpty()) {
-                this.token = reqTok;
-            }
-
-            effectiveNick = this.nick;
-            effectiveTok = this.token;
-
-            if (this.connected and this.socket != None) {
-                activeWs = this.socket;
+            if (this.connected and (not this.sessionId.isEmpty()) and this.socket != None) {
+                canSubNow = true;
+                activeSessionId = this.sessionId;
             } else if (not this.loopRunning) {
                 this.connGen = this.connGen + 1;
                 myGen = this.connGen;
@@ -103,32 +129,31 @@ public final class TwitchChatModule {
             }
         }
 
-        if (activeWs != None) {
-            try {
-                activeWs.sendText("JOIN #" + ch);
-            } catch (Exception ignored) {
-            }
-            emitStatus();
-            return new JSONObject().put("ok", true).put("connected", true).put("channel", ch).put("nick", effectiveNick);
+        if (canSubNow) {
+            SubWorkerThread sw = new SubWorkerThread(this, ch, activeSessionId);
+            sw.setDaemon(true);
+            sw.start();
+            return new JSONObject().put("ok", true).put("connected", true).put("channel", ch);
         }
 
         if (needStart) {
-            ChatReaderThread t = new ChatReaderThread(this, myGen, effectiveNick, effectiveTok);
+            EventSubReaderThread t = new EventSubReaderThread(this, myGen);
             t.setDaemon(true);
             t.start();
         }
-        return new JSONObject().put("ok", true).put("connecting", true).put("channel", ch).put("nick", effectiveNick);
+        return new JSONObject().put("ok", true).put("connecting", true).put("channel", ch);
     }
 
     public JSONObject disconnect(String rawChannel) {
         String ch = normalizeChannel(rawChannel);
-        WebSocket wsToPart = None;
         WebSocket wsToClose = None;
+        String subToDelete = "";
         boolean nowEmpty = false;
 
         synchronized (this.lock) {
             if (ch.isEmpty()) {
                 this.joinedChannels.clear();
+                this.channelSubIds.clear();
                 this.primaryChannel = "";
                 nowEmpty = true;
             } else {
@@ -143,6 +168,10 @@ public final class TwitchChatModule {
                 for (uint64 i = 0; i < kept.size(); i = i + 1) {
                     this.joinedChannels.add(kept.get(i));
                 }
+                if (this.channelSubIds.containsKey(ch)) {
+                    subToDelete = this.channelSubIds.get(ch);
+                    this.channelSubIds.remove(ch);
+                }
                 if (this.joinedChannels.size() == 0) {
                     this.primaryChannel = "";
                     nowEmpty = true;
@@ -156,18 +185,16 @@ public final class TwitchChatModule {
                 this.connGen = this.connGen + 1;
                 wsToClose = this.socket;
                 this.socket = None;
+                this.sessionId = "";
                 this.connected = false;
                 this.loopRunning = false;
-            } else if (this.connected and this.socket != None and (not ch.isEmpty())) {
-                wsToPart = this.socket;
             }
         }
 
-        if (wsToPart != None) {
-            try {
-                wsToPart.sendText("PART #" + ch);
-            } catch (Exception ignored) {
-            }
+        if ((not subToDelete.isEmpty()) and (not nowEmpty)) {
+            UnsubWorkerThread uw = new UnsubWorkerThread(this, subToDelete);
+            uw.setDaemon(true);
+            uw.start();
         }
         if (wsToClose != None) {
             try {
@@ -183,41 +210,88 @@ public final class TwitchChatModule {
         return disconnect("");
     }
 
-    public JSONObject sendMessage(String rawText) {
-        return sendMessage("", rawText);
-    }
-
     public JSONObject sendMessage(String rawChannel, String rawText) {
         String txt = rawText != None ? rawText.trim() : "";
         if (txt.isEmpty()) {
             return new JSONObject().put("ok", false).put("error", "empty_message");
         }
-        WebSocket ws;
         String ch = normalizeChannel(rawChannel);
         synchronized (this.lock) {
-            ws = this.socket;
             if (ch.isEmpty()) {
                 ch = this.primaryChannel;
             }
         }
-        if (ws == None or (not this.connected) or ch.isEmpty()) {
-            return new JSONObject().put("ok", false).put("error", "chat_not_connected");
+        if (ch.isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "missing_channel");
+        }
+        if (not ensureCredentials()) {
+            return new JSONObject().put("ok", false).put("error", "twitch_auth_required");
+        }
+        String bid = resolveBroadcasterId(ch);
+        if (bid.isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "channel_not_found");
+        }
+        JSONObject body = new JSONObject()
+                .put("broadcaster_id", bid)
+                .put("sender_id", this.userId)
+                .put("message", txt);
+        JSONObject resp = helixPost("chat/messages", body);
+        if (resp == None) {
+            return new JSONObject().put("ok", false).put("error", "send_failed");
+        }
+        return new JSONObject().put("ok", true).put("channel", ch);
+    }
+
+    public JSONObject sendMessage(String rawText) {
+        return sendMessage("", rawText);
+    }
+
+    public void subscribeChannelAsync(String ch, String activeSessionId) {
+        if (ch.isEmpty() or activeSessionId.isEmpty()) {
+            return;
+        }
+        if (not ensureCredentials()) {
+            return;
+        }
+        subscribeSingleChannel(ch, activeSessionId);
+        emitStatus();
+    }
+
+    public void deleteSubAsync(String subId) {
+        if (subId.isEmpty()) {
+            return;
         }
         try {
-            ws.sendText("PRIVMSG #" + ch + " :" + txt);
-            return new JSONObject().put("ok", true).put("channel", ch);
-        } catch (Exception e) {
-            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+            Request req = Request.delete(HELIX + "eventsub/subscriptions?id=" + subId);
+            applyHelixHeaders(req);
+            req.setTimeout(Duration.ofSeconds(5));
+            this.http.send(req);
+        } catch (Exception ignored) {
         }
     }
 
-    public void runLoop(uint64 myGen, String login, String tok) {
+    public void runLoop(uint64 myGen) {
         uint64 backoffMs = 2000;
         try {
             while (shouldKeepRunning(myGen)) {
+                if (not ensureCredentials()) {
+                    synchronized (this.lock) {
+                        if (this.connGen == myGen) {
+                            this.connected = false;
+                            if (this.lastError.isEmpty()) {
+                                this.lastError = "twitch_auth_required";
+                            }
+                        }
+                    }
+                    emitStatus();
+                    sleepQuiet(backoffMs);
+                    backoffMs = nextBackoff(backoffMs);
+                    continue;
+                }
+
                 WebSocket ws = None;
                 try {
-                    ws = WebSocket.connect("wss://irc-ws.chat.twitch.tv:443");
+                    ws = connectEventSubSocket(EVENTSUB_WS);
                 } catch (Exception e) {
                     synchronized (this.lock) {
                         if (this.connGen == myGen) {
@@ -227,26 +301,39 @@ public final class TwitchChatModule {
                     }
                     emitStatus();
                     sleepQuiet(backoffMs);
-                    if (backoffMs < 15000) {
-                        backoffMs = backoffMs * 2;
-                        if (backoffMs > 15000) {
-                            backoffMs = 15000;
-                        }
-                    }
+                    backoffMs = nextBackoff(backoffMs);
                     continue;
                 }
 
-                // Abort immediately if a newer generation or disconnect happened during TLS handshake.
+                if (not shouldKeepRunning(myGen)) {
+                    closeQuiet(ws);
+                    return;
+                }
+
+                String sid = awaitWelcomeSessionId(ws);
+                if (sid.isEmpty()) {
+                    closeQuiet(ws);
+                    synchronized (this.lock) {
+                        if (this.connGen == myGen) {
+                            this.lastError = "welcome_missing";
+                            this.connected = false;
+                        }
+                    }
+                    emitStatus();
+                    sleepQuiet(backoffMs);
+                    backoffMs = nextBackoff(backoffMs);
+                    continue;
+                }
+
                 ArrayList<String> snapshot = new ArrayList<String>();
                 synchronized (this.lock) {
                     if (this.connGen != myGen or this.stopping or this.joinedChannels.size() == 0) {
-                        try {
-                            ws.close(1000, "superseded");
-                        } catch (Exception ignored) {
-                        }
+                        closeQuiet(ws);
                         return;
                     }
                     this.socket = ws;
+                    this.sessionId = sid;
+                    this.channelSubIds.clear();
                     this.connected = true;
                     this.lastError = "";
                     for (uint64 i = 0; i < this.joinedChannels.size(); i = i + 1) {
@@ -254,27 +341,38 @@ public final class TwitchChatModule {
                     }
                 }
                 backoffMs = 2000;
+
+                // Subscribe to all requested channels on this EventSub session.
+                for (uint64 i = 0; i < snapshot.size(); i = i + 1) {
+                    if (not shouldKeepRunning(myGen)) {
+                        break;
+                    }
+                    subscribeSingleChannel(snapshot.get(i), sid);
+                }
                 emitStatus();
 
                 try {
-                    ws.sendText("CAP REQ :twitch.tv/tags twitch.tv/commands");
-                    if (not tok.isEmpty()) {
-                        String pass = tok.startsWith("oauth:") ? tok : ("oauth:" + tok);
-                        ws.sendText("PASS " + pass);
-                    } else {
-                        ws.sendText("PASS SCHMOOPIIE");
-                    }
-                    ws.sendText("NICK " + login);
-                    for (uint64 i = 0; i < snapshot.size(); i = i + 1) {
-                        ws.sendText("JOIN #" + snapshot.get(i));
-                    }
-
                     WebSocketMessage msg = ws.receive();
                     while (msg != None and shouldKeepRunning(myGen)) {
                         if (msg.isText()) {
-                            boolean reconnectRequested = handleIrcPayload(ws, msg.getText());
-                            if (reconnectRequested) {
-                                break;
+                            String reconnectUrl = handleEventSubFrame(msg.getText());
+                            if (not reconnectUrl.isEmpty()) {
+                                WebSocket nextWs = connectEventSubSocket(reconnectUrl);
+                                String nextSid = awaitWelcomeSessionId(nextWs);
+                                if (not nextSid.isEmpty()) {
+                                    WebSocket oldWs = ws;
+                                    ws = nextWs;
+                                    synchronized (this.lock) {
+                                        if (this.connGen == myGen) {
+                                            this.socket = ws;
+                                            this.sessionId = nextSid;
+                                        }
+                                    }
+                                    closeQuiet(oldWs);
+                                } else {
+                                    closeQuiet(nextWs);
+                                    break;
+                                }
                             }
                         }
                         msg = ws.receive();
@@ -288,13 +386,12 @@ public final class TwitchChatModule {
                         }
                     }
                 } finally {
-                    try {
-                        ws.close(1000, "reconnect");
-                    } catch (Exception ignored) {
-                    }
+                    closeQuiet(ws);
                     synchronized (this.lock) {
                         if (this.socket == ws) {
                             this.socket = None;
+                            this.sessionId = "";
+                            this.channelSubIds.clear();
                             this.connected = false;
                         }
                     }
@@ -303,12 +400,7 @@ public final class TwitchChatModule {
 
                 if (shouldKeepRunning(myGen)) {
                     sleepQuiet(backoffMs);
-                    if (backoffMs < 15000) {
-                        backoffMs = backoffMs * 2;
-                        if (backoffMs > 15000) {
-                            backoffMs = 15000;
-                        }
-                    }
+                    backoffMs = nextBackoff(backoffMs);
                 }
             }
         } finally {
@@ -321,72 +413,568 @@ public final class TwitchChatModule {
         }
     }
 
+    private WebSocket connectEventSubSocket(String url) throws Exception {
+        WebSocketOptions opts = new WebSocketOptions();
+        opts.setCompression(false);
+        opts.setTimeout(Duration.ofSeconds(15));
+        return WebSocket.connect(url, opts);
+    }
+
+    private String awaitWelcomeSessionId(WebSocket ws) {
+        try {
+            WebSocketMessage first = ws.receive();
+            if (first == None or (not first.isText())) {
+                return "";
+            }
+            JSONObject pkt = JSON.parse(first.getText()).asObject();
+            JSONObject meta = pkt.optJSONObject("metadata");
+            if (meta == None or (not meta.optString("message_type", "").equals("session_welcome"))) {
+                return "";
+            }
+            JSONObject payload = pkt.optJSONObject("payload");
+            JSONObject sess = payload != None ? payload.optJSONObject("session") : None;
+            return sess != None ? sess.optString("id", "").trim() : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private String handleEventSubFrame(String rawText) {
+        try {
+            JSONObject pkt = JSON.parse(rawText).asObject();
+            JSONObject meta = pkt.optJSONObject("metadata");
+            if (meta == None) {
+                return "";
+            }
+            String kind = meta.optString("message_type", "");
+            if (kind.equals("notification")) {
+                if (meta.optString("subscription_type", "").equals("channel.chat.message")) {
+                    String metaId = meta.optString("message_id", "");
+                    if (not metaId.isEmpty()) {
+                        if (isDuplicateMessage(metaId)) {
+                            return "";
+                        }
+                    }
+                    JSONObject payload = pkt.optJSONObject("payload");
+                    JSONObject ev = payload != None ? payload.optJSONObject("event") : None;
+                    if (ev != None) {
+                        emitChatNotification(ev);
+                    }
+                }
+                return "";
+            }
+            if (kind.equals("session_reconnect")) {
+                JSONObject payload = pkt.optJSONObject("payload");
+                JSONObject sess = payload != None ? payload.optJSONObject("session") : None;
+                String url = sess != None ? sess.optString("reconnect_url", "").trim() : "";
+                if (url.startsWith("wss://eventsub.wss.twitch.tv/")) {
+                    return url;
+                }
+                return "";
+            }
+            if (kind.equals("revocation")) {
+                synchronized (this.lock) {
+                    this.lastError = "subscription_revoked";
+                }
+                emitStatus();
+            }
+        } catch (Exception ignored) {
+        }
+        return "";
+    }
+
+    private void emitChatNotification(JSONObject ev) {
+        String ch = normalizeChannel(ev.optString("broadcaster_user_login", ""));
+        String broadcasterId = ev.optString("broadcaster_user_id", "");
+        String sender = ev.optString("chatter_user_name", "");
+        if (sender.isEmpty()) {
+            sender = ev.optString("chatter_user_login", "viewer");
+        }
+        String color = ev.optString("color", "");
+        String messageId = ev.optString("message_id", "");
+        String replySender = "";
+        JSONObject reply = ev.optJSONObject("reply");
+        if (reply != None) {
+            replySender = reply.optString("parent_user_name", "");
+        }
+
+        JSONObject msgObj = ev.optJSONObject("message");
+        String body = msgObj != None ? msgObj.optString("text", "") : "";
+        JSONArray fragmentsOut = buildFragments(msgObj, body);
+        JSONArray badgesOut = buildBadges(ev, broadcasterId);
+
+        if (this.sink != None and (not ch.isEmpty())) {
+            this.sink.onChatEvent("twitch.chat.message", new JSONObject()
+                    .put("channel", ch)
+                    .put("user", sender)
+                    .put("color", color)
+                    .put("text", body)
+                    .put("messageId", messageId)
+                    .put("replySender", replySender)
+                    .put("fragments", fragmentsOut)
+                    .put("badges", badgesOut)
+                    .put("ts", System.currentTimeMillis()));
+        }
+    }
+
+    private JSONArray buildFragments(JSONObject msgObj, String fallbackBody) {
+        JSONArray out = new JSONArray();
+        if (msgObj != None) {
+            JSONArray raw = msgObj.optJSONArray("fragments");
+            if (raw != None and raw.size() > 0) {
+                uint64 outIdx = 0;
+                uint64 images = 0;
+                for (uint64 i = 0; i < raw.size() and i < 200; i = i + 1) {
+                    JSONObject frag = raw.optJSONObject(i);
+                    if (frag == None) {
+                        continue;
+                    }
+                    String txt = frag.optString("text", "");
+                    if (txt.isEmpty()) {
+                        continue;
+                    }
+                    JSONObject entry = new JSONObject().put("text", txt);
+                    if (frag.optString("type", "").equals("emote") and images < 40) {
+                        JSONObject emote = frag.optJSONObject("emote");
+                        String eid = emote != None ? emote.optString("id", "").trim() : "";
+                        if ((not eid.isEmpty()) and isSafeToken(eid)) {
+                            entry.put("url", EMOTE_CDN + eid + "/static/dark/2.0");
+                            images = images + 1;
+                        }
+                    }
+                    out.put(outIdx, entry);
+                    outIdx = outIdx + 1;
+                }
+            }
+        }
+        if (out.size() == 0) {
+            out.put(0, new JSONObject().put("text", fallbackBody));
+        }
+        return out;
+    }
+
+    private JSONArray buildBadges(JSONObject ev, String broadcasterId) {
+        JSONArray out = new JSONArray();
+        JSONArray raw = ev.optJSONArray("badges");
+        if (raw == None or raw.size() == 0) {
+            return out;
+        }
+        uint64 outIdx = 0;
+        synchronized (this.lock) {
+            for (uint64 i = 0; i < raw.size() and i < 20; i = i + 1) {
+                JSONObject b = raw.optJSONObject(i);
+                if (b == None) {
+                    continue;
+                }
+                String setId = b.optString("set_id", "");
+                String verId = b.optString("id", "");
+                if (setId.isEmpty() or verId.isEmpty()) {
+                    continue;
+                }
+                String suffix = setId + "/" + verId;
+                String chKey = broadcasterId + "|" + suffix;
+                String glKey = "global|" + suffix;
+                String url = "";
+                if ((not broadcasterId.isEmpty()) and this.badgeUrls.containsKey(chKey)) {
+                    url = this.badgeUrls.get(chKey);
+                } else if (this.badgeUrls.containsKey(glKey)) {
+                    url = this.badgeUrls.get(glKey);
+                }
+                if (url.startsWith(BADGE_CDN)) {
+                    out.put(outIdx, url);
+                    outIdx = outIdx + 1;
+                }
+            }
+        }
+        return out;
+    }
+
+    private void subscribeSingleChannel(String ch, String sid) {
+        synchronized (this.lock) {
+            if (this.channelSubIds.containsKey(ch)) {
+                return;
+            }
+        }
+        String bid = resolveBroadcasterId(ch);
+        if (bid.isEmpty()) {
+            synchronized (this.lock) {
+                this.lastError = "channel_not_found:" + ch;
+            }
+            return;
+        }
+        preloadBadges(bid);
+        JSONObject cond = new JSONObject()
+                .put("broadcaster_user_id", bid)
+                .put("user_id", this.userId);
+        JSONObject transport = new JSONObject()
+                .put("method", "websocket")
+                .put("session_id", sid);
+        JSONObject body = new JSONObject()
+                .put("type", "channel.chat.message")
+                .put("version", "1")
+                .put("condition", cond)
+                .put("transport", transport);
+        JSONObject resp = helixPost("eventsub/subscriptions", body);
+        if (resp != None) {
+            JSONArray data = resp.optJSONArray("data");
+            if (data != None and data.size() > 0) {
+                JSONObject first = data.optJSONObject(0);
+                String subId = first != None ? first.optString("id", "") : "";
+                if (not subId.isEmpty()) {
+                    synchronized (this.lock) {
+                        this.channelSubIds.put(ch, subId);
+                        this.lastError = "";
+                    }
+                    return;
+                }
+            }
+        }
+        synchronized (this.lock) {
+            this.lastError = "subscription_failed:" + ch;
+        }
+    }
+
+    private String resolveBroadcasterId(String ch) {
+        synchronized (this.lock) {
+            if (this.broadcasterIds.containsKey(ch)) {
+                return this.broadcasterIds.get(ch);
+            }
+        }
+        JSONObject resp = helixGet("users?login=" + ch);
+        if (resp != None) {
+            JSONArray data = resp.optJSONArray("data");
+            if (data != None and data.size() > 0) {
+                JSONObject u = data.optJSONObject(0);
+                String id = u != None ? u.optString("id", "").trim() : "";
+                if (not id.isEmpty()) {
+                    synchronized (this.lock) {
+                        this.broadcasterIds.put(ch, id);
+                    }
+                    return id;
+                }
+            }
+        }
+        return "";
+    }
+
+    private void preloadBadges(String broadcasterId) {
+        boolean needGlobal = false;
+        synchronized (this.lock) {
+            needGlobal = not this.globalBadgesLoaded;
+        }
+        if (needGlobal) {
+            JSONObject g = helixGet("chat/badges/global");
+            if (g != None) {
+                ingestBadgePayload("global", g);
+                synchronized (this.lock) {
+                    this.globalBadgesLoaded = true;
+                }
+            }
+        }
+        if (not broadcasterId.isEmpty()) {
+            JSONObject c = helixGet("chat/badges?broadcaster_id=" + broadcasterId);
+            if (c != None) {
+                ingestBadgePayload(broadcasterId, c);
+            }
+        }
+    }
+
+    private void ingestBadgePayload(String prefix, JSONObject payload) {
+        JSONArray groups = payload.optJSONArray("data");
+        if (groups == None) {
+            return;
+        }
+        synchronized (this.lock) {
+            for (uint64 i = 0; i < groups.size(); i = i + 1) {
+                JSONObject g = groups.optJSONObject(i);
+                if (g == None) {
+                    continue;
+                }
+                String setId = g.optString("set_id", "");
+                JSONArray vers = g.optJSONArray("versions");
+                if (setId.isEmpty() or vers == None) {
+                    continue;
+                }
+                for (uint64 j = 0; j < vers.size(); j = j + 1) {
+                    JSONObject v = vers.optJSONObject(j);
+                    if (v == None) {
+                        continue;
+                    }
+                    String vid = v.optString("id", "");
+                    String url = v.optString("image_url_2x", "");
+                    if ((not vid.isEmpty()) and url.startsWith(BADGE_CDN)) {
+                        this.badgeUrls.put(prefix + "|" + setId + "/" + vid, url);
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean ensureCredentials() {
+        String accDir = resolveAccountsDir();
+        if (accDir.isEmpty()) {
+            return false;
+        }
+        String cid = "";
+        String csec = "";
+        JSONObject appObj = readJsonFile(Path.of(accDir).resolve("twitch.json"));
+        if (appObj != None) {
+            cid = appObj.optString("client_id", "").trim();
+            csec = appObj.optString("client_secret", "").trim();
+        }
+
+        String tok = "";
+        String rtok = "";
+        String uid = "";
+        String login = "";
+        String reqAcc = "";
+        synchronized (this.lock) {
+            reqAcc = this.accountId;
+        }
+
+        JSONObject multi = readJsonFile(Path.of(accDir).resolve("twitch-accounts.json"));
+        if (multi != None) {
+            JSONObject accounts = multi.optJSONObject("accounts");
+            JSONArray order = multi.optJSONArray("order");
+            JSONObject chosen = None;
+            if (accounts != None) {
+                if ((not reqAcc.isEmpty()) and accounts.optJSONObject(reqAcc) != None) {
+                    chosen = accounts.optJSONObject(reqAcc);
+                    uid = reqAcc;
+                } else if (order != None and order.size() > 0) {
+                    String firstId = order.optString(0, "");
+                    if (not firstId.isEmpty()) {
+                        chosen = accounts.optJSONObject(firstId);
+                        uid = firstId;
+                    }
+                }
+            }
+            if (chosen != None) {
+                tok = chosen.optString("access_token", "").trim();
+                rtok = chosen.optString("refresh_token", "").trim();
+                login = chosen.optString("login", "").trim().toLowerCase();
+                if (cid.isEmpty()) {
+                    cid = chosen.optString("client_id", "").trim();
+                }
+            }
+        }
+
+        if (tok.isEmpty()) {
+            JSONObject legacy = readJsonFile(Path.of(accDir).resolve("chat-token.json"));
+            if (legacy != None) {
+                tok = legacy.optString("access_token", "").trim();
+                rtok = legacy.optString("refresh_token", "").trim();
+                if (cid.isEmpty()) {
+                    cid = legacy.optString("client_id", "").trim();
+                }
+            }
+        }
+
+        if (cid.isEmpty() or tok.isEmpty()) {
+            return false;
+        }
+
+        synchronized (this.lock) {
+            this.clientId = cid;
+            this.clientSecret = csec;
+            this.accessToken = tok;
+            this.refreshToken = rtok;
+            if (not uid.isEmpty()) {
+                this.userId = uid;
+            }
+            if (not login.isEmpty()) {
+                this.userLogin = login;
+            }
+        }
+
+        if (this.userId.isEmpty()) {
+            if (not validateAndPopulateUser()) {
+                if (not tryRefreshToken()) {
+                    return false;
+                }
+                if (not validateAndPopulateUser()) {
+                    return false;
+                }
+            }
+        }
+        return (not this.userId.isEmpty()) and (not this.accessToken.isEmpty());
+    }
+
+    private boolean validateAndPopulateUser() {
+        try {
+            Request req = Request.get(OAUTH_VALIDATE);
+            req.setHeader("Authorization", "OAuth " + this.accessToken);
+            req.setTimeout(Duration.ofSeconds(10));
+            Response resp = this.http.send(req);
+            if (resp.getStatus().getCode() != 200) {
+                return false;
+            }
+            JSONObject body = JSON.parse(resp.getBody().getText()).asObject();
+            String uid = body.optString("user_id", "").trim();
+            String login = body.optString("login", "").trim().toLowerCase();
+            if (uid.isEmpty()) {
+                return false;
+            }
+            synchronized (this.lock) {
+                this.userId = uid;
+                if (not login.isEmpty()) {
+                    this.userLogin = login;
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean tryRefreshToken() {
+        if (this.refreshToken.isEmpty() or this.clientId.isEmpty()) {
+            return false;
+        }
+        try {
+            HashMap<String, String> form = new HashMap<String, String>(Equalities.forString());
+            form.put("grant_type", "refresh_token");
+            form.put("refresh_token", this.refreshToken);
+            form.put("client_id", this.clientId);
+            if (not this.clientSecret.isEmpty()) {
+                form.put("client_secret", this.clientSecret);
+            }
+            Request req = Request.postForm(OAUTH_TOKEN, form);
+            req.setTimeout(Duration.ofSeconds(10));
+            Response resp = this.http.send(req);
+            if (resp.getStatus().getCode() != 200) {
+                return false;
+            }
+            JSONObject body = JSON.parse(resp.getBody().getText()).asObject();
+            String newTok = body.optString("access_token", "").trim();
+            String newRef = body.optString("refresh_token", "").trim();
+            if (newTok.isEmpty()) {
+                return false;
+            }
+            synchronized (this.lock) {
+                this.accessToken = newTok;
+                if (not newRef.isEmpty()) {
+                    this.refreshToken = newRef;
+                }
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private JSONObject helixGet(String pathAndQuery) {
+        for (int32 attempt = 0; attempt < 2; attempt = attempt + 1) {
+            try {
+                Request req = Request.get(HELIX + pathAndQuery);
+                applyHelixHeaders(req);
+                req.setTimeout(Duration.ofSeconds(10));
+                Response resp = this.http.send(req);
+                int32 code = resp.getStatus().getCode();
+                if (code == 401 and attempt == 0 and tryRefreshToken()) {
+                    continue;
+                }
+                if (code >= 200 and code < 300) {
+                    return JSON.parse(resp.getBody().getText()).asObject();
+                }
+                return None;
+            } catch (Exception e) {
+                return None;
+            }
+        }
+        return None;
+    }
+
+    private JSONObject helixPost(String pathAndQuery, JSONObject body) {
+        for (int32 attempt = 0; attempt < 2; attempt = attempt + 1) {
+            try {
+                Request req = Request.postJson(HELIX + pathAndQuery, body);
+                applyHelixHeaders(req);
+                req.setTimeout(Duration.ofSeconds(10));
+                Response resp = this.http.send(req);
+                int32 code = resp.getStatus().getCode();
+                if (code == 401 and attempt == 0 and tryRefreshToken()) {
+                    continue;
+                }
+                if (code >= 200 and code < 300) {
+                    String txt = resp.getBody().getText();
+                    if (txt != None and (not txt.trim().isEmpty())) {
+                        return JSON.parse(txt).asObject();
+                    }
+                    return new JSONObject().put("ok", true);
+                }
+                return None;
+            } catch (Exception e) {
+                return None;
+            }
+        }
+        return None;
+    }
+
+    private void applyHelixHeaders(Request req) {
+        req.setHeader("Authorization", "Bearer " + this.accessToken);
+        req.setHeader("Client-Id", this.clientId);
+    }
+
+    private String resolveAccountsDir() {
+        if (this.profiles != None) {
+            String pdir = this.profiles.activeProfileDirString();
+            if (pdir != None and (not pdir.trim().isEmpty())) {
+                Path acc = Path.of(pdir.trim()).resolve("accounts");
+                if (Files.exists(acc)) {
+                    return acc.toString();
+                }
+            }
+        }
+        String xdg = System.getenv("XDG_CONFIG_HOME");
+        if (xdg != None and (not xdg.trim().isEmpty())) {
+            return Path.of(xdg.trim()).resolve("edge-deck").toString();
+        }
+        String home = System.getenv("HOME");
+        if (home != None and (not home.trim().isEmpty())) {
+            return Path.of(home.trim()).resolve(".config").resolve("edge-deck").toString();
+        }
+        return "";
+    }
+
+    private static JSONObject readJsonFile(Path p) {
+        if (p == None or (not Files.exists(p))) {
+            return None;
+        }
+        try {
+            String txt = new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
+            return JSON.parse(txt).asObject();
+        } catch (Exception e) {
+            return None;
+        }
+    }
+
+    private boolean isDuplicateMessage(String id) {
+        synchronized (this.lock) {
+            for (uint64 i = 0; i < this.seenMsgIds.size(); i = i + 1) {
+                if (this.seenMsgIds.get(i).equals(id)) {
+                    return true;
+                }
+            }
+            this.seenMsgIds.add(id);
+            if (this.seenMsgIds.size() > 256) {
+                ArrayList<String> trimmed = new ArrayList<String>();
+                for (uint64 i = 64; i < this.seenMsgIds.size(); i = i + 1) {
+                    trimmed.add(this.seenMsgIds.get(i));
+                }
+                this.seenMsgIds.clear();
+                for (uint64 i = 0; i < trimmed.size(); i = i + 1) {
+                    this.seenMsgIds.add(trimmed.get(i));
+                }
+            }
+            return false;
+        }
+    }
+
     private boolean shouldKeepRunning(uint64 myGen) {
         synchronized (this.lock) {
             return (this.connGen == myGen) and (not this.stopping) and (this.joinedChannels.size() > 0);
         }
-    }
-
-    private boolean handleIrcPayload(WebSocket ws, String payload) {
-        boolean reconnectRequested = false;
-        uint64 pos = 0;
-        uint64 len = payload.length();
-        while (pos < len) {
-            uint64 end = pos;
-            while (end < len and payload.charAt(end) != '\n') {
-                end = end + 1;
-            }
-            String line = payload.substring(pos, end).trim();
-            pos = end + 1;
-            if (line.isEmpty()) {
-                continue;
-            }
-            if (line.startsWith("PING")) {
-                try {
-                    String arg = line.length() > 5 ? line.substring(5, line.length()) : ":tmi.twitch.tv";
-                    ws.sendText("PONG " + arg);
-                } catch (Exception ignored) {
-                }
-                continue;
-            }
-            (boolean recFound, uint64 recIdx) = line.indexOf(" RECONNECT");
-            if (line.equals("RECONNECT") or recFound) {
-                reconnectRequested = true;
-                continue;
-            }
-            (boolean privFound, uint64 privIdx) = line.indexOf(" PRIVMSG #");
-            if (privFound) {
-                String tags = line.startsWith("@") ? extractPrefixTags(line) : "";
-                String displayName = extractTag(tags, "display-name");
-                String color = extractTag(tags, "color");
-                String messageId = extractTag(tags, "id");
-                String replySender = extractTag(tags, "reply-parent-display-name");
-
-                String rest = line.substring(privIdx + 10, line.length());
-                (boolean msgFound, uint64 msgIdx) = rest.indexOf(" :");
-                if (msgFound) {
-                    String msgChannel = rest.substring(0, msgIdx).trim().toLowerCase();
-                    String text = rest.substring(msgIdx + 2, rest.length());
-                    if (displayName.isEmpty()) {
-                        displayName = extractPrefixLogin(line, privIdx);
-                    }
-                    if (displayName.isEmpty()) {
-                        displayName = "viewer";
-                    }
-                    if (this.sink != None and (not msgChannel.isEmpty())) {
-                        this.sink.onChatEvent("twitch.chat.message", new JSONObject()
-                                .put("channel", msgChannel)
-                                .put("user", displayName)
-                                .put("color", color)
-                                .put("text", text)
-                                .put("messageId", messageId)
-                                .put("replySender", replySender)
-                                .put("ts", System.currentTimeMillis()));
-                    }
-                }
-            }
-        }
-        return reconnectRequested;
     }
 
     private static String normalizeChannel(String raw) {
@@ -400,47 +988,32 @@ public final class TwitchChatModule {
         return ch;
     }
 
-    private static String extractPrefixTags(String line) {
-        (boolean spFound, uint64 spIdx) = line.indexOf(" ");
-        return spFound ? line.substring(1, spIdx) : "";
+    private static boolean isSafeToken(String s) {
+        if (s.isEmpty() or s.length() > 128) {
+            return false;
+        }
+        for (uint64 i = 0; i < s.length(); i = i + 1) {
+            char c = s.charAt(i);
+            boolean ok = ((c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z') or (c >= '0' and c <= '9') or c == '_' or c == '-');
+            if (not ok) {
+                return false;
+            }
+        }
+        return true;
     }
 
-    private static String extractPrefixLogin(String line, uint64 privIdx) {
-        String head = line.substring(0, privIdx);
-        (boolean bangFound, uint64 bangIdx) = head.indexOf("!");
-        if (not bangFound) {
-            return "";
-        }
-        String beforeBang = head.substring(0, bangIdx);
-        uint64 i = beforeBang.length();
-        while (i > 0) {
-            i = i - 1;
-            if (beforeBang.charAt(i) == ':') {
-                return beforeBang.substring(i + 1, beforeBang.length()).trim();
-            }
-        }
-        return "";
+    private static uint64 nextBackoff(uint64 cur) {
+        uint64 next = cur * 2;
+        return next > 15000 ? 15000 : next;
     }
 
-    private static String extractTag(String tags, String key) {
-        if (tags.isEmpty()) {
-            return "";
-        }
-        String needle = key + "=";
-        uint64 pos = 0;
-        uint64 len = tags.length();
-        while (pos < len) {
-            uint64 end = pos;
-            while (end < len and tags.charAt(end) != ';') {
-                end = end + 1;
+    private static void closeQuiet(WebSocket ws) {
+        if (ws != None) {
+            try {
+                ws.close(1000, "close");
+            } catch (Exception ignored) {
             }
-            String part = tags.substring(pos, end);
-            if (part.startsWith(needle)) {
-                return part.substring(needle.length(), part.length());
-            }
-            pos = end + 1;
         }
-        return "";
     }
 
     private void emitStatus() {
@@ -465,20 +1038,46 @@ public final class TwitchChatModule {
     }
 }
 
-class ChatReaderThread extends Thread {
+class EventSubReaderThread extends Thread {
     private final TwitchChatModule owner;
     private final uint64 gen;
-    private final String login;
-    private final String tok;
 
-    ChatReaderThread(TwitchChatModule owner, uint64 gen, String login, String tok) {
+    EventSubReaderThread(TwitchChatModule owner, uint64 gen) {
         this.owner = owner;
         this.gen = gen;
-        this.login = login;
-        this.tok = tok;
     }
 
     public void run() {
-        this.owner.runLoop(this.gen, this.login, this.tok);
+        this.owner.runLoop(this.gen);
+    }
+}
+
+class SubWorkerThread extends Thread {
+    private final TwitchChatModule owner;
+    private final String ch;
+    private final String sid;
+
+    SubWorkerThread(TwitchChatModule owner, String ch, String sid) {
+        this.owner = owner;
+        this.ch = ch;
+        this.sid = sid;
+    }
+
+    public void run() {
+        this.owner.subscribeChannelAsync(this.ch, this.sid);
+    }
+}
+
+class UnsubWorkerThread extends Thread {
+    private final TwitchChatModule owner;
+    private final String subId;
+
+    UnsubWorkerThread(TwitchChatModule owner, String subId) {
+        this.owner = owner;
+        this.subId = subId;
+    }
+
+    public void run() {
+        this.owner.deleteSubAsync(this.subId);
     }
 }

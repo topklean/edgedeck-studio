@@ -541,12 +541,14 @@ ShellRoot {
                     body: String(data.text || ""),
                     stamp: hh + ":" + mm,
                     nameColor: String(data.color || "#b7a0ff"),
-                    fragmentsJson: "[]",
-                    badgesJson: "[]"
+                    fragmentsJson: JSON.stringify(Array.isArray(data.fragments) ? data.fragments : []),
+                    badgesJson: JSON.stringify(Array.isArray(data.badges) ? data.badges : [])
                 })
                 if (messages.count > 100) messages.remove(0)
             } else if (eventName === "twitch.chat.status" && data && root.chatChannel) {
-                root.chatStatus = data.connected === true ? ("#" + root.chatChannel) : i18nService.t("shell.chatConnecting", null, "Connexion au chat…")
+                root.chatStatus = (data.connected === true && !data.lastError)
+                    ? ("#" + root.chatChannel)
+                    : (data.lastError ? ("#" + root.chatChannel + " • " + String(data.lastError)) : i18nService.t("shell.chatConnecting", null, "Connexion au chat…"))
             }
         }
     }
@@ -658,8 +660,10 @@ ShellRoot {
                         root.chatChannel = login
                         root.chatStatus = i18nService.t("shell.chatConnecting", null, "Connexion au chat…")
                         if (prev) coreDaemonClient.rpcCall("twitch.chat.disconnect", { channel: prev }, function() {})
-                        coreDaemonClient.rpcCall("twitch.chat.connect", { channel: login }, function(r) {
-                            if (r && r.ok && r.connected && root.chatChannel === login) root.chatStatus = "#" + login
+                        const primaryId = primaryAcc && primaryAcc.user_id ? String(primaryAcc.user_id) : ""
+                        coreDaemonClient.rpcCall("twitch.chat.connect", { channel: login, accountId: primaryId }, function(r) {
+                            const res = r && r.result ? r.result : r
+                            if (res && res.ok && res.connected && root.chatChannel === login) root.chatStatus = "#" + login
                         })
                     }
                 } else if (!needsChat && root.chatChannel) {
