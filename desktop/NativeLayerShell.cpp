@@ -3,7 +3,6 @@
 #include <QDebug>
 #include <QGuiApplication>
 #include <QMargins>
-#include <QRegion>
 #include <QSize>
 #include <cstdio>
 
@@ -12,8 +11,6 @@
 #define namespace wl_namespace
 #include "wlr-layer-shell-unstable-v1-client-protocol.h"
 #undef namespace
-
-#include <qpa/qwindowsysteminterface.h>
 
 extern "C" {
 // Referenced by the generated zwlr_layer_surface_v1_requests table for get_popup (unused here).
@@ -56,8 +53,19 @@ public:
             : QStringLiteral("edgedeck-deck");
 
         wl_output *wlOut = nullptr;
-        if (QWaylandScreen *wScreen = window->waylandScreen()) {
-            wlOut = wScreen->output();
+        QString targetName = QStringLiteral("<null>");
+        QScreen *targetScreen = qwin ? qwin->screen() : nullptr;
+        if (targetScreen) {
+            targetName = targetScreen->name();
+            if (auto *ws = dynamic_cast<QWaylandScreen *>(targetScreen->handle())) {
+                wlOut = ws->output();
+            }
+        }
+        if (!wlOut) {
+            if (QWaylandScreen *wScreen = window->waylandScreen()) {
+                wlOut = wScreen->output();
+                targetName = wScreen->name();
+            }
         }
 
         const uint32_t clampedLayer = static_cast<uint32_t>(std::clamp(layer, 0, 3));
@@ -93,8 +101,8 @@ public:
             kbMode = ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND;
         }
         zwlr_layer_surface_v1_set_keyboard_interactivity(m_surface, kbMode);
-        std::fprintf(stderr, "[EdgeDeck Wayland] createShellSurface output=%p layer=%u kb=%u\n",
-            static_cast<void *>(wlOut), clampedLayer, kbMode);
+        std::fprintf(stderr, "[EdgeDeck Wayland] createShellSurface screen=%s output=%p layer=%u kb=%u\n",
+            targetName.toUtf8().constData(), static_cast<void *>(wlOut), clampedLayer, kbMode);
         std::fflush(stderr);
     }
 
@@ -112,12 +120,9 @@ public:
     void applyConfigure() override {
         if (m_pendingSize.isValid() && !m_pendingSize.isEmpty()) {
             resizeFromApplyConfigure(m_pendingSize);
-            if (window() && window()->window()) {
-                QWindowSystemInterface::handleExposeEvent(
-                    window()->window(),
-                    QRegion(QRect(QPoint(0, 0), m_pendingSize))
-                );
-            }
+        }
+        if (window()) {
+            window()->updateExposure();
         }
     }
 
