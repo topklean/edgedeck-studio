@@ -154,7 +154,11 @@ QtObject {
             return false
         if (useCoreObs && coreDaemon && coreDaemon.ready) {
             obsCommandError = ""
-            coreDaemon.rpcCall("obs.switchScene", { sceneName: sceneName }, function() {})
+            coreDaemon.rpcCall("obs.switchScene", { sceneName: sceneName }, function(resp) {
+                const ok = !!(resp && resp.ok)
+                if (!ok) obsCommandError = (resp && resp.error) || tr("collectors.obsCommandRefused", "Commande OBS refusée.")
+                obsCommandFinished(ok, ok ? "" : obsCommandError)
+            })
             return true
         }
         if (!obsProc || !obsProc.running)
@@ -178,7 +182,12 @@ QtObject {
             const list = (obs.scene_items && Array.isArray(obs.scene_items[sceneName])) ? obs.scene_items[sceneName] : []
             const found = list.find(it => it && it.name === sourceName)
             if (!found) return false
-            coreDaemon.rpcCall("obs.setSceneItem", { sceneName: sceneName, itemId: Number(found.id), enabled: enabled }, function() {})
+            obsCommandError = ""
+            coreDaemon.rpcCall("obs.setSceneItem", { sceneName: sceneName, itemId: Number(found.id), enabled: enabled }, function(resp) {
+                const ok = !!(resp && resp.ok)
+                if (!ok) obsCommandError = (resp && resp.error) || tr("collectors.obsCommandRefused", "Commande OBS refusée.")
+                obsCommandFinished(ok, ok ? "" : obsCommandError)
+            })
             return true
         }
         if (!obsProc || !obsProc.running)
@@ -220,7 +229,12 @@ QtObject {
         if (!obs || obs.obs_connected !== true)
             return false
         if (useCoreObs && coreDaemon && coreDaemon.ready) {
-            coreDaemon.rpcCall("obs.setSourceFilter", { sourceName: sourceName, filterName: filterName, enabled: enabled }, function() {})
+            obsCommandError = ""
+            coreDaemon.rpcCall("obs.setSourceFilter", { sourceName: sourceName, filterName: filterName, enabled: enabled }, function(resp) {
+                const ok = !!(resp && resp.ok)
+                if (!ok) obsCommandError = (resp && resp.error) || tr("collectors.obsCommandRefused", "Commande OBS refusée.")
+                obsCommandFinished(ok, ok ? "" : obsCommandError)
+            })
             return true
         }
         if (!obsProc || !obsProc.running)
@@ -238,6 +252,12 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true)
             return false
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            const list = (obs.source_filters && Array.isArray(obs.source_filters[sourceName])) ? obs.source_filters[sourceName] : []
+            const found = list.find(it => it && it.name === filterName)
+            if (!found) return false
+            return setObsSourceFilter(sourceName, filterName, !found.enabled)
+        }
         if (!obsProc || !obsProc.running)
             return false
         obsBusy = true
@@ -360,20 +380,36 @@ QtObject {
         function onObsStateUpdated(st) {
             if (!st) return
             const prev = collectors.obs && typeof collectors.obs === "object" ? collectors.obs : ({})
+            const conn = !!st.connected
+            const streaming = !!st.streaming
+            const reconn = !!st.reconnecting
+            const statusStr = !conn ? "disconnected" : (streaming ? (reconn ? "reconnecting" : "live") : "idle")
             collectors.obs = Object.assign({}, prev, {
-                status: st.connected ? "connected" : "disconnected",
-                obs_connected: !!st.connected,
-                streaming: !!st.streaming,
+                status: statusStr,
+                obs_connected: conn,
+                streaming: streaming,
+                reconnecting: reconn,
                 recording: !!st.recording,
+                recording_paused: !!st.recordingPaused,
+                replay_active: !!st.replayActive,
+                virtualcam_active: !!st.virtualcamActive,
                 studio_mode: !!st.studioMode,
-                scenes: Array.isArray(st.scenes) ? st.scenes : (prev.scenes || []),
-                inputs: Array.isArray(st.inputs) ? st.inputs : (prev.inputs || []),
+                current_collection: typeof st.currentCollection === "string" ? st.currentCollection : (prev.current_collection || ""),
                 collections: Array.isArray(st.collections) ? st.collections : (prev.collections || []),
+                current_profile: typeof st.currentProfile === "string" ? st.currentProfile : (prev.current_profile || ""),
                 profiles: Array.isArray(st.profiles) ? st.profiles : (prev.profiles || []),
+                inputs: Array.isArray(st.inputs) ? st.inputs : (prev.inputs || []),
+                bitrate_kbps: (typeof st.bitrateKbps === "number" && isFinite(st.bitrateKbps)) ? Math.round(st.bitrateKbps) : (streaming ? prev.bitrate_kbps : null),
+                fps: (typeof st.fps === "number" && isFinite(st.fps)) ? Math.round(st.fps * 10) / 10 : prev.fps,
+                dropped_frames: (typeof st.droppedFrames === "number" && isFinite(st.droppedFrames)) ? st.droppedFrames : (streaming ? prev.dropped_frames : null),
+                total_frames: (typeof st.totalFrames === "number" && isFinite(st.totalFrames)) ? st.totalFrames : (streaming ? prev.total_frames : null),
+                duration_ms: (typeof st.durationMs === "number" && isFinite(st.durationMs)) ? st.durationMs : (streaming ? prev.duration_ms : null),
+                scenes: Array.isArray(st.scenes) ? st.scenes : (prev.scenes || []),
                 scene_items: (st.sceneItems && typeof st.sceneItems === "object") ? st.sceneItems : (prev.scene_items || ({})),
+                source_filters: (st.sourceFilters && typeof st.sourceFilters === "object") ? st.sourceFilters : (prev.source_filters || ({})),
                 current_scene: typeof st.currentScene === "string" ? st.currentScene : (prev.current_scene || ""),
                 preview_scene: typeof st.previewScene === "string" ? st.previewScene : (prev.preview_scene || ""),
-                message: st.connected ? "" : (st.lastError || tr("collectors.obsDisconnected", "OBS Studio déconnecté."))
+                message: conn ? (streaming ? "OBS Studio · En direct" : "OBS connecté · Stream hors ligne") : (st.lastError || tr("collectors.obsDisconnected", "OBS Studio déconnecté."))
             })
         }
         function onCoreEvent(ev, data) {

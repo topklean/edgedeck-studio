@@ -6,6 +6,7 @@ import tenor.json.JSON;
 import tenor.json.JSONArray;
 import tenor.json.JSONObject;
 import tenor.security.MessageDigest;
+import tenor.time.Duration;
 import tenor.util.Base64;
 import tenor.web.WebSocket;
 import tenor.web.WebSocketMessage;
@@ -40,13 +41,27 @@ public final class ObsWsClient {
     private String currentScene = "";
     private String previewScene = "";
     private boolean streaming = false;
+    private boolean reconnecting = false;
     private boolean recording = false;
+    private boolean recordingPaused = false;
+    private boolean replayActive = false;
+    private boolean virtualcamActive = false;
     private boolean studioMode = false;
+    private String currentCollection = "";
+    private String currentProfile = "";
+    private fp64 fps = -1.0;
+    private int64 bitrateKbps = -1;
+    private int64 droppedFrames = -1;
+    private int64 totalFrames = -1;
+    private int64 durationMs = -1;
+    private int64 prevStreamBytes = -1;
+    private int64 prevStreamTsMs = 0;
     private JSONArray scenes = new JSONArray();
     private JSONArray inputs = new JSONArray();
     private JSONArray collections = new JSONArray();
     private JSONArray profiles = new JSONArray();
     private JSONObject sceneItems = new JSONObject();
+    private JSONObject sourceFilters = new JSONObject();
     private int64 nextReqSeq = 1;
 
     public ObsWsClient(ObsEventSink sink) {
@@ -59,7 +74,7 @@ public final class ObsWsClient {
 
     public JSONObject statusSnapshot() {
         synchronized (this.lock) {
-            return new JSONObject()
+            JSONObject snap = new JSONObject()
                     .put("connected", this.connected and this.identified)
                     .put("socketOpen", this.connected)
                     .put("host", this.host)
@@ -67,22 +82,50 @@ public final class ObsWsClient {
                     .put("currentScene", this.currentScene)
                     .put("previewScene", this.previewScene)
                     .put("streaming", this.streaming)
+                    .put("reconnecting", this.reconnecting)
                     .put("recording", this.recording)
+                    .put("recordingPaused", this.recordingPaused)
+                    .put("replayActive", this.replayActive)
+                    .put("virtualcamActive", this.virtualcamActive)
                     .put("studioMode", this.studioMode)
+                    .put("currentCollection", this.currentCollection)
+                    .put("currentProfile", this.currentProfile)
                     .put("scenes", cloneArray(this.scenes))
                     .put("inputs", cloneArray(this.inputs))
                     .put("collections", cloneArray(this.collections))
                     .put("profiles", cloneArray(this.profiles))
                     .put("sceneItems", this.sceneItems)
+                    .put("sourceFilters", this.sourceFilters)
                     .put("lastError", this.lastError);
+            if (this.fps >= 0.0) {
+                snap.put("fps", this.fps);
+            }
+            if (this.streaming and this.bitrateKbps >= 0) {
+                snap.put("bitrateKbps", this.bitrateKbps);
+            }
+            if (this.streaming and this.droppedFrames >= 0) {
+                snap.put("droppedFrames", this.droppedFrames);
+            }
+            if (this.streaming and this.totalFrames >= 0) {
+                snap.put("totalFrames", this.totalFrames);
+            }
+            if (this.streaming and this.durationMs >= 0) {
+                snap.put("durationMs", this.durationMs);
+            }
+            return snap;
         }
     }
 
     public JSONObject connect(String rawHost, int32 rawPort, String rawPassword) {
-        disconnect();
         String h = (rawHost != None and (not rawHost.trim().isEmpty())) ? rawHost.trim() : "127.0.0.1";
         int32 p = (rawPort > 0 and rawPort <= 65535) ? rawPort : 4455;
         String pw = rawPassword != None ? rawPassword : "";
+        synchronized (this.lock) {
+            if (this.connected and this.socket != None and this.host.equals(h) and this.port == p) {
+                return new JSONObject().put("connecting", true).put("alreadyConnected", true).put("uri", "ws://" + h + ":" + p);
+            }
+        }
+        disconnect();
         synchronized (this.lock) {
             this.host = h;
             this.port = p;
@@ -105,6 +148,9 @@ public final class ObsWsClient {
                 this.readerThread = t;
             }
             t.start();
+            Thread poll = new Thread(new StatsPollTask(this, ws), "edgedeck-obs-poll");
+            poll.setDaemon(true);
+            poll.start();
             return new JSONObject().put("connecting", true).put("uri", uri);
         } catch (Exception e) {
             String err = safeMsg(e);
@@ -154,6 +200,11 @@ public final class ObsWsClient {
                 if (not sc.isEmpty()) {
                     reqId = reqId + ":scene:" + sc;
                 }
+            } else if (requestType.trim().equals("GetSourceFilterList") and requestData != None) {
+                String src = requestData.optString("sourceName", "");
+                if (not src.isEmpty()) {
+                    reqId = reqId + ":filter:" + src;
+                }
             }
             this.nextReqSeq = this.nextReqSeq + 1;
         }
@@ -185,6 +236,41 @@ public final class ObsWsClient {
 
         public void run() {
             this.owner.readLoop(this.ws);
+        }
+    }
+
+    private static final class StatsPollTask implements Runnable {
+        final ObsWsClient owner;
+        final WebSocket ws;
+
+        StatsPollTask(ObsWsClient owner, WebSocket ws) {
+            this.owner = owner;
+            this.ws = ws;
+        }
+
+        public void run() {
+            this.owner.statsPollLoop(this.ws);
+        }
+    }
+
+    private void statsPollLoop(WebSocket ws) {
+        while (not this.stopping) {
+            try {
+                Thread.sleep(Duration.ofMillis(2000));
+            } catch (Exception e) {
+                return;
+            }
+            boolean active;
+            synchronized (this.lock) {
+                active = (not this.stopping) and this.connected and this.socket == ws;
+            }
+            if (not active) {
+                return;
+            }
+            if (this.identified) {
+                sendRequest("GetStreamStatus", None);
+                sendRequest("GetStats", None);
+            }
         }
     }
 
@@ -230,9 +316,11 @@ public final class ObsWsClient {
 
         if (op == 0) {
             // Hello -> compute auth if needed and send Identify (op 1)
+            // EventSubscription::All (non high-volume) = 2047:
+            // General(1)|Config(2)|Scenes(4)|Inputs(8)|Transitions(16)|Filters(32)|Outputs(64)|SceneItems(128)|MediaInputs(256)|Vendors(512)|Ui(1024)
             JSONObject identifyData = new JSONObject()
                     .put("rpcVersion", 1)
-                    .put("eventSubscriptions", 33);
+                    .put("eventSubscriptions", 2047);
             JSONObject authObj = d.optJSONObject("authentication");
             if (authObj != None) {
                 String challenge = authObj.optString("challenge", "");
@@ -264,6 +352,8 @@ public final class ObsWsClient {
             sendRequest("GetSceneList", None);
             sendRequest("GetStreamStatus", None);
             sendRequest("GetRecordStatus", None);
+            sendRequest("GetReplayBufferStatus", None);
+            sendRequest("GetVirtualCamStatus", None);
             sendRequest("GetInputList", None);
             sendRequest("GetSceneCollectionList", None);
             sendRequest("GetProfileList", None);
@@ -285,13 +375,44 @@ public final class ObsWsClient {
                 }
                 emitState();
             } else if (evType.equals("StreamStateChanged")) {
+                boolean active = evData.optBoolean("outputActive", this.streaming);
+                String st = evData.optString("outputState", "");
                 synchronized (this.lock) {
-                    this.streaming = evData.optBoolean("outputActive", this.streaming);
+                    this.streaming = active;
+                    this.reconnecting = st.equals("OBS_WEBSOCKET_OUTPUT_RECONNECTING");
+                    if (not active) {
+                        this.bitrateKbps = -1;
+                        this.droppedFrames = -1;
+                        this.totalFrames = -1;
+                        this.durationMs = -1;
+                        this.prevStreamBytes = -1;
+                    }
                 }
                 emitState();
             } else if (evType.equals("RecordStateChanged")) {
+                String st = evData.optString("outputState", "");
                 synchronized (this.lock) {
                     this.recording = evData.optBoolean("outputActive", this.recording);
+                    if (st.equals("OBS_WEBSOCKET_OUTPUT_PAUSED")) {
+                        this.recordingPaused = true;
+                        this.recording = true;
+                    } else if (st.equals("OBS_WEBSOCKET_OUTPUT_RESUMED") or st.equals("OBS_WEBSOCKET_OUTPUT_STARTED")) {
+                        this.recordingPaused = false;
+                        this.recording = true;
+                    } else if (st.equals("OBS_WEBSOCKET_OUTPUT_STOPPED")) {
+                        this.recordingPaused = false;
+                        this.recording = false;
+                    }
+                }
+                emitState();
+            } else if (evType.equals("ReplayBufferStateChanged")) {
+                synchronized (this.lock) {
+                    this.replayActive = evData.optBoolean("outputActive", this.replayActive);
+                }
+                emitState();
+            } else if (evType.equals("VirtualcamStateChanged")) {
+                synchronized (this.lock) {
+                    this.virtualcamActive = evData.optBoolean("outputActive", this.virtualcamActive);
                 }
                 emitState();
             } else if (evType.equals("CurrentPreviewSceneChanged")) {
@@ -300,8 +421,23 @@ public final class ObsWsClient {
                 }
                 emitState();
             } else if (evType.equals("StudioModeStateChanged")) {
+                boolean enabled = evData.optBoolean("studioModeEnabled", this.studioMode);
                 synchronized (this.lock) {
-                    this.studioMode = evData.optBoolean("studioModeEnabled", this.studioMode);
+                    this.studioMode = enabled;
+                    if (not enabled) {
+                        this.previewScene = "";
+                    }
+                }
+                emitState();
+            } else if (evType.equals("CurrentSceneCollectionChanged")) {
+                synchronized (this.lock) {
+                    this.currentCollection = evData.optString("sceneCollectionName", this.currentCollection);
+                }
+                emitState();
+                sendRequest("GetSceneList", None);
+            } else if (evType.equals("CurrentProfileChanged")) {
+                synchronized (this.lock) {
+                    this.currentProfile = evData.optString("profileName", this.currentProfile);
                 }
                 emitState();
             } else if (evType.equals("SceneListChanged")) {
@@ -312,6 +448,12 @@ public final class ObsWsClient {
                 int32 itemId = evData.optInt32("sceneItemId", -1);
                 boolean en = evData.optBoolean("sceneItemEnabled", true);
                 updateSceneItemEnabled(sc, itemId, en);
+                emitState();
+            } else if (evType.equals("SourceFilterEnableStateChanged")) {
+                String src = evData.optString("sourceName", "");
+                String flt = evData.optString("filterName", "");
+                boolean en = evData.optBoolean("filterEnabled", true);
+                updateSourceFilterEnabled(src, flt, en);
                 emitState();
             }
             if (this.sink != None) {
@@ -342,30 +484,65 @@ public final class ObsWsClient {
                         String scName = scList.optString(i, "");
                         if (not scName.isEmpty()) {
                             sendRequest("GetSceneItemList", new JSONObject().put("sceneName", scName));
+                            sendRequest("GetSourceFilterList", new JSONObject().put("sourceName", scName));
                         }
                     }
                 } else if (rType.equals("GetSceneItemList")) {
                     String reqId = d.optString("requestId", "");
                     JSONArray rawItems = respData.optJSONArray("sceneItems");
                     if (rawItems != None) {
-                        String targetScene = extractSceneNameFromReqId(reqId);
+                        String targetScene = extractTaggedFromReqId(reqId, ":scene:");
                         if (targetScene.isEmpty()) {
                             synchronized (this.lock) {
                                 targetScene = this.currentScene;
                             }
                         }
                         JSONArray mapped = new JSONArray();
+                        JSONArray sourceNames = new JSONArray();
                         for (uint64 i = 0; i < rawItems.size(); i = i + 1) {
                             JSONObject it = rawItems.optJSONObject(i);
                             if (it != None) {
+                                String sName = it.optString("sourceName", "");
                                 mapped.add(new JSONObject()
                                         .put("id", it.optInt32("sceneItemId", 0))
-                                        .put("name", it.optString("sourceName", ""))
+                                        .put("name", sName)
                                         .put("enabled", it.optBoolean("sceneItemEnabled", true)));
+                                if (not sName.isEmpty()) {
+                                    sourceNames.add(sName);
+                                }
                             }
                         }
                         synchronized (this.lock) {
                             this.sceneItems.put(targetScene, mapped);
+                        }
+                        emitState();
+                        for (uint64 i = 0; i < sourceNames.size(); i = i + 1) {
+                            String sName = sourceNames.optString(i, "");
+                            if (not sName.isEmpty()) {
+                                sendRequest("GetSourceFilterList", new JSONObject().put("sourceName", sName));
+                            }
+                        }
+                    }
+                } else if (rType.equals("GetSourceFilterList")) {
+                    String reqId = d.optString("requestId", "");
+                    String srcName = extractTaggedFromReqId(reqId, ":filter:");
+                    JSONArray rawFilters = respData.optJSONArray("filters");
+                    if ((not srcName.isEmpty()) and rawFilters != None) {
+                        JSONArray mapped = new JSONArray();
+                        for (uint64 i = 0; i < rawFilters.size(); i = i + 1) {
+                            JSONObject flt = rawFilters.optJSONObject(i);
+                            if (flt != None) {
+                                String fName = flt.optString("filterName", "");
+                                if (not fName.isEmpty()) {
+                                    mapped.add(new JSONObject()
+                                            .put("name", fName)
+                                            .put("kind", flt.optString("filterKind", ""))
+                                            .put("enabled", flt.optBoolean("filterEnabled", true)));
+                                }
+                            }
+                        }
+                        synchronized (this.lock) {
+                            this.sourceFilters.put(srcName, mapped);
                         }
                         emitState();
                     }
@@ -387,35 +564,87 @@ public final class ObsWsClient {
                         this.inputs = names;
                     }
                     emitState();
+                    for (uint64 i = 0; i < names.size(); i = i + 1) {
+                        String nm = names.optString(i, "");
+                        if (not nm.isEmpty()) {
+                            sendRequest("GetSourceFilterList", new JSONObject().put("sourceName", nm));
+                        }
+                    }
                 } else if (rType.equals("GetSceneCollectionList")) {
                     JSONArray cols = respData.optJSONArray("sceneCollections");
-                    if (cols != None) {
-                        synchronized (this.lock) {
+                    String curCol = respData.optString("currentSceneCollectionName", "");
+                    synchronized (this.lock) {
+                        if (cols != None) {
                             this.collections = cols;
                         }
-                        emitState();
+                        if (not curCol.isEmpty()) {
+                            this.currentCollection = curCol;
+                        }
                     }
+                    emitState();
                 } else if (rType.equals("GetProfileList")) {
                     JSONArray profs = respData.optJSONArray("profiles");
-                    if (profs != None) {
-                        synchronized (this.lock) {
+                    String curProf = respData.optString("currentProfileName", "");
+                    synchronized (this.lock) {
+                        if (profs != None) {
                             this.profiles = profs;
                         }
-                        emitState();
+                        if (not curProf.isEmpty()) {
+                            this.currentProfile = curProf;
+                        }
                     }
+                    emitState();
                 } else if (rType.equals("GetStudioModeEnabled")) {
                     synchronized (this.lock) {
                         this.studioMode = respData.optBoolean("studioModeEnabled", false);
                     }
                     emitState();
                 } else if (rType.equals("GetStreamStatus")) {
+                    boolean active = respData.optBoolean("outputActive", false);
+                    boolean reconn = respData.optBoolean("outputReconnecting", false);
+                    int64 dur = respData.optInt64("outputDuration", -1);
+                    int64 bytes = respData.optInt64("outputBytes", -1);
+                    int64 dropped = respData.optInt64("outputSkippedFrames", -1);
+                    int64 total = respData.optInt64("outputTotalFrames", -1);
+                    int64 nowMs = System.currentTimeMillis();
                     synchronized (this.lock) {
-                        this.streaming = respData.optBoolean("outputActive", false);
+                        this.streaming = active;
+                        this.reconnecting = reconn;
+                        if (active) {
+                            this.durationMs = dur;
+                            this.droppedFrames = dropped;
+                            this.totalFrames = total;
+                            if (bytes >= 0 and this.prevStreamBytes >= 0 and bytes >= this.prevStreamBytes and nowMs > this.prevStreamTsMs) {
+                                int64 dtMs = nowMs - this.prevStreamTsMs;
+                                this.bitrateKbps = ((bytes - this.prevStreamBytes) * 8) / dtMs;
+                            } else if (bytes >= 0 and dur > 0) {
+                                this.bitrateKbps = (bytes * 8) / dur;
+                            }
+                            this.prevStreamBytes = bytes;
+                            this.prevStreamTsMs = nowMs;
+                        } else {
+                            this.durationMs = -1;
+                            this.droppedFrames = -1;
+                            this.totalFrames = -1;
+                            this.bitrateKbps = -1;
+                            this.prevStreamBytes = -1;
+                        }
                     }
                     emitState();
                 } else if (rType.equals("GetRecordStatus")) {
                     synchronized (this.lock) {
                         this.recording = respData.optBoolean("outputActive", false);
+                        this.recordingPaused = respData.optBoolean("outputPaused", false);
+                    }
+                    emitState();
+                } else if (rType.equals("GetReplayBufferStatus")) {
+                    synchronized (this.lock) {
+                        this.replayActive = respData.optBoolean("outputActive", false);
+                    }
+                    emitState();
+                } else if (rType.equals("GetVirtualCamStatus")) {
+                    synchronized (this.lock) {
+                        this.virtualcamActive = respData.optBoolean("outputActive", false);
                     }
                     emitState();
                 } else if (rType.equals("GetSourceScreenshot")) {
@@ -426,6 +655,13 @@ public final class ObsWsClient {
                                 .put("imageData", img));
                     }
                 } else if (rType.equals("GetStats")) {
+                    fp64 activeFps = respData.optFp64("activeFps", -1.0);
+                    if (activeFps >= 0.0) {
+                        synchronized (this.lock) {
+                            this.fps = activeFps;
+                        }
+                        emitState();
+                    }
                     if (this.sink != None) {
                         this.sink.onObsEvent("obs.stats", respData);
                     }
@@ -639,12 +875,30 @@ public final class ObsWsClient {
         }
     }
 
-    private static String extractSceneNameFromReqId(String reqId) {
-        if (reqId == None) {
+    private void updateSourceFilterEnabled(String sourceName, String filterName, boolean enabled) {
+        if (sourceName.isEmpty() or filterName.isEmpty()) {
+            return;
+        }
+        synchronized (this.lock) {
+            JSONArray arr = this.sourceFilters.optJSONArray(sourceName);
+            if (arr == None) {
+                return;
+            }
+            for (uint64 i = 0; i < arr.size(); i = i + 1) {
+                JSONObject it = arr.optJSONObject(i);
+                if (it != None and it.optString("name", "").equals(filterName)) {
+                    it.put("enabled", enabled);
+                }
+            }
+        }
+    }
+
+    private static String extractTaggedFromReqId(String reqId, String tag) {
+        if (reqId == None or tag == None) {
             return "";
         }
-        (boolean found, uint64 idx) = reqId.indexOf(":scene:");
-        return found ? reqId.substring(idx + 7, reqId.length()) : "";
+        (boolean found, uint64 idx) = reqId.indexOf(tag);
+        return found ? reqId.substring(idx + tag.length(), reqId.length()) : "";
     }
 
     private void emitState() {
