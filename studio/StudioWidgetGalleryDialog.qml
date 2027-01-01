@@ -10,8 +10,9 @@ Dialog {
     id: dlg
     objectName: "studioWidgetGalleryDialog"
     modal: true
-    anchors.centerIn: Overlay.overlay
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+    property bool userMoved: false
 
     property var catalog: []
     property var pageKindCounts: ({})
@@ -38,6 +39,12 @@ Dialog {
         return text
     }
 
+    function recenter() {
+        userMoved = false
+        x = Math.max(8, Math.round((availOverlayW - width) / 2))
+        y = Math.max(8, Math.round((availOverlayH - height) / 2))
+    }
+
     function openGallery(initialCategory) {
         if (typeof initialCategory === "string" && initialCategory.length > 0)
             selectedCategoryId = initialCategory
@@ -46,6 +53,7 @@ Dialog {
         searchQuery = ""
         toastText = ""
         if (gallerySearchField) gallerySearchField.text = ""
+        recenter()
         open()
         Qt.callLater(function() {
             if (gallerySearchField) {
@@ -95,6 +103,10 @@ Dialog {
     readonly property real availOverlayH: Overlay.overlay ? Overlay.overlay.height : 800
     width: Math.min(Math.round(1240 * uiZoom), Math.max(580, Math.round(availOverlayW * 0.88)))
     height: Math.min(Math.round(800 * uiZoom), Math.max(440, Math.round(availOverlayH * 0.88)))
+    onAvailOverlayWChanged: if (!userMoved) recenter()
+    onAvailOverlayHChanged: if (!userMoved) recenter()
+    onWidthChanged: if (!userMoved) recenter()
+    onHeightChanged: if (!userMoved) recenter()
     padding: 0
 
     Overlay.modal: Rectangle {
@@ -135,6 +147,36 @@ Dialog {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 height: 1
                 color: dlg.colors.border
+            }
+
+            // Drag handle on the top header bar (works accurately at any uiZoom; double-click recenters).
+            MouseArea {
+                id: headerDragArea
+                objectName: "galleryHeaderDragArea"
+                anchors.fill: parent
+                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                property real startOverlayX: 0
+                property real startOverlayY: 0
+                property real startDlgX: 0
+                property real startDlgY: 0
+                onPressed: function(mouse) {
+                    if (!dlg.Overlay.overlay) return
+                    const pt = mapToItem(dlg.Overlay.overlay, mouse.x, mouse.y)
+                    startOverlayX = pt.x
+                    startOverlayY = pt.y
+                    startDlgX = dlg.x
+                    startDlgY = dlg.y
+                }
+                onPositionChanged: function(mouse) {
+                    if (!pressed || !dlg.Overlay.overlay) return
+                    const pt = mapToItem(dlg.Overlay.overlay, mouse.x, mouse.y)
+                    const maxX = Math.max(0, dlg.availOverlayW - dlg.width)
+                    const maxY = Math.max(0, dlg.availOverlayH - dlg.height)
+                    dlg.x = Math.max(0, Math.min(maxX, Math.round(startDlgX + (pt.x - startOverlayX))))
+                    dlg.y = Math.max(0, Math.min(maxY, Math.round(startDlgY + (pt.y - startOverlayY))))
+                    dlg.userMoved = true
+                }
+                onDoubleClicked: dlg.recenter()
             }
 
             RowLayout {

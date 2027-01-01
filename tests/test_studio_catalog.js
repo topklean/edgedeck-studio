@@ -150,6 +150,7 @@ for (const token of [
     'CatalogLogic.widgetPreviewImage',
     'Overlay.overlay',
     'scale: dlg.uiZoom',
+    'objectName: "galleryHeaderDragArea"',
     'Qt.ShiftModifier'
 ]) ok(galleryQml.includes(token), 'StudioWidgetGalleryDialog wiring: ' + token);
 
