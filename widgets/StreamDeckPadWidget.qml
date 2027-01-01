@@ -382,96 +382,105 @@ Rectangle {
                             id: tileFace
                             anchors.fill: parent
                             radius: Math.max(8, Math.min(16, Math.round(width * 0.14)))
-                            color: keyCell.vis.bg
+                            color: pad.theme.surface
                             border.width: keyCell.vis.active ? 2 : 1
                             border.color: keyCell.vis.active ? keyCell.vis.accent : pad.theme.border
                             scale: (!pad.preview && keyMouse.pressed && keyMouse.axis === 0 && keyCell.keyCfg.actionType !== "none") ? 0.95 : 1.0
                             clip: true
                             Behavior on scale { NumberAnimation { duration: 70 } }
 
-                            Design.EdgeRoundedClip {
-                                visible: !!keyCell.vis.bgImagePath
-                                anchors.fill: parent
-                                anchors.margins: 1
-                                radius: Math.max(2, tileFace.radius - 1)
-                                Image {
-                                    anchors.fill: parent
-                                    source: keyCell.vis.bgImagePath ? pad.iconUrlFor(keyCell.vis.bgImagePath) : ""
-                                    sourceSize: Qt.size(256, 256)
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                    smooth: true
-                                }
-                            }
-
-                            // Badge top-right (respecting innerPad)
+                            // Inner padded plate: includes background color, background image, badge, icon & label
                             Rectangle {
-                                visible: !!keyCell.vis.badge
-                                anchors.top: parent.top
-                                anchors.right: parent.right
-                                anchors.margins: Math.max(6, Math.round(keyCell.innerPad * 0.75))
-                                radius: 4
-                                implicitWidth: badgeLbl.implicitWidth + 8
-                                implicitHeight: 15
-                                color: keyCell.vis.accent
+                                id: tileInnerBg
+                                anchors.fill: parent
+                                anchors.margins: Math.max(1, keyCell.innerPad)
+                                radius: Math.max(4, tileFace.radius - Math.max(1, Math.round(keyCell.innerPad * 0.45)))
+                                color: keyCell.vis.bg
+                                clip: true
+
+                                Design.EdgeRoundedClip {
+                                    visible: !!keyCell.vis.bgImagePath
+                                    anchors.fill: parent
+                                    radius: tileInnerBg.radius
+                                    Image {
+                                        anchors.fill: parent
+                                        source: keyCell.vis.bgImagePath ? pad.iconUrlFor(keyCell.vis.bgImagePath) : ""
+                                        sourceSize: Qt.size(256, 256)
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        smooth: true
+                                    }
+                                }
+
+                                // Badge top-right
+                                Rectangle {
+                                    visible: !!keyCell.vis.badge
+                                    anchors.top: parent.top
+                                    anchors.right: parent.right
+                                    anchors.margins: 4
+                                    radius: 4
+                                    implicitWidth: badgeLbl.implicitWidth + 8
+                                    implicitHeight: 15
+                                    color: keyCell.vis.accent
+                                    Text {
+                                        id: badgeLbl
+                                        anchors.centerIn: parent
+                                        text: keyCell.vis.badge
+                                        color: "#ffffff"
+                                        font.pixelSize: 9
+                                        font.bold: true
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+
+                                // Centered icon inside padded plate
+                                Item {
+                                    visible: !!keyCell.vis.iconPath
+                                    anchors.horizontalCenter: parent.horizontalCenter
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.verticalCenterOffset: (!keyCell.vis.hideLabel && keyCell.vis.label) ? -Math.round(parent.height * 0.14) : 0
+                                    readonly property int contentSpan: Math.max(16, Math.min(parent.width, parent.height) - 8)
+                                    width: Math.max(16, Math.round(contentSpan * ((!keyCell.vis.hideLabel && keyCell.vis.label) ? 0.50 : 0.64)))
+                                    height: width
+                                    readonly property bool tintSvg: pad.shouldTintSvg(keyCell.vis.iconPath)
+                                    Image {
+                                        id: keyIconImg
+                                        anchors.fill: parent
+                                        source: pad.iconUrlFor(keyCell.vis.iconPath)
+                                        sourceSize: Qt.size(width * 2, height * 2)
+                                        fillMode: Image.PreserveAspectFit
+                                        asynchronous: true
+                                        smooth: true
+                                        visible: !parent.tintSvg
+                                    }
+                                    MultiEffect {
+                                        visible: parent.tintSvg
+                                        anchors.fill: keyIconImg
+                                        source: keyIconImg
+                                        colorization: 1.0
+                                        colorizationColor: keyCell.vis.fg
+                                    }
+                                }
+
+                                // Label inside padded plate
                                 Text {
-                                    id: badgeLbl
-                                    anchors.centerIn: parent
-                                    text: keyCell.vis.badge
-                                    color: "#ffffff"
-                                    font.pixelSize: 9
+                                    visible: !keyCell.vis.hideLabel && !!keyCell.vis.label
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    anchors.leftMargin: 4
+                                    anchors.rightMargin: 4
+                                    anchors.bottomMargin: 4
+                                    text: keyCell.vis.label
+                                    color: keyCell.vis.fg
+                                    font.pixelSize: Math.max(9, Math.min(14, Math.round(tileFace.width * 0.13)))
                                     font.bold: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 2
+                                    wrapMode: Text.Wrap
                                     textFormat: Text.PlainText
                                 }
-                            }
-
-                            // Centered icon with inner padding
-                            Item {
-                                visible: !!keyCell.vis.iconPath
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.verticalCenter: parent.verticalCenter
-                                anchors.verticalCenterOffset: (!keyCell.vis.hideLabel && keyCell.vis.label) ? -Math.round((parent.height - keyCell.innerPad * 2) * 0.14) : 0
-                                readonly property int contentSpan: Math.max(16, parent.width - keyCell.innerPad * 2)
-                                width: Math.max(16, Math.round(contentSpan * ((!keyCell.vis.hideLabel && keyCell.vis.label) ? 0.50 : 0.64)))
-                                height: width
-                                readonly property bool tintSvg: pad.shouldTintSvg(keyCell.vis.iconPath)
-                                Image {
-                                    id: keyIconImg
-                                    anchors.fill: parent
-                                    source: pad.iconUrlFor(keyCell.vis.iconPath)
-                                    sourceSize: Qt.size(width * 2, height * 2)
-                                    fillMode: Image.PreserveAspectFit
-                                    asynchronous: true
-                                    smooth: true
-                                    visible: !parent.tintSvg
-                                }
-                                MultiEffect {
-                                    visible: parent.tintSvg
-                                    anchors.fill: keyIconImg
-                                    source: keyIconImg
-                                    colorization: 1.0
-                                    colorizationColor: keyCell.vis.fg
-                                }
-                            }
-
-                            // Label with generous inner padding from borders
-                            Text {
-                                visible: !keyCell.vis.hideLabel && !!keyCell.vis.label
-                                anchors.left: parent.left
-                                anchors.right: parent.right
-                                anchors.bottom: parent.bottom
-                                anchors.leftMargin: keyCell.innerPad
-                                anchors.rightMargin: keyCell.innerPad
-                                anchors.bottomMargin: keyCell.innerPad
-                                text: keyCell.vis.label
-                                color: keyCell.vis.fg
-                                font.pixelSize: Math.max(9, Math.min(14, Math.round(parent.width * 0.13)))
-                                font.bold: true
-                                horizontalAlignment: Text.AlignHCenter
-                                elide: Text.ElideRight
-                                maximumLineCount: 2
-                                wrapMode: Text.Wrap
-                                textFormat: Text.PlainText
                             }
 
                             MouseArea {
