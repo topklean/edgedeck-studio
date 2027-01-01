@@ -240,6 +240,7 @@ Item {
         id: idleShutdownTimer
         interval: Math.max(3000, client.idleShutdownMs)
         repeat: false
+        running: !client._shuttingDown && client.useCoreMusic && workerProc.running && client._inFlightCount === 0 && client._outboundQueue.length === 0
         onTriggered: {
             if (client._shuttingDown || !client.useCoreMusic) return
             if (client._inFlightCount > 0 || client._outboundQueue.length > 0) return
