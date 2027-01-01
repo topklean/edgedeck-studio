@@ -663,7 +663,7 @@ Item {
                             radius: 10
                             color: page.colors.bg
                             border.width: 1
-                            border.color: (!page.selectedStreamDeckDevice && !page.selectedCameraDevice) ? page.colors.accent : page.colors.border
+                            border.color: page.colors.border
 
                             ColumnLayout {
                                 id: screensGroupCol
@@ -741,7 +741,7 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.minimumHeight: 112
                                 implicitHeight: Math.max(112, entry.implicitHeight + 24)
-                                radius: Tokens.compactRadius
+                                radius: 10
                                 color: screenCardButton.down ? page.colors.pressed
                                     : screenCard.isSelected ? page.colors.selected
                                     : screenCardButton.hovered ? page.colors.hover
@@ -1357,6 +1357,12 @@ Item {
                             onClicked: {
                                 page.displaySubTab = modelData.key
                                 viewport.contentY = 0
+                                if (modelData.key === "hardware" && page.selectedIsEdge && !page.ddc
+                                        && !page.probeBusy && page.scanAvailable
+                                        && page.probeResult && page.probeResult.sources
+                                        && page.probeResult.sources.ddc === "skipped") {
+                                    page.requestScan()
+                                }
                             }
                         }
                     }
@@ -1451,11 +1457,11 @@ Item {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
+                                    spacing: 12
                                     Studio.StudioSwitch {
                                         id: deckFullscreenSwitch
                                         objectName: "deckFullscreenSwitch"
-                                        Layout.fillWidth: true
+                                        Layout.fillWidth: false
                                         text: page.tr("devices.fullscreenSwitch", null, "Mode plein écran")
                                         font.pixelSize: 13
                                         checked: page.selectedDisplayFullscreen
@@ -1467,6 +1473,7 @@ Item {
                                         label: page.selectedDisplayFullscreen ? page.tr("devices.fullscreenBadge", null, "Plein écran") : page.tr("devices.windowedBadge", null, "Mode fenêtre")
                                         tone: page.selectedDisplayFullscreen ? "muted" : "accent"
                                     }
+                                    Item { Layout.fillWidth: true }
                                 }
 
                                 Text {
@@ -1916,15 +1923,26 @@ Item {
                         expanded: page.hardwareSectionOpen
                         onToggleRequested: page.hardwareSectionOpen = !page.hardwareSectionOpen
 
-                        Text {
+                        RowLayout {
                             Layout.fillWidth: true
                             visible: !page.ddcFeaturesVisible.length
-                            text: page.probeResult
-                                ? page.tr("devices.vcpNone", null, "Aucun code VCP actif ou annoncé sur cet écran.")
-                                : page.tr("devices.vcpRunScan", null, "Lance un scan avec le bouton dédié en haut de la colonne de gauche.")
-                            color: page.colors.muted
-                            font.pixelSize: 13
-                            wrapMode: Text.Wrap
+                            spacing: 10
+                            Text {
+                                Layout.fillWidth: true
+                                text: page.probeResult
+                                    ? page.tr("devices.vcpNone", null, "Aucun code VCP actif ou annoncé sur cet écran.")
+                                    : page.tr("devices.vcpRunScan", null, "Lance un scan avec le bouton dédié en haut de la colonne de gauche.")
+                                color: page.colors.muted
+                                font.pixelSize: 13
+                                wrapMode: Text.Wrap
+                            }
+                            Studio.StudioButton {
+                                objectName: "readDdcButton"
+                                visible: page.scanAvailable && !page.probeBusy
+                                text: page.tr("devices.readDdcButton", null, "Lire DDC/CI")
+                                highlighted: true
+                                onClicked: page.requestScan()
+                            }
                         }
 
                         Repeater {

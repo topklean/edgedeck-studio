@@ -36,7 +36,7 @@ Rectangle {
     radius: 10
     color: section.colors.bg
     border.width: 1
-    border.color: section.selectedCameraId ? section.colors.accent : section.colors.border
+    border.color: section.colors.border
 
     ColumnLayout {
         id: camGroupCol
@@ -194,6 +194,11 @@ Rectangle {
                     Studio.StudioSwitch {
                         objectName: "cameraCardPowerSwitch_" + camCard.modelData.id
                         visible: !!(camCard.modelData.capabilities && camCard.modelData.capabilities.xuAvailable)
+                        Layout.fillWidth: false
+                        Layout.preferredWidth: 46
+                        implicitWidth: 46
+                        spacing: 0
+                        text: ""
                         checked: !(camCard.modelData.state && camCard.modelData.state.privacy)
                         onToggled: section.powerToggled(camCard.modelData.id, checked)
                     }

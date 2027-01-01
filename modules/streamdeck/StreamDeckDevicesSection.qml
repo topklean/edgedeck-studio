@@ -40,7 +40,7 @@ Rectangle {
     radius: 10
     color: section.colors.bg
     border.width: 1
-    border.color: section.selectedSerial ? section.colors.accent : section.colors.border
+    border.color: section.colors.border
 
     ColumnLayout {
         id: sdGroupCol
@@ -222,6 +222,11 @@ Rectangle {
                     }
                     Studio.StudioSwitch {
                         objectName: "sdEnableSwitch_" + sdCard.modelData.serial
+                        Layout.fillWidth: false
+                        Layout.preferredWidth: 46
+                        implicitWidth: 46
+                        spacing: 0
+                        text: ""
                         checked: sdCard.isEnabled
                         onToggled: section.toggleEnabledRequested(sdCard.modelData.serial, checked)
                     }

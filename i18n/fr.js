@@ -743,6 +743,7 @@ var data = {
   "devices.tab.display": "Affichage",
   "devices.tab.hardware": "Matériel (DDC/CI)",
   "devices.tab.specs": "Fiche & Diagnostic",
+  "devices.readDdcButton": "Lire DDC/CI",
   "devices.sectionDeckProfilePrefix": "Profil « {name} » · ",
   "devices.sectionDeckSubtitle": "activation indépendante de cet écran (plusieurs Decks possibles en parallèle)",
   "devices.deckActiveBadge": "Deck actif",

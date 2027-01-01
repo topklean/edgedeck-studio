@@ -278,10 +278,16 @@ Item {
             verify(!findChild(page, "sectionHardware").visible)
             verify(findChild(page, "selectedDisplayTitle").text.includes("HDMI-A-1"))
 
-            // Global-style left-rail group cards
-            verify(!!findChild(page, "devicesNavGroupScreens"))
+            // Global-style left-rail group cards (neutral border, no accent highlight on outer group)
+            const grpScreens = findChild(page, "devicesNavGroupScreens")
+            verify(!!grpScreens)
+            compare(grpScreens.border.color, Qt.color(scene.colors.border))
             verify(!!findChild(page, "devicesNavGroupStreamDeck"))
             verify(!!findChild(page, "devicesNavGroupCameras"))
+
+            // Compact fullscreen switch (does not stretch across full right panel)
+            const fsSwitch = findChild(page, "deckFullscreenSwitch")
+            verify(!!fsSwitch && fsSwitch.width < 320)
 
             // Switch back to Edge display in left column and test Option A pill sub-tabs
             mouseClick(findChild(page, "choose_DP-3"))

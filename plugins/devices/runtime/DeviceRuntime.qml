@@ -38,7 +38,7 @@ Singleton {
     function scan() {
         if (!available || writing || probe.busy) return false
         revision = revision === 2147483647 ? 0 : revision + 1
-        return probe.start()
+        return probe.start(true)
     }
     DeviceProbe {
         id: probe

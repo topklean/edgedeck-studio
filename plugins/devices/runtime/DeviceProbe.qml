@@ -16,6 +16,7 @@ QtObject {
     property string state: "idle"
     property string requestedKey: ""
     property bool accepting: false
+    property bool includeDdc: Quickshell.env("EDGE_PROBE_DDC") === "1"
     property int requestToken: 0
     function advanceToken() { requestToken = requestToken === 2147483647 ? 0 : requestToken + 1 }
     readonly property bool busy: (!!worker && worker.running) || state === "loading"
@@ -36,10 +37,11 @@ QtObject {
         state = "scheduled"
         settle.restart()
     }
-    function start() {
+    function start(withDdc) {
         if (!active || busy || suspended) return false
         autoPending = false
         settle.stop()
+        includeDdc = (withDdc !== undefined) ? !!withDdc : (Quickshell.env("EDGE_PROBE_DDC") === "1")
         requestedKey = sourceKey
         advanceToken()
         accepting = true
@@ -66,7 +68,7 @@ QtObject {
     readonly property Timer settle: Timer {
         interval: 180
         repeat: false
-        onTriggered: if (adapter.autoPending && !adapter.busy) adapter.start()
+        onTriggered: if (adapter.autoPending && !adapter.busy) adapter.start(Quickshell.env("EDGE_PROBE_DDC") === "1")
     }
 
     readonly property Timer deadline: Timer {
@@ -80,7 +82,7 @@ QtObject {
         }
     }
     readonly property Process worker: Process {
-        command: Quickshell.env("EDGE_PROBE_DDC") === "1"
+        command: adapter.includeDdc
             ? ["python3", "-B", Quickshell.shellDir + "/plugins/devices/device_probe.py", "--request", String(adapter.requestToken), "--qt-edge", adapter.qtEdgeName]
             : ["python3", "-B", Quickshell.shellDir + "/plugins/devices/device_probe.py", "--request", String(adapter.requestToken), "--qt-edge", adapter.qtEdgeName, "--skip-ddc"]
         stdout: SplitParser {
