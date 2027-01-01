@@ -90,22 +90,18 @@ Rectangle {
 
     Repeater {
         model: Array.isArray(section.cameras) ? section.cameras : []
-        delegate: Rectangle {
+        delegate: Studio.StudioDeviceCard {
             id: camCard
             required property var modelData
             objectName: "cameraDeviceCard_" + modelData.id
+            colors: section.colors
+            isSelected: modelData.id === section.selectedCameraId
+            isEnabled: modelData.enabled !== false
+            hovered: camCardBtn.containsMouse
+            pressed: camCardBtn.pressed
             Layout.fillWidth: true
             implicitHeight: Math.max(76, camCardContent.implicitHeight + 22)
-            radius: 10
-            readonly property bool isSelected: modelData.id === section.selectedCameraId
-            readonly property bool isEnabled: modelData.enabled !== false
             readonly property string st: !isEnabled ? "disabled" : String(modelData.status || "offline")
-            opacity: isEnabled ? 1.0 : (isSelected ? 0.60 : 0.45)
-            color: camCardBtn.pressed ? section.colors.pressed
-                : isSelected ? section.colors.selected
-                : camCardBtn.containsMouse ? section.colors.hover : section.colors.surface
-            border.width: isSelected ? 2 : 1
-            border.color: isSelected ? section.colors.accent : (isEnabled && modelData.online ? section.colors.focus : section.colors.border)
 
             MouseArea {
                 id: camCardBtn

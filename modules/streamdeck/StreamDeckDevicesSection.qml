@@ -120,24 +120,20 @@ Rectangle {
         }
     }
 
-    // Stream Deck device cards (same clickable card pattern as screenCard)
+    // Stream Deck device cards (shared StudioDeviceCard visual)
     Repeater {
         model: Array.isArray(section.devices) ? section.devices : []
-        delegate: Rectangle {
+        delegate: Studio.StudioDeviceCard {
             id: sdCard
             required property var modelData
             objectName: "sdDeviceCard_" + modelData.serial
+            colors: section.colors
+            isSelected: modelData.serial === section.selectedSerial
+            isEnabled: modelData.enabled !== false
+            hovered: sdCardBtn.hovered
+            pressed: sdCardBtn.down
             Layout.fillWidth: true
             implicitHeight: Math.max(84, sdCardContent.implicitHeight + 22)
-            radius: 10
-            readonly property bool isSelected: modelData.serial === section.selectedSerial
-            readonly property bool isEnabled: modelData.enabled !== false
-            opacity: isEnabled ? 1.0 : (isSelected ? 0.60 : 0.45)
-            color: sdCardBtn.down ? section.colors.pressed
-                : isSelected ? section.colors.selected
-                : sdCardBtn.hovered ? section.colors.hover : section.colors.surface
-            border.width: isSelected ? 2 : 1
-            border.color: isSelected ? section.colors.accent : (isEnabled ? section.colors.focus : section.colors.border)
 
             // Full-card clickable button underneath interactive controls
             Button {

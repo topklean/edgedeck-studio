@@ -726,10 +726,14 @@ Item {
 
                         Repeater {
                             model: page.inventory.rows
-                            delegate: Design.EdgeSurface {
+                            delegate: Studio.StudioDeviceCard {
                                 id: screenCard
                                 required property var modelData
-                                readonly property bool isSelected: !page.selectedStreamDeckDevice && !page.selectedCameraDevice && page.requestedOutput === modelData.name
+                                colors: page.colors
+                                isSelected: !page.selectedStreamDeckDevice && !page.selectedCameraDevice && page.requestedOutput === modelData.name
+                                isEnabled: isDeckOn
+                                hovered: screenCardButton.hovered
+                                pressed: screenCardButton.down
                                 readonly property bool isEdgeScreen: !!modelData.details && modelData.details.isEdge === true
                                 readonly property bool isDeckOn: Devices.isDisplayDeckEnabled(modelData.name, page.activeDisplays, page.activeDeckOutput)
                                 readonly property int cardZoom: Devices.displayZoomPercent(modelData.name, page.activeDisplays, isEdgeScreen)
@@ -742,14 +746,6 @@ Item {
                                 Layout.fillWidth: true
                                 Layout.minimumHeight: 112
                                 implicitHeight: Math.max(112, entry.implicitHeight + 24)
-                                radius: 10
-                                opacity: screenCard.isDeckOn ? 1.0 : (screenCard.isSelected ? 0.60 : 0.45)
-                                color: screenCardButton.down ? page.colors.pressed
-                                    : screenCard.isSelected ? page.colors.selected
-                                    : screenCardButton.hovered ? page.colors.hover
-                                    : page.colors.surface
-                                border.width: screenCard.isSelected ? 2 : 1
-                                border.color: screenCard.isSelected ? page.colors.accent : screenCard.isDeckOn ? page.colors.focus : page.colors.border
 
                                 AbstractButton {
                                     id: screenCardButton
