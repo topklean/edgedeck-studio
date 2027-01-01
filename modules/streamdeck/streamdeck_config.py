@@ -23,7 +23,7 @@ from backend.backend_protocol import emit  # noqa: E402
 from backend.profile_paths import studio_config_dir  # noqa: E402
 
 SCHEMA_VERSION = 1
-VALID_MODELS = frozenset({"mini", "mk2", "xl", "neo", "plus"})
+VALID_MODELS = frozenset({"mini", "mk2", "xl", "neo", "plus", "custom"})
 VALID_DIAL_ACTIONS = frozenset({
     "none",
     "audio_volume",
@@ -160,7 +160,7 @@ def _normalize_page(raw: object, idx: int) -> dict:
     if isinstance(raw_keys, dict):
         for slot, val in raw_keys.items():
             s = str(slot).strip()
-            if not s.isdigit() or int(s) < 0 or int(s) > 63:
+            if not s.isdigit() or int(s) < 0 or int(s) > 159:
                 continue
             nk = _normalize_key(val)
             if (
@@ -223,7 +223,7 @@ def normalize_config(raw: object) -> dict:
         active_pid = str(dev.get("activePageId") or pages[0]["id"])
         if active_pid not in {p["id"] for p in pages}:
             active_pid = pages[0]["id"]
-        out["devices"][s] = {
+        dev_out = {
             "serial": s,
             "model": model,
             "label": str(dev.get("label") or "").strip()[:48],
@@ -233,6 +233,18 @@ def normalize_config(raw: object) -> dict:
             "activePageId": active_pid,
             "pages": pages,
         }
+        if model == "custom" or dev.get("customCols") is not None or dev.get("customRows") is not None:
+            try:
+                c_cols = max(1, min(20, int(round(float(dev.get("customCols", 10))))))
+            except (TypeError, ValueError):
+                c_cols = 10
+            try:
+                c_rows = max(1, min(8, int(round(float(dev.get("customRows", 3))))))
+            except (TypeError, ValueError):
+                c_rows = 3
+            dev_out["customCols"] = c_cols
+            dev_out["customRows"] = c_rows
+        out["devices"][s] = dev_out
     return out
 
 
