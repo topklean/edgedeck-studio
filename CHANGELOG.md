@@ -2,6 +2,20 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.34` (2027-01-01)
+
+### Compte YouTube (OAuth 2.0), onglets Studio responsifs/configurables & Chat Twitch EventSub natif Tenor (historique, subs/raids/annonces, épinglage)
+- **Compte YouTube Google OAuth 2.0 (`backend/youtube_auth.py`, `backend/youtube_account.py`, `core/YouTubeAccount.qml`, `studio/AccountSettings.qml`, `studio/icons/brands/youtube.svg`)** :
+  - Gestion multi-comptes YouTube isolée par profil (`profiles/<id>/accounts/youtube-accounts.json`, mode `0600`) avec identifiants d'application partagés (`youtube-app.json`, mode `0600`), import 1 clic de `client_secret.json` via l'explorateur de fichiers natif, ouverture automatique du navigateur en 1 clic (Loopback + PKCE `S256`) + méthode alternative *Code appareil (`google.com/device`)*, et compteur `YouTube (N)` dans le sélecteur de profils (`backend/profiles.py`, `studio/StudioHeader.qml`).
+- **Onglets supérieurs de Studio (`studio/StudioHeader.qml`, `studio/GlobalSettings.qml`, `studio/StudioPreferences.qml`, `studio/StudioWindow.qml`)** :
+  - Largeur complète sans troncature des libellés en mode normal, bascule automatique en icônes compactes avec infobulle au survol en fenêtre réduite, et nouvelle option *Boutons d'onglets* (**Libellés** / **Icônes** / **Icônes et libellés**) dans *Global → Interface Studio* (persistée par profil dans `studio.ini`).
+- **Chat Twitch EventSub natif Tenor (`core/edgedeck-core/src/TwitchChatModule.tenor`, `RpcRouter.tenor`, `EdgeDeckCore.tenor`, `modules/twitch/TwitchChatController.qml`, `modules/twitch/TwitchChat.qml`, `core/ChatMessageContent.qml`, `core/ChatGesture.qml`, `widgets/ChatWidget.qml`, `shell.qml`)** :
+  - Migration de l'ancien IRC TLS 1.2 (incompatible Tenor) vers **Twitch EventSub WebSocket TLS 1.3** (`wss://eventsub.wss.twitch.tv/ws`), multi-canaux sur une seule session, refresh OAuth auto, `session_reconnect`, émotes & badges natifs (0 Python).
+  - Préchargement de l'historique récent (30 derniers messages + `USERNOTICE`) dès l'ouverture d'une chaîne via `recent-messages.robotty.de`.
+  - Souscription `channel.chat.notification` : affichage façon client Twitch des abonnements, resubs, sub gifts, raids, annonces `/announce` et dons (barre latérale colorée + en-tête système).
+  - Bandeau fixe **Message épinglé** en haut du chat (repliable/fermable, épinglage auto des `/announce` + épinglage manuel par appui long sur n'importe quel message).
+- **Localisation & validation** : EN/FR complets (`i18n/en.js`, `i18n/fr.js`), compilation Tenor `edgedeck-core` (`16` modules) + handshake EventSub live, `test_i18n`, `test_youtube_account` (`6/6`), `test_profiles` (`5/5`), `test_studio_preferences` (`41`), `test_twitch_chat_controller`, `test_edgedeck_core_poc` (`7/7`), `qmllint` et `qmltestrunner` (`137` PASS, `0` FAIL, `2` SKIP audio offscreen) **PASS**.
+
 ## `0.8.33` (2027-01-01)
 
 ### Refonte de l'onglet Périphériques, driver Stream Deck natif `hidapi-hidraw` asynchrone & Insta360 responsive
