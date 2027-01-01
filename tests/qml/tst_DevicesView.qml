@@ -218,7 +218,7 @@ Item {
 
             verify(!!findChild(page, "devicesLeftRail"))
             verify(!!findChild(page, "devicesQuickActionsBar"))
-            for (const name of ["scanDevices", "quickPreferredMode", "quickRotateNext", "quickResetDrafts", "quickToggleFold"]) {
+            for (const name of ["scanDevices", "quickPreferredMode", "quickRotateNext", "quickResetDrafts"]) {
                 const btn = findChild(page, name)
                 verify(!!btn, "Quick action missing: " + name)
                 verify(btn.height >= 44, "Quick action touch height: " + name)
@@ -260,13 +260,8 @@ Item {
             compare(page.draftScale, 1)
             verify(!page.hasPendingDrafts)
 
-            // Collapse/expand all sections quick action
-            const toggleFoldBtn = findChild(page, "quickToggleFold")
-            verify(page.allSectionsOpen)
-            mouseClick(toggleFoldBtn)
-            verify(!page.allSectionsOpen)
-            mouseClick(toggleFoldBtn)
-            verify(page.allSectionsOpen)
+            // Quick collapse-all button was removed once per-device sub-tabs replaced stacked folds
+            verify(!findChild(page, "quickToggleFold"))
 
             // Contextual right panel switches cleanly when clicking a non-touch screen card in left column
             const hdmiCardBtn = findChild(page, "choose_HDMI-A-1")

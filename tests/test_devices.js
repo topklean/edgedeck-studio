@@ -430,7 +430,6 @@ for (const token of [
     'objectName: "quickPreferredMode"',
     'objectName: "quickRotateNext"',
     'objectName: "quickResetDrafts"',
-    'objectName: "quickToggleFold"',
     'objectName: "displayModeCombo"',
     'objectName: "vcpChoiceCombo_"',
     'popupZoom: page.studioZoom'

@@ -1403,15 +1403,6 @@ Item {
                                 : page.tr("devices.noDraftsTip", null, "Aucun brouillon en attente")
                             onClicked: page.resetDrafts()
                         }
-                        QuickActionButton {
-                            objectName: "quickToggleFold"
-                            width: 44
-                            height: 44
-                            iconFile: page.allSectionsOpen ? "collapse-all.svg" : "expand-all.svg"
-                            enabled: page.enabled
-                            tip: page.allSectionsOpen ? page.tr("devices.collapseAll", null, "Tout replier") : page.tr("devices.expandAll", null, "Tout déplier")
-                            onClicked: page.toggleAllSections()
-                        }
                     }
                 }
             }

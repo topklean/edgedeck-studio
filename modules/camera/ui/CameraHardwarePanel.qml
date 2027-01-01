@@ -114,6 +114,128 @@ Flickable {
 
     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
+    // Reusable compact card with smooth position & width animation inside StudioResponsiveColumns
+    component CameraGroupCard: Design.EdgeSurface {
+        id: groupCard
+        property bool animateLayout: false
+        property string title: ""
+        default property alias bodyData: bodyCol.data
+        implicitHeight: cardInnerCol.implicitHeight + 24
+        radius: Tokens.cardRadius
+        color: scroller.colors.panel
+        border.color: scroller.colors.border
+        Behavior on x { enabled: groupCard.animateLayout; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on y { enabled: groupCard.animateLayout; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        Behavior on width { enabled: groupCard.animateLayout; NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+        ColumnLayout {
+            id: cardInnerCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: 12
+            spacing: 10
+
+            Text {
+                visible: groupCard.title.length > 0
+                Layout.fillWidth: true
+                text: groupCard.title
+                font.pixelSize: 13
+                font.bold: true
+                color: scroller.colors.text
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
+            Rectangle {
+                visible: groupCard.title.length > 0
+                Layout.fillWidth: true
+                Layout.preferredHeight: 1
+                color: scroller.colors.border
+                opacity: 0.55
+            }
+            ColumnLayout {
+                id: bodyCol
+                Layout.fillWidth: true
+                spacing: 8
+            }
+        }
+    }
+
+    component CompactSwitchRow: RowLayout {
+        id: swRow
+        property string label: ""
+        property bool checked: false
+        property bool switchEnabled: true
+        property bool mutedLabel: false
+        signal toggled(bool nextChecked)
+        Layout.fillWidth: true
+        spacing: 8
+        Text {
+            Layout.fillWidth: true
+            text: swRow.label
+            font.pixelSize: 12
+            color: swRow.mutedLabel ? scroller.colors.muted : scroller.colors.text
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
+        }
+        Studio.StudioSwitch {
+            Layout.fillWidth: false
+            Layout.preferredWidth: 46
+            implicitWidth: 46
+            spacing: 0
+            text: ""
+            enabled: swRow.switchEnabled
+            checked: swRow.checked
+            onToggled: swRow.toggled(checked)
+        }
+    }
+
+    component CompactSliderRow: ColumnLayout {
+        id: slRow
+        property string label: ""
+        property string valueText: ""
+        property real from: 0
+        property real to: 100
+        property real stepSize: 1
+        property real value: 0
+        signal movedValue(real nextVal)
+        Layout.fillWidth: true
+        spacing: 2
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            Text {
+                Layout.fillWidth: true
+                text: slRow.label
+                font.pixelSize: 12
+                color: scroller.colors.muted
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
+            Text {
+                text: slRow.valueText
+                font.pixelSize: 12
+                font.bold: true
+                color: scroller.colors.text
+                textFormat: Text.PlainText
+            }
+        }
+        Studio.StudioSlider {
+            id: slCtrl
+            Layout.fillWidth: true
+            from: slRow.from
+            to: slRow.to
+            stepSize: slRow.stepSize
+            onMoved: slRow.movedValue(value)
+        }
+        Binding {
+            target: slCtrl
+            property: "value"
+            value: slRow.value
+            when: !slCtrl.pressed
+        }
+    }
+
     ColumnLayout {
         id: panel
         width: scroller.width
@@ -494,38 +616,27 @@ Flickable {
             }
         }
 
-        // 2. Profile settings (name, OBS mirror source, auto-release delay)
-        Design.EdgeSurface {
+        // 2. Profile settings in 2 responsive animated cards (Identity & OBS / PTZ sensitivity)
+        Studio.StudioResponsiveColumns {
+            id: profileGrid
+            objectName: "cameraProfileGrid"
             Layout.fillWidth: true
             visible: scroller.cameraSubTab === "profile"
-            implicitHeight: settingsCol.implicitHeight + 24
-            radius: Tokens.cardRadius
-            color: scroller.colors.panel
-            border.color: scroller.colors.border
+            maxColumns: 2
+            minColumnWidth: 320
+            spacing: 12
 
-            ColumnLayout {
-                id: settingsCol
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 10
+            CameraGroupCard {
+                animateLayout: profileGrid.animateLayout
+                title: scroller.tr("camera.group.identityObs", null, "Identité & Aperçu OBS")
 
-                Text {
-                    text: scroller.tr("camera.settings.title", null, "Configuration du profil")
-                    font.pixelSize: 14
-                    font.bold: true
-                    color: scroller.colors.text
-                    textFormat: Text.PlainText
-                }
-
-                // Custom label
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: 4
                     Text {
                         text: scroller.tr("camera.settings.label", null, "Nom affiché")
                         font.pixelSize: 12
                         color: scroller.colors.muted
-                        Layout.preferredWidth: 150
                         textFormat: Text.PlainText
                     }
                     TextField {
@@ -545,15 +656,13 @@ Flickable {
                     }
                 }
 
-                // Optional OBS source for mirror preview fallback
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 8
+                    spacing: 4
                     Text {
                         text: scroller.tr("camera.settings.obsSource", null, "Source OBS (miroir)")
                         font.pixelSize: 12
                         color: scroller.colors.muted
-                        Layout.preferredWidth: 150
                         textFormat: Text.PlainText
                     }
                     TextField {
@@ -573,7 +682,7 @@ Flickable {
                     }
                     Studio.StudioComboBox {
                         visible: Array.isArray(scroller.obsSources) && scroller.obsSources.length > 0
-                        Layout.preferredWidth: 170
+                        Layout.fillWidth: true
                         popupZoom: scroller.zoom
                         model: [scroller.tr("camera.settings.pickObs", null, "Choisir OBS…")].concat(scroller.obsSources || [])
                         currentIndex: 0
@@ -587,94 +696,39 @@ Flickable {
                     }
                 }
 
-                // Auto-release timeout
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.settings.autoRelease", null, "Auto-libération aperçu")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.preferredWidth: 150
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSlider {
-                        Layout.fillWidth: true
-                        from: 15
-                        to: 300
-                        stepSize: 15
-                        value: panel.cam ? (panel.cam.autoReleaseSec || 60) : 60
-                        onMoved: if (panel.cam) scroller.autoReleaseChanged(panel.cam.id, Math.round(value))
-                    }
-                    Text {
-                        text: (panel.cam ? (panel.cam.autoReleaseSec || 60) : 60) + " s"
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.preferredWidth: 44
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
-                    }
+                CompactSliderRow {
+                    label: scroller.tr("camera.settings.autoRelease", null, "Auto-libération aperçu")
+                    valueText: (panel.cam ? (panel.cam.autoReleaseSec || 60) : 60) + " s"
+                    from: 15
+                    to: 300
+                    stepSize: 15
+                    value: panel.cam ? (panel.cam.autoReleaseSec || 60) : 60
+                    onMovedValue: v => { if (panel.cam) scroller.autoReleaseChanged(panel.cam.id, Math.round(v)) }
+                }
+            }
+
+            CameraGroupCard {
+                animateLayout: profileGrid.animateLayout
+                title: scroller.tr("camera.group.ptzSensitivity", null, "Sensibilité PTZ")
+
+                CompactSliderRow {
+                    label: scroller.tr("camera.settings.ptzTapStep", null, "Pas Pan/Tilt (clic)")
+                    valueText: (panel.cam && panel.cam.ptzTapStepPct !== undefined ? panel.cam.ptzTapStepPct : 0.75).toFixed(2) + " %"
+                    from: 0.25
+                    to: 5.0
+                    stepSize: 0.25
+                    value: panel.cam && panel.cam.ptzTapStepPct !== undefined ? panel.cam.ptzTapStepPct : 0.75
+                    onMovedValue: v => { if (panel.cam) scroller.ptzTapStepChanged(panel.cam.id, Math.round(v * 100) / 100) }
                 }
 
-                // PTZ tap step (%)
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.settings.ptzTapStep", null, "Pas Pan/Tilt (clic)")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.preferredWidth: 150
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSlider {
-                        Layout.fillWidth: true
-                        from: 0.25
-                        to: 5.0
-                        stepSize: 0.25
-                        value: panel.cam && panel.cam.ptzTapStepPct !== undefined ? panel.cam.ptzTapStepPct : 0.75
-                        onMoved: if (panel.cam) scroller.ptzTapStepChanged(panel.cam.id, Math.round(value * 100) / 100)
-                    }
-                    Text {
-                        text: (panel.cam && panel.cam.ptzTapStepPct !== undefined ? panel.cam.ptzTapStepPct : 0.75).toFixed(2) + " %"
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.preferredWidth: 52
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
-                    }
-                }
-
-                // PTZ continuous hold step (%)
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.settings.ptzHoldStep", null, "Pas Pan/Tilt (maintenu)")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.preferredWidth: 150
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSlider {
-                        Layout.fillWidth: true
-                        from: 0.25
-                        to: 3.0
-                        stepSize: 0.25
-                        value: panel.cam && panel.cam.ptzHoldStepPct !== undefined ? panel.cam.ptzHoldStepPct : 0.50
-                        onMoved: if (panel.cam) scroller.ptzHoldStepChanged(panel.cam.id, Math.round(value * 100) / 100)
-                    }
-                    Text {
-                        text: (panel.cam && panel.cam.ptzHoldStepPct !== undefined ? panel.cam.ptzHoldStepPct : 0.50).toFixed(2) + " %"
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.preferredWidth: 52
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
-                    }
+                CompactSliderRow {
+                    label: scroller.tr("camera.settings.ptzHoldStep", null, "Pas Pan/Tilt (maintenu)")
+                    valueText: (panel.cam && panel.cam.ptzHoldStepPct !== undefined ? panel.cam.ptzHoldStepPct : 0.50).toFixed(2) + " %"
+                    from: 0.25
+                    to: 3.0
+                    stepSize: 0.25
+                    value: panel.cam && panel.cam.ptzHoldStepPct !== undefined ? panel.cam.ptzHoldStepPct : 0.50
+                    onMovedValue: v => { if (panel.cam) scroller.ptzHoldStepChanged(panel.cam.id, Math.round(v * 100) / 100) }
                 }
 
                 RowLayout {
@@ -689,351 +743,302 @@ Flickable {
             }
         }
 
-        // 3. Quick live controls (no video stream opened)
-        Design.EdgeSurface {
+        // 3. Quick live controls in 3 responsive animated cards (AI Tracking / Privacy & Gestures / PTZ & Zoom)
+        Studio.StudioResponsiveColumns {
+            id: controlsGrid
+            objectName: "cameraControlsGrid"
             Layout.fillWidth: true
             visible: panel.isOnline && scroller.cameraSubTab === "control"
-            implicitHeight: controlsCol.implicitHeight + 24
-            radius: Tokens.cardRadius
-            color: scroller.colors.panel
-            border.color: scroller.colors.border
+            maxColumns: 3
+            minColumnWidth: 280
+            spacing: 12
 
-            ColumnLayout {
-                id: controlsCol
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 10
+            // Card 1: AI Tracking & Smart Mode
+            CameraGroupCard {
+                animateLayout: controlsGrid.animateLayout
+                title: scroller.tr("camera.group.aiTracking", null, "Suivi IA & Mode")
 
-                RowLayout {
+                CompactSwitchRow {
+                    objectName: "cameraTrackingSwitch"
+                    label: scroller.tr("camera.gestures.tracking", null, "Suivi IA")
+                    checked: !!panel.st.tracking
+                    switchEnabled: !!panel.caps.xuAvailable
+                    onToggled: if (panel.cam) scroller.toggleTrackingRequested(panel.cam.id)
+                }
+
+                ColumnLayout {
                     Layout.fillWidth: true
+                    spacing: 4
                     Text {
-                        text: scroller.tr("camera.controls.title", null, "Contrôles rapides (sans ouvrir le flux vidéo)")
-                        font.pixelSize: 14
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.fillWidth: true
+                        text: scroller.tr("camera.framing.label", null, "Cadrage Suivi IA")
+                        font.pixelSize: 11
+                        color: scroller.colors.muted
                         textFormat: Text.PlainText
                     }
-                    Studio.StudioButton {
-                        text: scroller.tr("camera.ptz.center", null, "Centrer")
-                        onClicked: if (panel.cam) scroller.centerPtzRequested(panel.cam.id)
-                    }
-                }
-
-                // Toggles row: AI Tracking + Privacy
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-                    Studio.StudioButton {
-                        Layout.fillWidth: false
-                        Layout.minimumWidth: 165
-                        text: panel.st.tracking
-                            ? scroller.tr("camera.tracking.active", null, "Suivi IA : ACTIF")
-                            : scroller.tr("camera.tracking.inactive", null, "Suivi IA : Inactif")
-                        highlighted: !!panel.st.tracking
+                    Studio.StudioComboBox {
+                        Layout.fillWidth: true
+                        popupZoom: scroller.zoom
                         enabled: !!panel.caps.xuAvailable
-                        onClicked: if (panel.cam) scroller.toggleTrackingRequested(panel.cam.id)
+                        model: Cam.FRAMINGS.map(f => scroller.tr(f.labelKey, null, f.fallback))
+                        currentIndex: {
+                            const idx = Cam.FRAMINGS.findIndex(f => f.id === (panel.st.framing || "half_body"))
+                            return idx >= 0 ? idx : 1
+                        }
+                        onActivated: idx => {
+                            if (panel.cam && idx >= 0 && idx < Cam.FRAMINGS.length)
+                                scroller.framingChanged(panel.cam.id, Cam.FRAMINGS[idx].id)
+                        }
                     }
-                    Studio.StudioButton {
-                        Layout.fillWidth: false
-                        Layout.minimumWidth: 165
-                        text: panel.st.privacy
-                            ? scroller.tr("camera.privacy.active", null, "Mode Privacy : ACTIF")
-                            : scroller.tr("camera.privacy.inactive", null, "Mode Privacy : Inactif")
-                        highlighted: !!panel.st.privacy
-                        enabled: !!panel.caps.xuAvailable
-                        onClicked: if (panel.cam) scroller.togglePrivacyRequested(panel.cam.id)
-                    }
-                    Item { Layout.fillWidth: true }
                 }
 
-                // Framing & Smart Mode selectors
-                RowLayout {
+                ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 10
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Text {
-                            text: scroller.tr("camera.framing.label", null, "Cadrage Suivi IA")
-                            font.pixelSize: 11
-                            color: scroller.colors.muted
-                            textFormat: Text.PlainText
-                        }
-                        Studio.StudioComboBox {
-                            Layout.fillWidth: true
-                            popupZoom: scroller.zoom
-                            enabled: !!panel.caps.xuAvailable
-                            model: Cam.FRAMINGS.map(f => scroller.tr(f.labelKey, null, f.fallback))
-                            currentIndex: {
-                                const idx = Cam.FRAMINGS.findIndex(f => f.id === (panel.st.framing || "half_body"))
-                                return idx >= 0 ? idx : 1
-                            }
-                            onActivated: idx => {
-                                if (panel.cam && idx >= 0 && idx < Cam.FRAMINGS.length)
-                                    scroller.framingChanged(panel.cam.id, Cam.FRAMINGS[idx].id)
-                            }
-                        }
+                    spacing: 4
+                    Text {
+                        text: scroller.tr("camera.xu.trackingSpeed", null, "Vitesse du Suivi IA")
+                        font.pixelSize: 11
+                        color: scroller.colors.muted
+                        textFormat: Text.PlainText
                     }
-                    ColumnLayout {
+                    Studio.StudioComboBox {
                         Layout.fillWidth: true
-                        spacing: 4
-                        Text {
-                            text: scroller.tr("camera.xu.trackingSpeed", null, "Vitesse du Suivi IA")
-                            font.pixelSize: 11
-                            color: scroller.colors.muted
-                            textFormat: Text.PlainText
-                        }
-                        Studio.StudioComboBox {
-                            Layout.fillWidth: true
-                            popupZoom: scroller.zoom
-                            enabled: !!panel.caps.xuAvailable
-                            readonly property var speeds: ["slow", "normal", "fast"]
-                            model: [
-                                scroller.tr("camera.xu.speedSlow", null, "Lent"),
-                                scroller.tr("camera.xu.speedNormal", null, "Normal"),
-                                scroller.tr("camera.xu.speedFast", null, "Rapide")
-                            ]
-                            currentIndex: Math.max(0, speeds.indexOf(String(panel.st.trackingSpeed || "normal")))
-                            onActivated: idx => {
-                                if (panel.cam && idx >= 0 && idx < speeds.length)
-                                    scroller.trackingSpeedChanged(panel.cam.id, speeds[idx])
-                            }
-                        }
-                    }
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Text {
-                            text: scroller.tr("camera.mode.label", null, "Mode intelligent")
-                            font.pixelSize: 11
-                            color: scroller.colors.muted
-                            textFormat: Text.PlainText
-                        }
-                        Studio.StudioComboBox {
-                            Layout.fillWidth: true
-                            popupZoom: scroller.zoom
-                            enabled: !!panel.caps.xuAvailable
-                            model: Cam.MODES.map(m => scroller.tr(m.labelKey, null, m.fallback))
-                            currentIndex: {
-                                const cur = panel.st.mode === "tracking" ? "normal" : (panel.st.mode || "normal")
-                                const idx = Cam.MODES.findIndex(m => m.id === cur)
-                                return idx >= 0 ? idx : 0
-                            }
-                            onActivated: idx => {
-                                if (panel.cam && idx >= 0 && idx < Cam.MODES.length)
-                                    scroller.modeChanged(panel.cam.id, Cam.MODES[idx].id)
-                            }
+                        popupZoom: scroller.zoom
+                        enabled: !!panel.caps.xuAvailable
+                        readonly property var speeds: ["slow", "normal", "fast"]
+                        model: [
+                            scroller.tr("camera.xu.speedSlow", null, "Lent"),
+                            scroller.tr("camera.xu.speedNormal", null, "Normal"),
+                            scroller.tr("camera.xu.speedFast", null, "Rapide")
+                        ]
+                        currentIndex: Math.max(0, speeds.indexOf(String(panel.st.trackingSpeed || "normal")))
+                        onActivated: idx => {
+                            if (panel.cam && idx >= 0 && idx < speeds.length)
+                                scroller.trackingSpeedChanged(panel.cam.id, speeds[idx])
                         }
                     }
                 }
 
-                // Gesture recognition (global toggle + individual bitmask switches)
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Text {
+                        text: scroller.tr("camera.mode.label", null, "Mode intelligent")
+                        font.pixelSize: 11
+                        color: scroller.colors.muted
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioComboBox {
+                        Layout.fillWidth: true
+                        popupZoom: scroller.zoom
+                        enabled: !!panel.caps.xuAvailable
+                        model: Cam.MODES.map(m => scroller.tr(m.labelKey, null, m.fallback))
+                        currentIndex: {
+                            const cur = panel.st.mode === "tracking" ? "normal" : (panel.st.mode || "normal")
+                            const idx = Cam.MODES.findIndex(m => m.id === cur)
+                            return idx >= 0 ? idx : 0
+                        }
+                        onActivated: idx => {
+                            if (panel.cam && idx >= 0 && idx < Cam.MODES.length)
+                                scroller.modeChanged(panel.cam.id, Cam.MODES[idx].id)
+                        }
+                    }
+                }
+            }
+
+            // Card 2: Privacy & Gestures
+            CameraGroupCard {
+                animateLayout: controlsGrid.animateLayout
+                visible: !!panel.caps.xuAvailable
+                title: scroller.tr("camera.group.privacyGestures", null, "Confidentialité & Gestes")
+
+                CompactSwitchRow {
+                    objectName: "cameraPrivacySwitch"
+                    label: scroller.tr("camera.group.privacyMode", null, "Mode Privacy (veille)")
+                    checked: !!panel.st.privacy
+                    switchEnabled: !!panel.caps.xuAvailable
+                    onToggled: if (panel.cam) scroller.togglePrivacyRequested(panel.cam.id)
+                }
+
                 Rectangle {
                     Layout.fillWidth: true
-                    implicitHeight: gestureCol.implicitHeight + 16
-                    radius: 8
-                    color: scroller.colors.surface
-                    border.width: 1
-                    border.color: scroller.colors.border
-                    visible: !!panel.caps.xuAvailable
+                    Layout.preferredHeight: 1
+                    color: scroller.colors.border
+                    opacity: 0.45
+                }
 
+                CompactSwitchRow {
+                    label: scroller.tr("camera.gestures.title", null, "Reconnaissance de gestes")
+                    checked: !!panel.st.gesturesEnabled
+                    switchEnabled: !!panel.caps.xuAvailable
+                    onToggled: if (panel.cam) scroller.toggleGesturesRequested(panel.cam.id)
+                }
+
+                CompactSwitchRow {
+                    label: scroller.tr("camera.gestures.tracking", null, "Suivi IA")
+                    mutedLabel: true
+                    checked: !!panel.st.gestureTracking
+                    switchEnabled: !!panel.caps.xuAvailable
+                    onToggled: nextChecked => {
+                        if (!panel.cam) return
+                        const cur = Number(panel.st.gestureMask || 0) & 0x0E
+                        const next = nextChecked ? (cur | 0x02) : (cur & ~0x02)
+                        scroller.gestureMaskChanged(panel.cam.id, next)
+                    }
+                }
+
+                CompactSwitchRow {
+                    label: scroller.tr("camera.gestures.zoom", null, "Zoom")
+                    mutedLabel: true
+                    checked: !!panel.st.gestureZoom
+                    switchEnabled: !!panel.caps.xuAvailable
+                    onToggled: nextChecked => {
+                        if (!panel.cam) return
+                        const cur = Number(panel.st.gestureMask || 0) & 0x0E
+                        const next = nextChecked ? (cur | 0x04) : (cur & ~0x04)
+                        scroller.gestureMaskChanged(panel.cam.id, next)
+                    }
+                }
+
+                CompactSwitchRow {
+                    label: scroller.tr("camera.gestures.whiteboard", null, "Whiteboard")
+                    mutedLabel: true
+                    checked: !!panel.st.gestureWhiteboard
+                    switchEnabled: !!panel.caps.xuAvailable
+                    onToggled: nextChecked => {
+                        if (!panel.cam) return
+                        const cur = Number(panel.st.gestureMask || 0) & 0x0E
+                        const next = nextChecked ? (cur | 0x08) : (cur & ~0x08)
+                        scroller.gestureMaskChanged(panel.cam.id, next)
+                    }
+                }
+            }
+
+            // Card 3: PTZ Pad & Zoom
+            CameraGroupCard {
+                animateLayout: controlsGrid.animateLayout
+                title: scroller.tr("camera.group.ptzZoom", null, "Cadre PTZ & Zoom")
+
+                RowLayout {
+                    Layout.alignment: Qt.AlignHCenter
+                    spacing: 14
+
+                    // 3x3 Directional Pad
+                    GridLayout {
+                        columns: 3
+                        rowSpacing: 6
+                        columnSpacing: 6
+
+                        Item { Layout.preferredWidth: 42; Layout.preferredHeight: 42 }
+                        Studio.StudioButton {
+                            objectName: "cameraPtzTiltUpBtn"
+                            Layout.preferredWidth: 42; Layout.preferredHeight: 42
+                            text: "▲"
+                            enabled: !!panel.caps.tilt
+                            onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", 1)
+                        }
+                        Item { Layout.preferredWidth: 42; Layout.preferredHeight: 42 }
+
+                        Studio.StudioButton {
+                            objectName: "cameraPtzPanLeftBtn"
+                            Layout.preferredWidth: 42; Layout.preferredHeight: 42
+                            text: "◀"
+                            enabled: !!panel.caps.pan
+                            onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", -1)
+                        }
+                        Studio.StudioButton {
+                            objectName: "cameraPtzCenterBtn"
+                            Layout.preferredWidth: 42; Layout.preferredHeight: 42
+                            text: "⌖"
+                            highlighted: true
+                            onClicked: if (panel.cam) scroller.centerPtzRequested(panel.cam.id)
+                        }
+                        Studio.StudioButton {
+                            objectName: "cameraPtzPanRightBtn"
+                            Layout.preferredWidth: 42; Layout.preferredHeight: 42
+                            text: "▶"
+                            enabled: !!panel.caps.pan
+                            onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", 1)
+                        }
+
+                        Item { Layout.preferredWidth: 42; Layout.preferredHeight: 42 }
+                        Studio.StudioButton {
+                            objectName: "cameraPtzTiltDownBtn"
+                            Layout.preferredWidth: 42; Layout.preferredHeight: 42
+                            text: "▼"
+                            enabled: !!panel.caps.tilt
+                            onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", -1)
+                        }
+                        Item { Layout.preferredWidth: 42; Layout.preferredHeight: 42 }
+                    }
+
+                    // Vertical Zoom Column
                     ColumnLayout {
-                        id: gestureCol
-                        anchors.fill: parent
-                        anchors.margins: 8
                         spacing: 6
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-                            Text {
-                                Layout.fillWidth: true
-                                text: scroller.tr("camera.gestures.title", null, "Reconnaissance de gestes")
-                                font.pixelSize: 12
-                                font.bold: true
-                                color: scroller.colors.text
-                                textFormat: Text.PlainText
-                            }
-                            Studio.StudioSwitch {
-                                checked: !!panel.st.gesturesEnabled
-                                onToggled: if (panel.cam) scroller.toggleGesturesRequested(panel.cam.id)
-                            }
+                        Layout.alignment: Qt.AlignVCenter
+                        Studio.StudioButton {
+                            objectName: "cameraPtzZoomInBtn"
+                            Layout.preferredWidth: 46; Layout.preferredHeight: 42
+                            text: "+"
+                            enabled: !!panel.caps.zoom
+                            onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", 1)
                         }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 12
-                            Studio.StudioSwitch {
-                                text: scroller.tr("camera.gestures.tracking", null, "Suivi IA")
-                                checked: !!panel.st.gestureTracking
-                                onToggled: {
-                                    if (!panel.cam) return
-                                    const cur = Number(panel.st.gestureMask || 0) & 0x0E
-                                    const next = checked ? (cur | 0x02) : (cur & ~0x02)
-                                    scroller.gestureMaskChanged(panel.cam.id, next)
-                                }
-                            }
-                            Studio.StudioSwitch {
-                                text: scroller.tr("camera.gestures.zoom", null, "Zoom")
-                                checked: !!panel.st.gestureZoom
-                                onToggled: {
-                                    if (!panel.cam) return
-                                    const cur = Number(panel.st.gestureMask || 0) & 0x0E
-                                    const next = checked ? (cur | 0x04) : (cur & ~0x04)
-                                    scroller.gestureMaskChanged(panel.cam.id, next)
-                                }
-                            }
-                            Studio.StudioSwitch {
-                                text: scroller.tr("camera.gestures.whiteboard", null, "Whiteboard")
-                                checked: !!panel.st.gestureWhiteboard
-                                onToggled: {
-                                    if (!panel.cam) return
-                                    const cur = Number(panel.st.gestureMask || 0) & 0x0E
-                                    const next = checked ? (cur | 0x08) : (cur & ~0x08)
-                                    scroller.gestureMaskChanged(panel.cam.id, next)
-                                }
-                            }
+                        Text {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom)
+                            font.pixelSize: 12
+                            font.bold: true
+                            color: scroller.colors.accentText
+                            textFormat: Text.PlainText
                         }
-                    }
-                }
-
-                // Modern 3x3 Directional PTZ Pad + Vertical Zoom Column
-                Rectangle {
-                    Layout.fillWidth: true
-                    implicitHeight: ptzStudioRow.implicitHeight + 24
-                    radius: 10
-                    color: scroller.colors.surface
-                    border.width: 1
-                    border.color: scroller.colors.border
-
-                    RowLayout {
-                        id: ptzStudioRow
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        spacing: 18
-
-                        // 3x3 Directional Pad
-                        GridLayout {
-                            columns: 3
-                            rowSpacing: 6
-                            columnSpacing: 6
-
-                            Item { Layout.preferredWidth: 44; Layout.preferredHeight: 44 }
-                            Studio.StudioButton {
-                                objectName: "cameraPtzTiltUpBtn"
-                                Layout.preferredWidth: 44; Layout.preferredHeight: 44
-                                text: "▲"
-                                enabled: !!panel.caps.tilt
-                                onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", 1)
-                            }
-                            Item { Layout.preferredWidth: 44; Layout.preferredHeight: 44 }
-
-                            Studio.StudioButton {
-                                objectName: "cameraPtzPanLeftBtn"
-                                Layout.preferredWidth: 44; Layout.preferredHeight: 44
-                                text: "◀"
-                                enabled: !!panel.caps.pan
-                                onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", -1)
-                            }
-                            Studio.StudioButton {
-                                objectName: "cameraPtzCenterBtn"
-                                Layout.preferredWidth: 44; Layout.preferredHeight: 44
-                                text: "⌖"
-                                highlighted: true
-                                onClicked: if (panel.cam) scroller.centerPtzRequested(panel.cam.id)
-                            }
-                            Studio.StudioButton {
-                                objectName: "cameraPtzPanRightBtn"
-                                Layout.preferredWidth: 44; Layout.preferredHeight: 44
-                                text: "▶"
-                                enabled: !!panel.caps.pan
-                                onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", 1)
-                            }
-
-                            Item { Layout.preferredWidth: 44; Layout.preferredHeight: 44 }
-                            Studio.StudioButton {
-                                objectName: "cameraPtzTiltDownBtn"
-                                Layout.preferredWidth: 44; Layout.preferredHeight: 44
-                                text: "▼"
-                                enabled: !!panel.caps.tilt
-                                onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", -1)
-                            }
-                            Item { Layout.preferredWidth: 44; Layout.preferredHeight: 44 }
-                        }
-
-                        // Vertical Zoom Column
-                        ColumnLayout {
-                            spacing: 6
-                            Layout.alignment: Qt.AlignVCenter
-                            Studio.StudioButton {
-                                objectName: "cameraPtzZoomInBtn"
-                                Layout.preferredWidth: 48; Layout.preferredHeight: 44
-                                text: "+"
-                                enabled: !!panel.caps.zoom
-                                onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", 1)
-                            }
-                            Text {
-                                Layout.alignment: Qt.AlignHCenter
-                                text: Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom)
-                                font.pixelSize: 12
-                                font.bold: true
-                                color: scroller.colors.accentText
-                                textFormat: Text.PlainText
-                            }
-                            Studio.StudioButton {
-                                objectName: "cameraPtzZoomOutBtn"
-                                Layout.preferredWidth: 48; Layout.preferredHeight: 44
-                                text: "−"
-                                enabled: !!panel.caps.zoom
-                                onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", -1)
-                            }
-                        }
-
-                        // Live PTZ telemetry readout
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            Layout.alignment: Qt.AlignVCenter
-                            spacing: 6
-                            Text {
-                                text: scroller.tr("camera.readout.ptz", {
-                                    pan: Cam.formatAxisPercent(panel.ctrls.pan, panel.st.pan),
-                                    tilt: Cam.formatAxisPercent(panel.ctrls.tilt, panel.st.tilt),
-                                    zoom: Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom)
-                                }, "Pan : " + Cam.formatAxisPercent(panel.ctrls.pan, panel.st.pan)
-                                    + "  ·  Tilt : " + Cam.formatAxisPercent(panel.ctrls.tilt, panel.st.tilt)
-                                    + "  ·  Zoom : " + Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom))
-                                font.pixelSize: 12
-                                font.bold: true
-                                color: scroller.colors.text
-                                wrapMode: Text.Wrap
-                                textFormat: Text.PlainText
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                text: scroller.tr("camera.wakeHint", null, "Note : en veille matérielle, la caméra ne s’active que lorsqu’une application (OBS, aperçu…) ouvre le flux vidéo ou que le mode Privacy est désactivé.")
-                                font.pixelSize: 11
-                                color: scroller.colors.muted
-                                wrapMode: Text.Wrap
-                                textFormat: Text.PlainText
-                            }
+                        Studio.StudioButton {
+                            objectName: "cameraPtzZoomOutBtn"
+                            Layout.preferredWidth: 46; Layout.preferredHeight: 42
+                            text: "−"
+                            enabled: !!panel.caps.zoom
+                            onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", -1)
                         }
                     }
                 }
 
                 Text {
                     Layout.fillWidth: true
-                    visible: !!scroller.lastError
-                    text: scroller.tr("camera.errorPrefix", { error: scroller.lastError }, "Dernière erreur matérielle : " + scroller.lastError)
+                    horizontalAlignment: Text.AlignHCenter
+                    text: scroller.tr("camera.readout.ptz", {
+                        pan: Cam.formatAxisPercent(panel.ctrls.pan, panel.st.pan),
+                        tilt: Cam.formatAxisPercent(panel.ctrls.tilt, panel.st.tilt),
+                        zoom: Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom)
+                    }, "Pan : " + Cam.formatAxisPercent(panel.ctrls.pan, panel.st.pan)
+                        + "  ·  Tilt : " + Cam.formatAxisPercent(panel.ctrls.tilt, panel.st.tilt)
+                        + "  ·  Zoom : " + Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom))
                     font.pixelSize: 11
-                    color: "#f87171"
+                    font.bold: true
+                    color: scroller.colors.text
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: scroller.tr("camera.wakeHint", null, "Note : en veille matérielle, la caméra ne s’active que lorsqu’une application (OBS, aperçu…) ouvre le flux vidéo ou que le mode Privacy est désactivé.")
+                    font.pixelSize: 11
+                    color: scroller.colors.muted
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText
                 }
             }
         }
 
-        // 3 bis. V4L2 Image, Exposure, Focus & White Balance controls
+        Text {
+            Layout.fillWidth: true
+            visible: panel.isOnline && scroller.cameraSubTab === "control" && !!scroller.lastError
+            text: scroller.tr("camera.errorPrefix", { error: scroller.lastError }, "Dernière erreur matérielle : " + scroller.lastError)
+            font.pixelSize: 11
+            color: "#f87171"
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+        }
+
+        // 3 bis. V4L2 Image, Exposure, Focus & White Balance controls in 3 responsive animated cards
         Design.EdgeSurface {
             Layout.fillWidth: true
             readonly property bool hasAnyImageCtrl: !!(panel.ctrls.focus_auto || panel.ctrls.focus || panel.ctrls.exposure_auto || panel.ctrls.exposure || panel.ctrls.gain || panel.ctrls.sharpness || panel.ctrls.power_line_frequency || panel.ctrls.backlight_compensation || panel.ctrls.wb_auto || panel.ctrls.wb_temp || panel.ctrls.brightness || panel.ctrls.contrast || panel.ctrls.saturation)
@@ -1054,394 +1059,193 @@ Flickable {
             }
         }
 
-        Design.EdgeSurface {
+        ColumnLayout {
             Layout.fillWidth: true
             readonly property bool hasAnyImageCtrl: !!(panel.ctrls.focus_auto || panel.ctrls.focus || panel.ctrls.exposure_auto || panel.ctrls.exposure || panel.ctrls.gain || panel.ctrls.sharpness || panel.ctrls.power_line_frequency || panel.ctrls.backlight_compensation || panel.ctrls.wb_auto || panel.ctrls.wb_temp || panel.ctrls.brightness || panel.ctrls.contrast || panel.ctrls.saturation)
             visible: panel.isOnline && scroller.cameraSubTab === "image" && hasAnyImageCtrl
-            implicitHeight: imageCtrlCol.implicitHeight + 24
-            radius: Tokens.cardRadius
-            color: scroller.colors.panel
-            border.color: scroller.colors.border
+            spacing: 10
 
-            ColumnLayout {
-                id: imageCtrlCol
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 10
-
-                RowLayout {
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: scroller.tr("camera.image.title", null, "Image, Focus & Balance des blancs (V4L2)")
+                    font.pixelSize: 14
+                    font.bold: true
+                    color: scroller.colors.text
                     Layout.fillWidth: true
-                    Text {
-                        text: scroller.tr("camera.image.title", null, "Image, Focus & Balance des blancs (V4L2)")
-                        font.pixelSize: 14
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioButton {
-                        text: scroller.tr("camera.image.reset", null, "Réinitialiser")
-                        onClicked: if (panel.cam) scroller.resetImageControlsRequested(panel.cam.id)
-                    }
+                    textFormat: Text.PlainText
                 }
+                Studio.StudioButton {
+                    text: scroller.tr("camera.image.reset", null, "Réinitialiser")
+                    onClicked: if (panel.cam) scroller.resetImageControlsRequested(panel.cam.id)
+                }
+            }
 
-                // Focus auto + manual focus slider
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.focus_auto
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.focusAuto", null, "Focus automatique")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSwitch {
+            Studio.StudioResponsiveColumns {
+                id: imageGrid
+                objectName: "cameraImageGrid"
+                Layout.fillWidth: true
+                maxColumns: 3
+                minColumnWidth: 280
+                spacing: 12
+
+                // Card 1: Focus & Sharpness
+                CameraGroupCard {
+                    animateLayout: imageGrid.animateLayout
+                    visible: !!(panel.ctrls.focus_auto || panel.ctrls.focus || panel.ctrls.sharpness)
+                    title: scroller.tr("camera.group.focusSharpness", null, "Focus & Netteté")
+
+                    CompactSwitchRow {
+                        visible: !!panel.ctrls.focus_auto
+                        label: scroller.tr("camera.image.focusAuto", null, "Focus automatique")
                         checked: !!panel.st.focus_auto
-                        onToggled: if (panel.cam) scroller.setControlRequested(panel.cam.id, "focus_auto", checked)
+                        onToggled: nextChecked => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "focus_auto", nextChecked) }
                     }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.focus
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.focus", null, "Focus manuel")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.preferredWidth: 150
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSlider {
-                        Layout.fillWidth: true
+                    CompactSliderRow {
+                        visible: !!panel.ctrls.focus
+                        label: scroller.tr("camera.image.focus", null, "Focus manuel")
+                        valueText: String(Math.round(panel.st.focus !== undefined ? panel.st.focus : 0))
                         from: panel.ctrls.focus ? panel.ctrls.focus.min : 0
                         to: panel.ctrls.focus ? panel.ctrls.focus.max : 100
                         stepSize: panel.ctrls.focus ? Math.max(1, panel.ctrls.focus.step) : 1
                         value: panel.st.focus !== undefined ? panel.st.focus : (panel.ctrls.focus ? panel.ctrls.focus.value : 0)
-                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "focus", Math.round(value))
+                        onMovedValue: v => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "focus", Math.round(v)) }
                     }
-                    Text {
-                        text: String(Math.round(panel.st.focus !== undefined ? panel.st.focus : 0))
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.preferredWidth: 52
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
-                    }
-                }
-
-                // White balance auto + temperature slider
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.wb_auto
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.wbAuto", null, "Balance des blancs auto")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSwitch {
-                        checked: !!panel.st.wb_auto
-                        onToggled: if (panel.cam) scroller.setControlRequested(panel.cam.id, "wb_auto", checked)
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.wb_temp
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.wbTemp", null, "Température (K)")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.preferredWidth: 150
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSlider {
-                        Layout.fillWidth: true
-                        from: panel.ctrls.wb_temp ? panel.ctrls.wb_temp.min : 2000
-                        to: panel.ctrls.wb_temp ? panel.ctrls.wb_temp.max : 10000
-                        stepSize: panel.ctrls.wb_temp ? Math.max(1, panel.ctrls.wb_temp.step) : 100
-                        value: panel.st.wb_temp !== undefined ? panel.st.wb_temp : (panel.ctrls.wb_temp ? panel.ctrls.wb_temp.value : 4500)
-                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "wb_temp", Math.round(value))
-                    }
-                    Text {
-                        text: String(Math.round(panel.st.wb_temp !== undefined ? panel.st.wb_temp : 4500)) + " K"
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.preferredWidth: 52
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
-                    }
-                }
-
-                // Brightness
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.brightness
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.brightness", null, "Luminosité")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.preferredWidth: 150
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSlider {
-                        Layout.fillWidth: true
-                        from: panel.ctrls.brightness ? panel.ctrls.brightness.min : 0
-                        to: panel.ctrls.brightness ? panel.ctrls.brightness.max : 100
-                        stepSize: panel.ctrls.brightness ? Math.max(1, panel.ctrls.brightness.step) : 1
-                        value: panel.st.brightness !== undefined ? panel.st.brightness : (panel.ctrls.brightness ? panel.ctrls.brightness.value : 0)
-                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "brightness", Math.round(value))
-                    }
-                    Text {
-                        text: String(Math.round(panel.st.brightness !== undefined ? panel.st.brightness : 0))
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.preferredWidth: 52
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
-                    }
-                }
-
-                // Contrast
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.contrast
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.contrast", null, "Contraste")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.preferredWidth: 150
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSlider {
-                        Layout.fillWidth: true
-                        from: panel.ctrls.contrast ? panel.ctrls.contrast.min : 0
-                        to: panel.ctrls.contrast ? panel.ctrls.contrast.max : 100
-                        stepSize: panel.ctrls.contrast ? Math.max(1, panel.ctrls.contrast.step) : 1
-                        value: panel.st.contrast !== undefined ? panel.st.contrast : (panel.ctrls.contrast ? panel.ctrls.contrast.value : 0)
-                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "contrast", Math.round(value))
-                    }
-                    Text {
-                        text: String(Math.round(panel.st.contrast !== undefined ? panel.st.contrast : 0))
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.preferredWidth: 52
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
-                    }
-                }
-
-                // Saturation
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.saturation
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.saturation", null, "Saturation")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.preferredWidth: 150
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSlider {
-                        Layout.fillWidth: true
-                        from: panel.ctrls.saturation ? panel.ctrls.saturation.min : 0
-                        to: panel.ctrls.saturation ? panel.ctrls.saturation.max : 100
-                        stepSize: panel.ctrls.saturation ? Math.max(1, panel.ctrls.saturation.step) : 1
-                        value: panel.st.saturation !== undefined ? panel.st.saturation : (panel.ctrls.saturation ? panel.ctrls.saturation.value : 0)
-                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "saturation", Math.round(value))
-                    }
-                    Text {
-                        text: String(Math.round(panel.st.saturation !== undefined ? panel.st.saturation : 0))
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.preferredWidth: 52
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
-                    }
-                }
-
-                // Exposure auto + manual exposure + exposure auto priority + gain
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.exposure_auto
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.exposureAuto", null, "Exposition automatique")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSwitch {
-                        checked: !!panel.st.exposure_auto
-                        onToggled: if (panel.cam) scroller.setControlRequested(panel.cam.id, "exposure_auto", checked)
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.exposure
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.exposure", null, "Temps d’exposition")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.preferredWidth: 150
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSlider {
-                        Layout.fillWidth: true
-                        from: panel.ctrls.exposure ? panel.ctrls.exposure.min : 1
-                        to: panel.ctrls.exposure ? panel.ctrls.exposure.max : 5000
-                        stepSize: panel.ctrls.exposure ? Math.max(1, panel.ctrls.exposure.step) : 1
-                        value: panel.st.exposure !== undefined ? panel.st.exposure : (panel.ctrls.exposure ? panel.ctrls.exposure.value : 166)
-                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "exposure", Math.round(value))
-                    }
-                    Text {
-                        text: String(Math.round(panel.st.exposure !== undefined ? panel.st.exposure : 0))
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.preferredWidth: 52
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.exposure_auto_priority
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.exposurePriority", null, "Priorité exposition (FPS variable)")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.fillWidth: true
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSwitch {
-                        checked: !!panel.st.exposure_auto_priority
-                        onToggled: if (panel.cam) scroller.setControlRequested(panel.cam.id, "exposure_auto_priority", checked)
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.gain
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.gain", null, "Gain (ISO)")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.preferredWidth: 150
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSlider {
-                        Layout.fillWidth: true
-                        from: panel.ctrls.gain ? panel.ctrls.gain.min : 0
-                        to: panel.ctrls.gain ? panel.ctrls.gain.max : 100
-                        stepSize: panel.ctrls.gain ? Math.max(1, panel.ctrls.gain.step) : 1
-                        value: panel.st.gain !== undefined ? panel.st.gain : (panel.ctrls.gain ? panel.ctrls.gain.value : 0)
-                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "gain", Math.round(value))
-                    }
-                    Text {
-                        text: String(Math.round(panel.st.gain !== undefined ? panel.st.gain : 0))
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.preferredWidth: 52
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.sharpness
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.sharpness", null, "Netteté")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.preferredWidth: 150
-                        textFormat: Text.PlainText
-                    }
-                    Studio.StudioSlider {
-                        Layout.fillWidth: true
+                    CompactSliderRow {
+                        visible: !!panel.ctrls.sharpness
+                        label: scroller.tr("camera.image.sharpness", null, "Netteté")
+                        valueText: String(Math.round(panel.st.sharpness !== undefined ? panel.st.sharpness : 0))
                         from: panel.ctrls.sharpness ? panel.ctrls.sharpness.min : 0
                         to: panel.ctrls.sharpness ? panel.ctrls.sharpness.max : 100
                         stepSize: panel.ctrls.sharpness ? Math.max(1, panel.ctrls.sharpness.step) : 1
                         value: panel.st.sharpness !== undefined ? panel.st.sharpness : (panel.ctrls.sharpness ? panel.ctrls.sharpness.value : 0)
-                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "sharpness", Math.round(value))
-                    }
-                    Text {
-                        text: String(Math.round(panel.st.sharpness !== undefined ? panel.st.sharpness : 0))
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.preferredWidth: 52
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
+                        onMovedValue: v => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "sharpness", Math.round(v)) }
                     }
                 }
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.backlight_compensation
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.backlight", null, "Compensation contre-jour")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.preferredWidth: 150
-                        textFormat: Text.PlainText
+
+                // Card 2: Exposure & Lighting
+                CameraGroupCard {
+                    animateLayout: imageGrid.animateLayout
+                    visible: !!(panel.ctrls.exposure_auto || panel.ctrls.exposure || panel.ctrls.exposure_auto_priority || panel.ctrls.gain || panel.ctrls.backlight_compensation || panel.ctrls.power_line_frequency)
+                    title: scroller.tr("camera.group.exposureLight", null, "Exposition & Lumière")
+
+                    CompactSwitchRow {
+                        visible: !!panel.ctrls.exposure_auto
+                        label: scroller.tr("camera.image.exposureAuto", null, "Exposition automatique")
+                        checked: !!panel.st.exposure_auto
+                        onToggled: nextChecked => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "exposure_auto", nextChecked) }
                     }
-                    Studio.StudioSlider {
-                        Layout.fillWidth: true
+                    CompactSwitchRow {
+                        visible: !!panel.ctrls.exposure_auto_priority
+                        label: scroller.tr("camera.image.exposurePriority", null, "Priorité exposition (FPS variable)")
+                        checked: !!panel.st.exposure_auto_priority
+                        onToggled: nextChecked => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "exposure_auto_priority", nextChecked) }
+                    }
+                    CompactSliderRow {
+                        visible: !!panel.ctrls.exposure
+                        label: scroller.tr("camera.image.exposure", null, "Temps d’exposition")
+                        valueText: String(Math.round(panel.st.exposure !== undefined ? panel.st.exposure : 0))
+                        from: panel.ctrls.exposure ? panel.ctrls.exposure.min : 1
+                        to: panel.ctrls.exposure ? panel.ctrls.exposure.max : 5000
+                        stepSize: panel.ctrls.exposure ? Math.max(1, panel.ctrls.exposure.step) : 1
+                        value: panel.st.exposure !== undefined ? panel.st.exposure : (panel.ctrls.exposure ? panel.ctrls.exposure.value : 166)
+                        onMovedValue: v => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "exposure", Math.round(v)) }
+                    }
+                    CompactSliderRow {
+                        visible: !!panel.ctrls.gain
+                        label: scroller.tr("camera.image.gain", null, "Gain (ISO)")
+                        valueText: String(Math.round(panel.st.gain !== undefined ? panel.st.gain : 0))
+                        from: panel.ctrls.gain ? panel.ctrls.gain.min : 0
+                        to: panel.ctrls.gain ? panel.ctrls.gain.max : 100
+                        stepSize: panel.ctrls.gain ? Math.max(1, panel.ctrls.gain.step) : 1
+                        value: panel.st.gain !== undefined ? panel.st.gain : (panel.ctrls.gain ? panel.ctrls.gain.value : 0)
+                        onMovedValue: v => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "gain", Math.round(v)) }
+                    }
+                    CompactSliderRow {
+                        visible: !!panel.ctrls.backlight_compensation
+                        label: scroller.tr("camera.image.backlight", null, "Compensation contre-jour")
+                        valueText: String(Math.round(panel.st.backlight_compensation !== undefined ? panel.st.backlight_compensation : 0))
                         from: panel.ctrls.backlight_compensation ? panel.ctrls.backlight_compensation.min : 0
                         to: panel.ctrls.backlight_compensation ? panel.ctrls.backlight_compensation.max : 1
                         stepSize: panel.ctrls.backlight_compensation ? Math.max(1, panel.ctrls.backlight_compensation.step) : 1
                         value: panel.st.backlight_compensation !== undefined ? panel.st.backlight_compensation : 0
-                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "backlight_compensation", Math.round(value))
+                        onMovedValue: v => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "backlight_compensation", Math.round(v)) }
                     }
-                    Text {
-                        text: String(Math.round(panel.st.backlight_compensation !== undefined ? panel.st.backlight_compensation : 0))
-                        font.pixelSize: 12
-                        font.bold: true
-                        color: scroller.colors.text
-                        Layout.preferredWidth: 52
-                        horizontalAlignment: Text.AlignRight
-                        textFormat: Text.PlainText
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        visible: !!panel.ctrls.power_line_frequency
+                        spacing: 4
+                        Text {
+                            text: scroller.tr("camera.image.antiFlicker", null, "Anti-scintillement")
+                            font.pixelSize: 12
+                            color: scroller.colors.muted
+                            textFormat: Text.PlainText
+                        }
+                        Studio.StudioComboBox {
+                            Layout.fillWidth: true
+                            popupZoom: scroller.zoom
+                            model: [
+                                scroller.tr("camera.image.flickerOff", null, "Désactivé"),
+                                "50 Hz",
+                                "60 Hz"
+                            ]
+                            currentIndex: Math.max(0, Math.min(2, Number(panel.st.power_line_frequency !== undefined ? panel.st.power_line_frequency : 1)))
+                            onActivated: idx => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "power_line_frequency", idx) }
+                        }
                     }
                 }
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!panel.ctrls.power_line_frequency
-                    spacing: 8
-                    Text {
-                        text: scroller.tr("camera.image.antiFlicker", null, "Anti-scintillement")
-                        font.pixelSize: 12
-                        color: scroller.colors.muted
-                        Layout.preferredWidth: 150
-                        textFormat: Text.PlainText
+
+                // Card 3: Color & White Balance
+                CameraGroupCard {
+                    animateLayout: imageGrid.animateLayout
+                    visible: !!(panel.ctrls.wb_auto || panel.ctrls.wb_temp || panel.ctrls.brightness || panel.ctrls.contrast || panel.ctrls.saturation)
+                    title: scroller.tr("camera.group.colorWhiteBalance", null, "Couleurs & Blancs")
+
+                    CompactSwitchRow {
+                        visible: !!panel.ctrls.wb_auto
+                        label: scroller.tr("camera.image.wbAuto", null, "Balance des blancs auto")
+                        checked: !!panel.st.wb_auto
+                        onToggled: nextChecked => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "wb_auto", nextChecked) }
                     }
-                    Studio.StudioComboBox {
-                        Layout.fillWidth: true
-                        popupZoom: scroller.zoom
-                        model: [
-                            scroller.tr("camera.image.flickerOff", null, "Désactivé"),
-                            "50 Hz",
-                            "60 Hz"
-                        ]
-                        currentIndex: Math.max(0, Math.min(2, Number(panel.st.power_line_frequency !== undefined ? panel.st.power_line_frequency : 1)))
-                        onActivated: idx => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "power_line_frequency", idx) }
+                    CompactSliderRow {
+                        visible: !!panel.ctrls.wb_temp
+                        label: scroller.tr("camera.image.wbTemp", null, "Température (K)")
+                        valueText: String(Math.round(panel.st.wb_temp !== undefined ? panel.st.wb_temp : 4500)) + " K"
+                        from: panel.ctrls.wb_temp ? panel.ctrls.wb_temp.min : 2000
+                        to: panel.ctrls.wb_temp ? panel.ctrls.wb_temp.max : 10000
+                        stepSize: panel.ctrls.wb_temp ? Math.max(1, panel.ctrls.wb_temp.step) : 100
+                        value: panel.st.wb_temp !== undefined ? panel.st.wb_temp : (panel.ctrls.wb_temp ? panel.ctrls.wb_temp.value : 4500)
+                        onMovedValue: v => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "wb_temp", Math.round(v)) }
+                    }
+                    CompactSliderRow {
+                        visible: !!panel.ctrls.brightness
+                        label: scroller.tr("camera.image.brightness", null, "Luminosité")
+                        valueText: String(Math.round(panel.st.brightness !== undefined ? panel.st.brightness : 0))
+                        from: panel.ctrls.brightness ? panel.ctrls.brightness.min : 0
+                        to: panel.ctrls.brightness ? panel.ctrls.brightness.max : 100
+                        stepSize: panel.ctrls.brightness ? Math.max(1, panel.ctrls.brightness.step) : 1
+                        value: panel.st.brightness !== undefined ? panel.st.brightness : (panel.ctrls.brightness ? panel.ctrls.brightness.value : 0)
+                        onMovedValue: v => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "brightness", Math.round(v)) }
+                    }
+                    CompactSliderRow {
+                        visible: !!panel.ctrls.contrast
+                        label: scroller.tr("camera.image.contrast", null, "Contraste")
+                        valueText: String(Math.round(panel.st.contrast !== undefined ? panel.st.contrast : 0))
+                        from: panel.ctrls.contrast ? panel.ctrls.contrast.min : 0
+                        to: panel.ctrls.contrast ? panel.ctrls.contrast.max : 100
+                        stepSize: panel.ctrls.contrast ? Math.max(1, panel.ctrls.contrast.step) : 1
+                        value: panel.st.contrast !== undefined ? panel.st.contrast : (panel.ctrls.contrast ? panel.ctrls.contrast.value : 0)
+                        onMovedValue: v => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "contrast", Math.round(v)) }
+                    }
+                    CompactSliderRow {
+                        visible: !!panel.ctrls.saturation
+                        label: scroller.tr("camera.image.saturation", null, "Saturation")
+                        valueText: String(Math.round(panel.st.saturation !== undefined ? panel.st.saturation : 0))
+                        from: panel.ctrls.saturation ? panel.ctrls.saturation.min : 0
+                        to: panel.ctrls.saturation ? panel.ctrls.saturation.max : 100
+                        stepSize: panel.ctrls.saturation ? Math.max(1, panel.ctrls.saturation.step) : 1
+                        value: panel.st.saturation !== undefined ? panel.st.saturation : (panel.ctrls.saturation ? panel.ctrls.saturation.value : 0)
+                        onMovedValue: v => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "saturation", Math.round(v)) }
                     }
                 }
             }
