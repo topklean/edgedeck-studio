@@ -1483,14 +1483,6 @@ StudioSection {
                                     RowLayout {
                                         Layout.fillWidth: true
                                         spacing: 6
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: listPanel.trn("studio.pages.widgetCount", pageRow.widgetCount, null, pageRow.widgetCount + " widget", pageRow.widgetCount + " widgets")
-                                            font.pixelSize: 11
-                                            color: pageButton.selected ? listPanel.editorColors.accentText : listPanel.editorColors.muted
-                                            elide: Text.ElideRight
-                                            textFormat: Text.PlainText
-                                        }
                                         Rectangle {
                                             id: subDecksTogglePill
                                             objectName: "pageSubDecksToggle_" + pageRow.pid
@@ -1560,6 +1552,14 @@ StudioSection {
                                                     ? listPanel.tr("studio.pages.showVirtualDecks", null, "Afficher les Stream Decks virtuels")
                                                     : listPanel.tr("studio.pages.hideVirtualDecks", null, "Masquer les Stream Decks virtuels")
                                             }
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: listPanel.trn("studio.pages.widgetCount", pageRow.widgetCount, null, pageRow.widgetCount + " widget", pageRow.widgetCount + " widgets")
+                                            font.pixelSize: 11
+                                            color: pageButton.selected ? listPanel.editorColors.accentText : listPanel.editorColors.muted
+                                            elide: Text.ElideRight
+                                            textFormat: Text.PlainText
                                         }
                                     }
                                 }
