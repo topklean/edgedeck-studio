@@ -2,6 +2,7 @@
 
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -334,7 +335,15 @@ QString NativeMusicLibrary::activeProfileDir() const {
 }
 
 QString NativeMusicLibrary::playlistsDir() const {
-    return activeProfileDir() + QStringLiteral("/music-playlists");
+    const QString pDir = activeProfileDir();
+    if (QDir(pDir + QStringLiteral("/playlists")).exists() || QFileInfo::exists(pDir + QStringLiteral("/music-library.json"))) {
+        return pDir + QStringLiteral("/playlists");
+    }
+    const QString root = configRootDir();
+    if (QDir(root + QStringLiteral("/playlists")).exists() || QFileInfo::exists(root + QStringLiteral("/music-library.json"))) {
+        return root + QStringLiteral("/playlists");
+    }
+    return pDir + QStringLiteral("/playlists");
 }
 
 QString NativeMusicLibrary::defaultMusicDir() const {
@@ -371,7 +380,8 @@ bool NativeMusicLibrary::ensureDbOpen() {
 void NativeMusicLibrary::dispatchAsync(int reqId, const QString &cmd, const QStringList &args, const QVariant &payload) {
     QThread *t = QThread::create([this, reqId, cmd, args, payload]() {
         const QVariantMap res = executeCommand(cmd, args, payload);
-        emit responseReady(reqId, res);
+        const QString json = QString::fromUtf8(QJsonDocument::fromVariant(res).toJson(QJsonDocument::Compact));
+        emit responseReady(reqId, json);
     });
     connect(t, &QThread::finished, t, &QObject::deleteLater);
     t->start();
@@ -380,11 +390,11 @@ void NativeMusicLibrary::dispatchAsync(int reqId, const QString &cmd, const QStr
 QVariantMap NativeMusicLibrary::executeCommand(const QString &cmd, const QStringList &args, const QVariant &payload) {
 #ifdef EDGEDECK_HAS_SQLITE3
     QMutexLocker locker(&m_dbMutex);
+    const QString baseCfgDir = QFileInfo(playlistsDir()).dir().absolutePath();
     if (cmd == QStringLiteral("save-state")) {
         const QJsonObject obj = QJsonObject::fromVariantMap(payload.toMap());
-        const QString pDir = playlistsDir();
-        QDir().mkpath(pDir);
-        const QString target = pDir + QStringLiteral("/.music-state.json");
+        QDir().mkpath(baseCfgDir);
+        const QString target = baseCfgDir + QStringLiteral("/music-state.json");
         const QString tmp = target + QStringLiteral(".tmp");
         QFile f(tmp);
         if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -426,7 +436,7 @@ QVariantMap NativeMusicLibrary::executeCommand(const QString &cmd, const QString
     if (cmd == QStringLiteral("record-play")) {
         const QString trackPath = pa.rest.isEmpty() ? QString() : pa.rest.first().trimmed();
         if (!trackPath.isEmpty()) {
-            const QString histPath = playlistsDir() + QStringLiteral("/.music-history.json");
+            const QString histPath = baseCfgDir + QStringLiteral("/music-history.json");
             QJsonObject obj = readJsonFile(histPath);
             QJsonArray recent = obj.value(QStringLiteral("recent")).toArray();
             QJsonArray nextRecent;
@@ -439,7 +449,7 @@ QVariantMap NativeMusicLibrary::executeCommand(const QString &cmd, const QString
             counts.insert(trackPath, counts.value(trackPath).toInt(0) + 1);
             obj.insert(QStringLiteral("recent"), nextRecent);
             obj.insert(QStringLiteral("counts"), counts);
-            QDir().mkpath(playlistsDir());
+            QDir().mkpath(baseCfgDir);
             QFile f(histPath + QStringLiteral(".tmp"));
             if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
                 f.write(QJsonDocument(obj).toJson(QJsonDocument::Compact));
@@ -877,7 +887,7 @@ QVariantMap NativeMusicLibrary::executeCommand(const QString &cmd, const QString
         } else if (plId == QStringLiteral("__smart_recent__")) {
             name = QStringLiteral("Récemment écoutés");
             isSmart = true;
-            const QJsonObject hist = readJsonFile(pDir + QStringLiteral("/.music-history.json"));
+            const QJsonObject hist = readJsonFile(baseCfgDir + QStringLiteral("/music-history.json"));
             QStringList paths;
             for (const QJsonValue &v : hist.value(QStringLiteral("recent")).toArray()) {
                 if (!v.toString().isEmpty()) paths.append(v.toString());
@@ -886,7 +896,7 @@ QVariantMap NativeMusicLibrary::executeCommand(const QString &cmd, const QString
         } else if (plId == QStringLiteral("__smart_most_played__")) {
             name = QStringLiteral("Les plus joués");
             isSmart = true;
-            const QJsonObject hist = readJsonFile(pDir + QStringLiteral("/.music-history.json"));
+            const QJsonObject hist = readJsonFile(baseCfgDir + QStringLiteral("/music-history.json"));
             const QJsonObject counts = hist.value(QStringLiteral("counts")).toObject();
             QList<QPair<int, QString>> pairs;
             for (auto it = counts.begin(); it != counts.end(); ++it) {
@@ -926,17 +936,17 @@ QVariantMap NativeMusicLibrary::executeCommand(const QString &cmd, const QString
     if (cmd == QStringLiteral("list")) {
         const QString folderArg = pa.rest.size() > 0 ? pa.rest.at(0) : QString();
         const QString pDir = playlistsDir();
-        const QJsonObject libCfgObj = readJsonFile(pDir + QStringLiteral("/.music-library-config.json"));
+        const QJsonObject libCfgObj = readJsonFile(baseCfgDir + QStringLiteral("/music-library.json"));
         QVariantMap libCfg = libCfgObj.toVariantMap();
         QStringList sourceFolders;
-        if (!folderArg.trimmed().isEmpty() && QDir(folderArg.trimmed()).exists()) {
-            sourceFolders.append(folderArg.trimmed());
-        }
-        for (const QJsonValue &v : libCfgObj.value(QStringLiteral("extraFolders")).toArray()) {
+        for (const QJsonValue &v : libCfgObj.value(QStringLiteral("folders")).toArray()) {
             const QString s = v.toString().trimmed();
             if (!s.isEmpty() && !sourceFolders.contains(s) && QDir(s).exists()) sourceFolders.append(s);
         }
-        if (sourceFolders.isEmpty() && QDir(defaultMusicDir()).exists()) {
+        if (!folderArg.trimmed().isEmpty() && !sourceFolders.contains(folderArg.trimmed()) && QDir(folderArg.trimmed()).exists()) {
+            sourceFolders.append(folderArg.trimmed());
+        }
+        if (sourceFolders.isEmpty() && libCfgObj.value(QStringLiteral("useDefaultMusicDir")).toBool(true) && QDir(defaultMusicDir()).exists()) {
             sourceFolders.append(defaultMusicDir());
         }
         const QString folder = sourceFolders.isEmpty() ? QString() : sourceFolders.first();
@@ -1025,7 +1035,7 @@ QVariantMap NativeMusicLibrary::executeCommand(const QString &cmd, const QString
             }
         }
 
-        const QJsonObject hist = readJsonFile(pDir + QStringLiteral("/.music-history.json"));
+        const QJsonObject hist = readJsonFile(baseCfgDir + QStringLiteral("/music-history.json"));
         const int recentCnt = hist.value(QStringLiteral("recent")).toArray().size();
         const int mostCnt = hist.value(QStringLiteral("counts")).toObject().size();
         playlists.append(QVariantMap{
@@ -1070,8 +1080,9 @@ QVariantMap NativeMusicLibrary::executeCommand(const QString &cmd, const QString
         });
 
         // Session state with hydrated queue & track
-        QJsonObject sessObj = readJsonFile(pDir + QStringLiteral("/.music-state.json"));
+        QJsonObject sessObj = readJsonFile(baseCfgDir + QStringLiteral("/music-state.json"));
         if (sessObj.isEmpty()) sessObj = readJsonFile(configRootDir() + QStringLiteral("/music-state.json"));
+        qInfo() << "[EdgeDeck Music SQLite] list: tracks=" << totalCount << "playlists=" << playlists.size() << "cfgDir=" << baseCfgDir << "folders=" << sourceFolders;
         QVariantMap session = sessObj.toVariantMap();
         QStringList queuePaths;
         for (const QJsonValue &v : sessObj.value(QStringLiteral("queuePaths")).toArray()) {

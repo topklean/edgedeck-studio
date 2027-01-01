@@ -228,12 +228,16 @@ Item {
         target: Quickshell
         enabled: client.useNativeSql
         ignoreUnknownSignals: true
-        function onMusicResponse(reqId, result) {
+        function onMusicResponse(reqId, resultJson) {
             const entry = client._nativePending[reqId]
             if (!entry) return
             delete client._nativePending[reqId]
             if (entry.tag && client._latestByTag[entry.tag] !== reqId) return
-            if (entry.cb) entry.cb(result || { ok: false, error: "empty-native-result" })
+            if (entry.cb) {
+                let parsed = null
+                try { parsed = JSON.parse(String(resultJson || "{}")) } catch (_) {}
+                entry.cb(parsed || { ok: false, error: "invalid-native-json" })
+            }
         }
     }
 

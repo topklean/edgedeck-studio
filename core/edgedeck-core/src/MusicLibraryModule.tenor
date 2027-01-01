@@ -33,9 +33,9 @@ public final class MusicLibraryModule {
         try {
             Path target = None;
             if (activeProfileDir != None and (not activeProfileDir.trim().isEmpty())) {
-                Path plDir = Path.of(activeProfileDir.trim()).resolve("music-playlists");
-                if (Files.exists(plDir) and Files.isDirectory(plDir)) {
-                    target = plDir.resolve(".music-state.json");
+                Path pDir = Path.of(activeProfileDir.trim());
+                if (Files.exists(pDir) and Files.isDirectory(pDir)) {
+                    target = pDir.resolve("music-state.json");
                 }
             }
             if (target == None and this.configDir != None) {

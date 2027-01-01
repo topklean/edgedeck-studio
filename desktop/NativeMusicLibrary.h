@@ -22,7 +22,7 @@ public:
     void dispatchAsync(int reqId, const QString &cmd, const QStringList &args, const QVariant &payload);
 
 signals:
-    void responseReady(int reqId, const QVariantMap &result);
+    void responseReady(int reqId, const QString &resultJson);
 
 private:
     QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QVariant &payload);

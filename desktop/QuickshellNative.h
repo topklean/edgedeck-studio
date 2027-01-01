@@ -101,7 +101,7 @@ signals:
     void streamDeckDialTurn(const QString &serial, int dialIndex, int delta);
     void streamDeckDialPress(const QString &serial, int dialIndex, bool pressed);
     void streamDeckTouchEvent(const QString &serial, const QString &eventType, int x, int y, int x2, int y2);
-    void musicResponse(int reqId, const QVariantMap &result);
+    void musicResponse(int reqId, const QString &resultJson);
 
 private:
     void refreshScreens();
