@@ -577,72 +577,6 @@ Item {
                 anchors.margins: 10
                 spacing: 10
 
-                Text {
-                    Layout.fillWidth: true
-                    text: page.tr("devices.quickActionsHeading", null, "ACTIONS RAPIDES")
-                    color: page.colors.muted
-                    font.pixelSize: 11
-                    font.bold: true
-                    Layout.leftMargin: 2
-                }
-
-                RowLayout {
-                    id: quickActionsBar
-                    objectName: "devicesQuickActionsBar"
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    QuickActionButton {
-                        objectName: "scanDevices"
-                        iconFile: "scan.svg"
-                        highlighted: page.scanAvailable && !page.probeBusy && !page.probeResult
-                        enabled: page.scanAvailable && !page.probeBusy
-                        tip: page.probeBusy ? page.tr("devices.scanBusy", null, "Opération en cours…")
-                            : page.probeResult ? page.tr("devices.scanRescan", null, "Relancer le scan détaillé")
-                            : page.tr("devices.scanRun", null, "Scanner tous les périphériques")
-                        onClicked: {
-                            page.requestScan()
-                            if (typeof page.sdRescanReal === "function") page.sdRescanReal()
-                            if (typeof page.camRescanReal === "function") page.camRescanReal()
-                        }
-                    }
-                    QuickActionButton {
-                        objectName: "quickPreferredMode"
-                        iconFile: "preferred-mode.svg"
-                        enabled: page.canApplyPreferredMode
-                        tip: page.preferredModeObj
-                            ? page.tr("devices.preferredModeTip", { mode: Devices.modeLabel(page.preferredModeObj, page.i18n) }, "Appliquer le mode préféré (" + Devices.modeLabel(page.preferredModeObj, page.i18n) + ") · confirmation 20 s")
-                            : page.tr("devices.preferredModeUnavailable", null, "Mode natif préféré indisponible")
-                        onClicked: if (page.preferredModeObj) page.setMode(page.preferredModeObj.id)
-                    }
-                    QuickActionButton {
-                        objectName: "quickRotateNext"
-                        iconFile: "rotate-cw.svg"
-                        enabled: page.canQuickRotate
-                        tip: page.canQuickRotate
-                            ? page.tr("devices.rotateNextTip", null, "Pivoter l’écran de +90° (confirmation 20 s)")
-                            : page.tr("devices.rotateUnavailable", null, "Rotation rapide indisponible")
-                        onClicked: if (page.nextRotationAngle !== null) page.setRotation(page.nextRotationAngle)
-                    }
-                    QuickActionButton {
-                        objectName: "quickResetDrafts"
-                        iconFile: "reset-drafts.svg"
-                        activeHighlight: page.hasPendingDrafts
-                        enabled: page.enabled && page.hasPendingDrafts
-                        tip: page.hasPendingDrafts
-                            ? page.tr("devices.resetDraftsTip", null, "Rétablir les réglages brouillon non appliqués")
-                            : page.tr("devices.noDraftsTip", null, "Aucun brouillon en attente")
-                        onClicked: page.resetDrafts()
-                    }
-                    QuickActionButton {
-                        objectName: "quickToggleFold"
-                        iconFile: page.allSectionsOpen ? "collapse-all.svg" : "expand-all.svg"
-                        enabled: page.enabled
-                        tip: page.allSectionsOpen ? page.tr("devices.collapseAll", null, "Tout replier") : page.tr("devices.expandAll", null, "Tout déplier")
-                        onClicked: page.toggleAllSections()
-                    }
-                }
-
                 ScrollView {
                     id: devicesListScroll
                     objectName: "devicesLeftListScroll"
@@ -1104,6 +1038,22 @@ Item {
 
                 SectionRule {}
 
+                Studio.StudioButton {
+                    objectName: "scanDevices"
+                    Layout.fillWidth: true
+                    Layout.minimumHeight: 44
+                    text: page.probeBusy
+                        ? page.tr("devices.scanBusy", null, "Scan en cours…")
+                        : page.tr("devices.scanAllButton", null, "Scanner tous les périphériques")
+                    highlighted: page.scanAvailable && !page.probeBusy && !page.probeResult
+                    enabled: page.scanAvailable && !page.probeBusy
+                    onClicked: {
+                        page.requestScan()
+                        if (typeof page.sdRescanReal === "function") page.sdRescanReal()
+                        if (typeof page.camRescanReal === "function") page.camRescanReal()
+                    }
+                }
+
                 // Compact live status footer in left rail
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -1318,20 +1268,19 @@ Item {
                 }
             }
 
-            // Option A: pill sub-tabs bar for Display details
+            // Option A: natural-width pill sub-tabs + compact Edge quick actions (wraps cleanly on narrow widths)
             Rectangle {
                 objectName: "displaySubTabsBar"
                 Layout.fillWidth: true
-                implicitHeight: displayTabsRow.implicitHeight + 12
+                implicitHeight: displayTabsFlow.implicitHeight + 12
                 radius: 10
                 color: page.colors.panel
                 border.width: 1
                 border.color: page.colors.border
 
-                RowLayout {
-                    id: displayTabsRow
-                    anchors.fill: parent
-                    anchors.margins: 6
+                Flow {
+                    id: displayTabsFlow
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6 }
                     spacing: 6
 
                     Repeater {
@@ -1349,8 +1298,9 @@ Item {
                         delegate: Studio.StudioButton {
                             required property var modelData
                             objectName: "displaySubTab_" + modelData.key
-                            Layout.fillWidth: true
-                            implicitHeight: 34
+                            leftPadding: 14
+                            rightPadding: 14
+                            height: 44
                             text: modelData.label
                             highlighted: page.displaySubTab === modelData.key
                             onClicked: {
@@ -1363,6 +1313,58 @@ Item {
                                     page.requestScan()
                                 }
                             }
+                        }
+                    }
+
+                    // Compact Edge quick actions (never clipped even on narrow windows)
+                    Row {
+                        id: quickActionsBar
+                        objectName: "devicesQuickActionsBar"
+                        visible: page.selectedIsEdge
+                        spacing: 4
+
+                        QuickActionButton {
+                            objectName: "quickPreferredMode"
+                            width: 44
+                            height: 44
+                            iconFile: "preferred-mode.svg"
+                            enabled: page.canApplyPreferredMode
+                            tip: page.preferredModeObj
+                                ? page.tr("devices.preferredModeTip", { mode: Devices.modeLabel(page.preferredModeObj, page.i18n) }, "Appliquer le mode préféré (" + Devices.modeLabel(page.preferredModeObj, page.i18n) + ") · confirmation 20 s")
+                                : page.tr("devices.preferredModeUnavailable", null, "Mode natif préféré indisponible")
+                            onClicked: if (page.preferredModeObj) page.setMode(page.preferredModeObj.id)
+                        }
+                        QuickActionButton {
+                            objectName: "quickRotateNext"
+                            width: 44
+                            height: 44
+                            iconFile: "rotate-cw.svg"
+                            enabled: page.canQuickRotate
+                            tip: page.canQuickRotate
+                                ? page.tr("devices.rotateNextTip", null, "Pivoter l’écran de +90° (confirmation 20 s)")
+                                : page.tr("devices.rotateUnavailable", null, "Rotation rapide indisponible")
+                            onClicked: if (page.nextRotationAngle !== null) page.setRotation(page.nextRotationAngle)
+                        }
+                        QuickActionButton {
+                            objectName: "quickResetDrafts"
+                            width: 44
+                            height: 44
+                            iconFile: "reset-drafts.svg"
+                            activeHighlight: page.hasPendingDrafts
+                            enabled: page.enabled && page.hasPendingDrafts
+                            tip: page.hasPendingDrafts
+                                ? page.tr("devices.resetDraftsTip", null, "Rétablir les réglages brouillon non appliqués")
+                                : page.tr("devices.noDraftsTip", null, "Aucun brouillon en attente")
+                            onClicked: page.resetDrafts()
+                        }
+                        QuickActionButton {
+                            objectName: "quickToggleFold"
+                            width: 44
+                            height: 44
+                            iconFile: page.allSectionsOpen ? "collapse-all.svg" : "expand-all.svg"
+                            enabled: page.enabled
+                            tip: page.allSectionsOpen ? page.tr("devices.collapseAll", null, "Tout replier") : page.tr("devices.expandAll", null, "Tout déplier")
+                            onClicked: page.toggleAllSections()
                         }
                     }
                 }
@@ -1568,7 +1570,7 @@ Item {
                                 }
                             }
 
-                            RowLayout {
+                            Flow {
                                 Layout.fillWidth: true
                                 spacing: 6
                                 Repeater {
@@ -1576,8 +1578,8 @@ Item {
                                     delegate: Studio.StudioButton {
                                         required property int modelData
                                         objectName: "deckZoomBtn_" + modelData
-                                        Layout.fillWidth: true
-                                        Layout.minimumHeight: 44
+                                        width: 74
+                                        height: 44
                                         font.pixelSize: 13
                                         text: modelData + " %"
                                         highlighted: page.selectedDisplayZoom === modelData
@@ -1594,6 +1596,7 @@ Item {
                                     id: deckZoomSlider
                                     objectName: "deckZoomSlider"
                                     Layout.fillWidth: true
+                                    Layout.maximumWidth: 420
                                     Layout.minimumHeight: 44
                                     from: Devices.DISPLAY_ZOOM_MIN
                                     to: Devices.DISPLAY_ZOOM_MAX
@@ -1615,6 +1618,7 @@ Item {
                                              && page.selectedScreenRow.deck.status === "resolved" && page.hasDisplayZoomDraft
                                     onClicked: page.applyDisplayZoom(page.draftDisplayZoom)
                                 }
+                                Item { Layout.fillWidth: true }
                             }
 
                             Text {

@@ -747,6 +747,7 @@ var data = {
   "devices.deckDisabledBanner": "Deck mode disabled on this display — hidden from Pages and widgets.",
   "devices.enableDeckBtn": "Enable Deck",
   "devices.reenableBtn": "Re-enable",
+  "devices.scanAllButton": "Scan all devices",
   "devices.sectionDeckProfilePrefix": "Profile “{name}” · ",
   "devices.sectionDeckSubtitle": "independent activation for this display (multiple Decks can run in parallel)",
   "devices.deckActiveBadge": "Deck active",

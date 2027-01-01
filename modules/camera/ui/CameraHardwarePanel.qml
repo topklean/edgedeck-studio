@@ -265,7 +265,9 @@ Flickable {
                     delegate: Studio.StudioButton {
                         required property var modelData
                         objectName: "cameraSubTab_" + modelData.key
-                        Layout.fillWidth: true
+                        Layout.fillWidth: false
+                        leftPadding: 14
+                        rightPadding: 14
                         implicitHeight: 34
                         text: modelData.label
                         enabled: !modelData.needOnline || (panel.isOnline && panel.isEnabled)
@@ -273,6 +275,7 @@ Flickable {
                         onClicked: scroller.cameraSubTab = modelData.key
                     }
                 }
+                Item { Layout.fillWidth: true }
             }
         }
 
@@ -674,7 +677,8 @@ Flickable {
                     Layout.fillWidth: true
                     spacing: 10
                     Studio.StudioButton {
-                        Layout.fillWidth: true
+                        Layout.fillWidth: false
+                        Layout.minimumWidth: 165
                         text: panel.st.tracking
                             ? scroller.tr("camera.tracking.active", null, "Suivi IA : ACTIF")
                             : scroller.tr("camera.tracking.inactive", null, "Suivi IA : Inactif")
@@ -683,7 +687,8 @@ Flickable {
                         onClicked: if (panel.cam) scroller.toggleTrackingRequested(panel.cam.id)
                     }
                     Studio.StudioButton {
-                        Layout.fillWidth: true
+                        Layout.fillWidth: false
+                        Layout.minimumWidth: 165
                         text: panel.st.privacy
                             ? scroller.tr("camera.privacy.active", null, "Mode Privacy : ACTIF")
                             : scroller.tr("camera.privacy.inactive", null, "Mode Privacy : Inactif")
@@ -691,6 +696,7 @@ Flickable {
                         enabled: !!panel.caps.xuAvailable
                         onClicked: if (panel.cam) scroller.togglePrivacyRequested(panel.cam.id)
                     }
+                    Item { Layout.fillWidth: true }
                 }
 
                 // Framing & Smart Mode selectors
@@ -845,35 +851,41 @@ Flickable {
                 }
 
                 // Quick PTZ step buttons + readout
-                RowLayout {
+                Flow {
                     Layout.fillWidth: true
                     spacing: 6
                     Studio.StudioButton {
+                        implicitWidth: 92
                         text: scroller.tr("camera.ptz.panMinusBtn", null, "◀ Pan −")
                         enabled: !!panel.caps.pan
                         onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", -1)
                     }
                     Studio.StudioButton {
+                        implicitWidth: 92
                         text: scroller.tr("camera.ptz.panPlusBtn", null, "Pan + ▶")
                         enabled: !!panel.caps.pan
                         onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", 1)
                     }
                     Studio.StudioButton {
+                        implicitWidth: 92
                         text: scroller.tr("camera.ptz.tiltPlusBtn", null, "▲ Tilt +")
                         enabled: !!panel.caps.tilt
                         onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", 1)
                     }
                     Studio.StudioButton {
+                        implicitWidth: 92
                         text: scroller.tr("camera.ptz.tiltMinusBtn", null, "▼ Tilt −")
                         enabled: !!panel.caps.tilt
                         onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", -1)
                     }
                     Studio.StudioButton {
+                        implicitWidth: 92
                         text: scroller.tr("camera.ptz.zoomOut", null, "Zoom −")
                         enabled: !!panel.caps.zoom
                         onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", -1)
                     }
                     Studio.StudioButton {
+                        implicitWidth: 92
                         text: scroller.tr("camera.ptz.zoomIn", null, "Zoom +")
                         enabled: !!panel.caps.zoom
                         onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", 1)

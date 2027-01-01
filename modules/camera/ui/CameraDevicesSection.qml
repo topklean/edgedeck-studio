@@ -73,12 +73,6 @@ Rectangle {
                     textFormat: Text.PlainText
                 }
             }
-            Studio.StudioButton {
-                objectName: "cameraDevicesRescanBtn"
-                text: section.tr("camera.rescan", null, "Scanner")
-                implicitHeight: 26
-                onClicked: section.rescanRequested()
-            }
         }
 
         Rectangle {

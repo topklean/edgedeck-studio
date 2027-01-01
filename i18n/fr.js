@@ -747,6 +747,7 @@ var data = {
   "devices.deckDisabledBanner": "Mode Deck désactivé sur cet écran — masqué des Pages et widgets.",
   "devices.enableDeckBtn": "Activer le Deck",
   "devices.reenableBtn": "Réactiver",
+  "devices.scanAllButton": "Scanner tous les périphériques",
   "devices.sectionDeckProfilePrefix": "Profil « {name} » · ",
   "devices.sectionDeckSubtitle": "activation indépendante de cet écran (plusieurs Decks possibles en parallèle)",
   "devices.deckActiveBadge": "Deck actif",

@@ -77,12 +77,6 @@ Rectangle {
                     textFormat: Text.PlainText
                 }
             }
-            Studio.StudioButton {
-                objectName: "sdDevicesRescanBtn"
-                text: section.tr("streamdeck.rescan", null, "Scanner")
-                implicitHeight: 26
-                onClicked: section.rescanRequested()
-            }
         }
 
         Rectangle {

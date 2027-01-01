@@ -143,13 +143,16 @@ ColumnLayout {
                 delegate: Studio.StudioButton {
                     required property var modelData
                     objectName: "sdSubTab_" + modelData.key
-                    Layout.fillWidth: true
+                    Layout.fillWidth: false
+                    leftPadding: 14
+                    rightPadding: 14
                     implicitHeight: 34
                     text: modelData.label
                     highlighted: panel.sdSubTab === modelData.key
                     onClicked: panel.sdSubTab = modelData.key
                 }
             }
+            Item { Layout.fillWidth: true }
         }
     }
 
@@ -191,6 +194,7 @@ ColumnLayout {
                     id: nameField
                     objectName: "sdHardwareNameInput"
                     Layout.fillWidth: true
+                    Layout.maximumWidth: 420
                     implicitHeight: 34
                     font.pixelSize: 13
                     color: panel.colors.text
@@ -253,6 +257,7 @@ ColumnLayout {
                 Studio.StudioSlider {
                     objectName: "sdHardwareBrightnessSlider"
                     Layout.fillWidth: true
+                    Layout.maximumWidth: 420
                     from: 0
                     to: 100
                     stepSize: 5
