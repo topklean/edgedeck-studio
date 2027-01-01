@@ -588,6 +588,7 @@ Singleton {
         }
         _commitConfig(next)
         if (!nextEnabled) {
+            syncTimer.stop()
             _sendWorker({ type: "blank", serial: serial })
         } else {
             _sendWorker({ type: "set_brightness", serial: serial, brightness: next.devices[serial].brightness })
@@ -607,11 +608,15 @@ Singleton {
     function setDeviceBrightness(serial, brightness) {
         const clamped = SD.clampBrightness(brightness)
         const next = SD.cloneConfig(config)
+        let isEnabled = true
         if (next.devices[serial]) {
             next.devices[serial].brightness = clamped
+            isEnabled = next.devices[serial].enabled !== false
             _commitConfig(next)
         }
-        _sendWorker({ type: "set_brightness", serial: serial, brightness: clamped })
+        if (isEnabled && !_sleepingBySerial[serial]) {
+            _sendWorker({ type: "set_brightness", serial: serial, brightness: clamped })
+        }
         return true
     }
 

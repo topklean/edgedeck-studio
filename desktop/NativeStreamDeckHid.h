@@ -50,6 +50,9 @@ private:
     struct PendingDeviceWork {
         bool hasReset = false;
         bool hasBlank = false;
+        int blankKeyCount = 0;
+        QByteArray blankKeyJpeg;
+        QByteArray blankStripJpeg;
         bool hasBrightness = false;
         int brightness = 75;
         std::map<int, QByteArray> rawKeyJpegs;
@@ -71,7 +74,7 @@ private:
     void drainPendingWork();
     bool applyBrightnessSync(const QString &serial, int percent);
     bool applyResetSync(const QString &serial);
-    bool applyBlankSync(const QString &serial);
+    bool applyBlankSync(const QString &serial, const PendingDeviceWork &work);
     bool writeKeyJpegToSerial(const QString &serial, int keyIndex, const QByteArray &jpegBytes);
     bool writeTouchstripJpegToSerial(const QString &serial, const QByteArray &jpegBytes, int width, int height);
     void invalidateCacheForSerial(const QString &serial);

@@ -73,6 +73,13 @@ Rectangle {
                     textFormat: Text.PlainText
                 }
             }
+            Studio.StudioButton {
+                objectName: "camSectionRescanBtn"
+                text: section.tr("streamdeck.rescan", null, "Scanner")
+                implicitHeight: 24
+                font.pixelSize: 11
+                onClicked: section.rescanRequested()
+            }
         }
 
         Rectangle {

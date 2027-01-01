@@ -661,7 +661,7 @@ void NativeStreamDeckHid::drainPendingWork() {
         const QString &serial = kv.first;
         const PendingDeviceWork &work = kv.second;
         if (work.hasBlank) {
-            applyBlankSync(serial);
+            applyBlankSync(serial, work);
             continue;
         }
         if (work.hasReset) {
@@ -700,10 +700,13 @@ bool NativeStreamDeckHid::applyBrightnessSync(const QString &serial, int percent
         }
         if (res < 0) {
             qWarning() << "[EdgeDeck HID] setBrightness échec" << serial << "pct=" << int(clamped)
-                       << "err=" << hidErrorString(it->second.handle);
+                       << "res=" << res << "err=" << hidErrorString(it->second.handle);
+        } else {
+            qInfo() << "[EdgeDeck HID] setBrightness" << serial << "pct=" << int(clamped) << "res=" << res;
         }
         return res >= 0;
     }
+    qWarning() << "[EdgeDeck HID] setBrightness ignoré (appareil non ouvert):" << serial << "pct=" << int(clamped);
     return false;
 #else
     Q_UNUSED(serial);
@@ -741,51 +744,43 @@ bool NativeStreamDeckHid::applyResetSync(const QString &serial) {
 #endif
 }
 
-bool NativeStreamDeckHid::applyBlankSync(const QString &serial) {
+bool NativeStreamDeckHid::applyBlankSync(const QString &serial, const PendingDeviceWork &work) {
 #ifdef EDGEDECK_HAS_HIDAPI
     if (!m_initialized) return false;
-    // Generate solid black JPEG tiles once and paint all keys + touchstrip black, plus brightness=0.
-    // This guarantees a truly dark screen even on firmwares where brightness=0 alone leaves backlight/logo on.
-    int keyCount = 0;
-    int keyPx = 96;
+    int keyCount = work.blankKeyCount;
     bool gen2 = true;
-    bool hasTouchstrip = false;
+    bool hasTouchstrip = !work.blankStripJpeg.isEmpty();
     {
         QMutexLocker locker(&m_devMutex);
         auto it = g_openDevices.find(serial);
-        if (it == g_openDevices.end() || !it->second.handle) return false;
+        if (it == g_openDevices.end() || !it->second.handle) {
+            qWarning() << "[EdgeDeck HID] blankDevice ignoré (appareil non ouvert):" << serial;
+            return false;
+        }
         if (it->second.info) {
-            keyCount = it->second.info->cols * it->second.info->rows;
-            keyPx = it->second.info->keyPx;
+            if (keyCount <= 0) keyCount = it->second.info->cols * it->second.info->rows;
             gen2 = it->second.info->gen2;
-            hasTouchstrip = it->second.info->hasTouchstrip;
+            hasTouchstrip = hasTouchstrip && it->second.info->hasTouchstrip;
         }
     }
-    if (gen2 && keyCount > 0) {
-        QImage blackKey(keyPx, keyPx, QImage::Format_RGB32);
-        blackKey.fill(Qt::black);
-        QByteArray keyJpeg;
-        QBuffer kb(&keyJpeg);
-        kb.open(QIODevice::WriteOnly);
-        if (blackKey.save(&kb, "JPEG", 80)) {
-            for (int k = 0; k < keyCount; ++k) {
-                writeKeyJpegToSerial(serial, k, keyJpeg);
-            }
+    int keysOk = 0;
+    if (gen2 && keyCount > 0 && !work.blankKeyJpeg.isEmpty()) {
+        for (int k = 0; k < keyCount; ++k) {
+            if (writeKeyJpegToSerial(serial, k, work.blankKeyJpeg)) ++keysOk;
         }
     }
-    if (hasTouchstrip) {
-        QImage blackStrip(800, 100, QImage::Format_RGB32);
-        blackStrip.fill(Qt::black);
-        QByteArray stripJpeg;
-        QBuffer sb(&stripJpeg);
-        sb.open(QIODevice::WriteOnly);
-        if (blackStrip.save(&sb, "JPEG", 80)) {
-            writeTouchstripJpegToSerial(serial, stripJpeg, 800, 100);
-        }
+    bool stripOk = false;
+    if (hasTouchstrip && !work.blankStripJpeg.isEmpty()) {
+        stripOk = writeTouchstripJpegToSerial(serial, work.blankStripJpeg, 800, 100);
     }
-    return applyBrightnessSync(serial, 0);
+    const bool brOk = applyBrightnessSync(serial, 0);
+    qInfo() << "[EdgeDeck HID] blankDevice" << serial
+            << "keys=" << keysOk << "/" << keyCount
+            << "strip=" << stripOk << "brightness0=" << brOk;
+    return brOk || keysOk > 0;
 #else
     Q_UNUSED(serial);
+    Q_UNUSED(work);
     return false;
 #endif
 }
@@ -827,10 +822,37 @@ bool NativeStreamDeckHid::resetDevice(const QString &serial) {
 bool NativeStreamDeckHid::blankDevice(const QString &serial) {
 #ifdef EDGEDECK_HAS_HIDAPI
     if (!m_initialized || serial.isEmpty()) return false;
+    CachedDeviceMeta meta;
+    {
+        QMutexLocker cmdLocker(&m_cmdMutex);
+        auto it = m_deviceMetaCache.constFind(serial);
+        if (it != m_deviceMetaCache.constEnd()) meta = *it;
+    }
+    // Pre-encode solid black key & touchstrip JPEGs on the caller (Qt GUI) thread,
+    // using the exact same QImage->JPEG path as setKeySpec/setTouchstripSpecs.
+    QByteArray blackKeyJpeg;
+    if (meta.gen2 && meta.keyCount > 0) {
+        QImage blackKey(meta.keyPx, meta.keyPx, QImage::Format_RGB32);
+        blackKey.fill(Qt::black);
+        QBuffer kb(&blackKeyJpeg);
+        kb.open(QIODevice::WriteOnly);
+        blackKey.save(&kb, "JPEG", 90);
+    }
+    QByteArray blackStripJpeg;
+    if (meta.hasTouchstrip) {
+        QImage blackStrip(800, 100, QImage::Format_RGB32);
+        blackStrip.fill(Qt::black);
+        QBuffer sb(&blackStripJpeg);
+        sb.open(QIODevice::WriteOnly);
+        blackStrip.save(&sb, "JPEG", 90);
+    }
     QMutexLocker cmdLocker(&m_cmdMutex);
     invalidateCacheForSerial(serial);
     PendingDeviceWork &w = m_pendingWork[serial];
     w.hasBlank = true;
+    w.blankKeyCount = meta.keyCount;
+    w.blankKeyJpeg = blackKeyJpeg;
+    w.blankStripJpeg = blackStripJpeg;
     w.hasReset = false;
     w.hasBrightness = false;
     w.rawKeyJpegs.clear();

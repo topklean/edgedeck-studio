@@ -243,6 +243,7 @@ FloatingWindow {
                                 win.service.editDisplayInStudio("sd:" + serial, 5, 3)
                             studioHeader.selectTabById("pages")
                         }
+                        confirmDelete: (target, onConfirm) => win.requestDeviceDeletion(target, onConfirm)
                     }
                 }
                 GlobalSettings {
@@ -601,6 +602,10 @@ FloatingWindow {
     }
     function requestCustomDeletion(target, onConfirm) {
         if (visible && pagesTab && !resetDialog.visible && !deletion.visible)
+            deletion.requestCustom(target, onConfirm)
+    }
+    function requestDeviceDeletion(target, onConfirm) {
+        if (visible && !resetDialog.visible && !deletion.visible)
             deletion.requestCustom(target, onConfirm)
     }
     function requestSelectionDeletion() {

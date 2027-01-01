@@ -300,14 +300,21 @@ ColumnLayout {
                     textFormat: Text.PlainText
                 }
                 Studio.StudioSlider {
+                    id: brightnessSlider
                     objectName: "sdHardwareBrightnessSlider"
                     Layout.fillWidth: true
                     Layout.maximumWidth: 420
                     from: 0
                     to: 100
                     stepSize: 5
-                    value: panel.device ? panel.device.brightness : 75
+                    enabled: !!panel.device && panel.device.enabled !== false
                     onMoved: if (panel.device) panel.brightnessChanged(panel.device.serial, Math.round(value))
+                }
+                Binding {
+                    target: brightnessSlider
+                    property: "value"
+                    value: panel.device ? panel.device.brightness : 75
+                    when: !brightnessSlider.pressed
                 }
             }
 

@@ -46,6 +46,7 @@ DevicesView {
     sdSetBrightnessReal: sdReady ? ((serial, b) => sdRuntime.setDeviceBrightness(serial, b)) : null
     sdSetEnabledReal: sdReady ? ((serial, en) => sdRuntime.setDeviceEnabled(serial, en)) : null
     sdOpenEditorReal: studioContext && typeof studioContext.openStreamDeckEditor === "function" ? studioContext.openStreamDeckEditor : null
+    confirmDeleteHandler: studioContext && typeof studioContext.confirmDelete === "function" ? studioContext.confirmDelete : null
 
     readonly property var camService: CameraPlugin.CameraService.instance
     readonly property bool camReady: !!camService && typeof camService.allCameras === "function"

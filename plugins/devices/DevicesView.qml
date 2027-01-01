@@ -36,6 +36,7 @@ Item {
     property var sdSetBrightnessReal: null
     property var sdSetEnabledReal: null
     property var sdOpenEditorReal: null
+    property var confirmDeleteHandler: null
     property var camerasList: []
     property var cameraWorkerStatus: ({ available: false, ready: false, error: "" })
     property string cameraLastError: ""
@@ -87,6 +88,56 @@ Item {
                 return camerasList[i]
         }
         return null
+    }
+    function confirmAndRun(target, actionFn) {
+        if (typeof actionFn !== "function") return
+        if (typeof page.confirmDeleteHandler === "function") {
+            page.confirmDeleteHandler(target, actionFn)
+        } else {
+            actionFn()
+        }
+    }
+    function requestRemoveVirtualStreamDeck(serial) {
+        if (!serial || typeof page.sdRemoveVirtualReal !== "function") return
+        const found = Array.isArray(page.streamDeckDevices) ? page.streamDeckDevices.find(d => d && d.serial === serial) : null
+        const label = found ? (found.label || found.name || serial) : serial
+        page.confirmAndRun({
+            kind: "device",
+            id: serial,
+            title: page.tr("devices.confirmDelete.sdVirtualTitle", null, "Supprimer ce Stream Deck virtuel ?"),
+            detail: page.tr("devices.confirmDelete.sdVirtualDetail", { name: label }, "Supprimer « " + label + " » ainsi que ses pages et touches configurées dans ce profil ?")
+        }, function() {
+            page.sdRemoveVirtualReal(serial)
+            if (page.selectedStreamDeckSerial === serial) page.selectedStreamDeckSerial = ""
+        })
+    }
+    function requestRemoveOfflineStreamDeck(serial) {
+        if (!serial || typeof page.sdRemoveOfflineReal !== "function") return
+        const found = Array.isArray(page.streamDeckDevices) ? page.streamDeckDevices.find(d => d && d.serial === serial) : null
+        const label = found ? (found.label || found.name || serial) : serial
+        page.confirmAndRun({
+            kind: "device",
+            id: serial,
+            title: page.tr("devices.confirmDelete.sdOfflineTitle", null, "Oublier ce Stream Deck hors ligne ?"),
+            detail: page.tr("devices.confirmDelete.sdOfflineDetail", { name: label, serial: serial }, "Retirer « " + label + " » (" + serial + ") ainsi que ses pages et touches de ce profil ? Rebrancher l'appareil ou cliquer sur Scanner le redétectera.")
+        }, function() {
+            page.sdRemoveOfflineReal(serial)
+            if (page.selectedStreamDeckSerial === serial) page.selectedStreamDeckSerial = ""
+        })
+    }
+    function requestRemoveOfflineCamera(cid) {
+        if (!cid || typeof page.camRemoveOfflineReal !== "function") return
+        const found = Array.isArray(page.camerasList) ? page.camerasList.find(c => c && c.id === cid) : null
+        const label = found ? (found.label || found.modelName || cid) : cid
+        page.confirmAndRun({
+            kind: "device",
+            id: cid,
+            title: page.tr("devices.confirmDelete.camOfflineTitle", null, "Oublier cette caméra hors ligne ?"),
+            detail: page.tr("devices.confirmDelete.camOfflineDetail", { name: label }, "Retirer « " + label + " » ainsi que ses presets enregistrés de ce profil ?")
+        }, function() {
+            page.camRemoveOfflineReal(cid)
+            if (page.selectedCameraId === cid) page.selectedCameraId = ""
+        })
     }
     readonly property var selectedStreamDeckDevice: {
         if (!selectedStreamDeckSerial || !Array.isArray(streamDeckDevices)) return null
@@ -641,6 +692,16 @@ Item {
                                             textFormat: Text.PlainText
                                         }
                                     }
+                                    Studio.StudioButton {
+                                        objectName: "displaysSectionRescanBtn"
+                                        text: page.probeBusy
+                                            ? page.tr("devices.scanBusyShort", null, "…")
+                                            : page.tr("streamdeck.rescan", null, "Scanner")
+                                        implicitHeight: 24
+                                        font.pixelSize: 11
+                                        enabled: page.scanAvailable && !page.probeBusy
+                                        onClicked: page.requestScan()
+                                    }
                                 }
 
                                 Rectangle {
@@ -1005,18 +1066,8 @@ Item {
                                     if (s) page.selectedStreamDeckSerial = s
                                 }
                             }
-                            onRemoveVirtualRequested: serial => {
-                                if (typeof page.sdRemoveVirtualReal === "function") {
-                                    page.sdRemoveVirtualReal(serial)
-                                    if (page.selectedStreamDeckSerial === serial) page.selectedStreamDeckSerial = ""
-                                }
-                            }
-                            onRemoveOfflineRequested: serial => {
-                                if (typeof page.sdRemoveOfflineReal === "function") {
-                                    page.sdRemoveOfflineReal(serial)
-                                    if (page.selectedStreamDeckSerial === serial) page.selectedStreamDeckSerial = ""
-                                }
-                            }
+                            onRemoveVirtualRequested: serial => page.requestRemoveVirtualStreamDeck(serial)
+                            onRemoveOfflineRequested: serial => page.requestRemoveOfflineStreamDeck(serial)
                             onToggleEnabledRequested: (serial, en) => {
                                 if (typeof page.sdSetEnabledReal === "function") page.sdSetEnabledReal(serial, en)
                             }
@@ -1053,9 +1104,9 @@ Item {
                         ? page.tr("devices.scanBusy", null, "Scan en cours…")
                         : page.tr("devices.scanAllButton", null, "Scanner tous les périphériques")
                     highlighted: page.scanAvailable && !page.probeBusy && !page.probeResult
-                    enabled: page.scanAvailable && !page.probeBusy
+                    enabled: (page.scanAvailable && !page.probeBusy) || typeof page.sdRescanReal === "function" || typeof page.camRescanReal === "function"
                     onClicked: {
-                        page.requestScan()
+                        if (page.scanAvailable && !page.probeBusy) page.requestScan()
                         if (typeof page.sdRescanReal === "function") page.sdRescanReal()
                         if (typeof page.camRescanReal === "function") page.camRescanReal()
                     }
@@ -1132,18 +1183,8 @@ Item {
             onBrightnessChanged: (serial, b) => { if (typeof page.sdSetBrightnessReal === "function") page.sdSetBrightnessReal(serial, b) }
             onToggleEnabledRequested: (serial, en) => { if (typeof page.sdSetEnabledReal === "function") page.sdSetEnabledReal(serial, en) }
             onConfigureKeysRequested: serial => { if (typeof page.sdOpenEditorReal === "function") page.sdOpenEditorReal(serial) }
-            onRemoveVirtualRequested: serial => {
-                if (typeof page.sdRemoveVirtualReal === "function") {
-                    page.sdRemoveVirtualReal(serial)
-                    if (page.selectedStreamDeckSerial === serial) page.selectedStreamDeckSerial = ""
-                }
-            }
-            onRemoveOfflineRequested: serial => {
-                if (typeof page.sdRemoveOfflineReal === "function") {
-                    page.sdRemoveOfflineReal(serial)
-                    if (page.selectedStreamDeckSerial === serial) page.selectedStreamDeckSerial = ""
-                }
-            }
+            onRemoveVirtualRequested: serial => page.requestRemoveVirtualStreamDeck(serial)
+            onRemoveOfflineRequested: serial => page.requestRemoveOfflineStreamDeck(serial)
             onRescanRequested: if (typeof page.sdRescanReal === "function") page.sdRescanReal()
         }
 
@@ -1192,12 +1233,7 @@ Item {
             onRenamePresetRequested: (cid, pid, name) => { if (typeof page.camRenamePresetReal === "function") page.camRenamePresetReal(cid, pid, name) }
             onOverwritePresetRequested: (cid, pid) => { if (typeof page.camOverwritePresetReal === "function") page.camOverwritePresetReal(cid, pid) }
             onDeletePresetRequested: (cid, pid) => { if (typeof page.camDeletePresetReal === "function") page.camDeletePresetReal(cid, pid) }
-            onRemoveOfflineRequested: cid => {
-                if (typeof page.camRemoveOfflineReal === "function") {
-                    page.camRemoveOfflineReal(cid)
-                    if (page.selectedCameraId === cid) page.selectedCameraId = ""
-                }
-            }
+            onRemoveOfflineRequested: cid => page.requestRemoveOfflineCamera(cid)
         }
 
         // Column 2: Contextual configuration for the selected display
