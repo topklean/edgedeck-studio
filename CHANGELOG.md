@@ -2,6 +2,21 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.31` (2027-01-01)
+
+### Bascule complète zéro-Python au quotidien (Tenor Core 16 modules + C++/Qt 6 natif)
+- **Daemon Tenor `edgedeck-core` étendu à 16 modules (`core/edgedeck-core/src/`)** :
+  - **OBS WebSocket v5 natif complet** (`ObsWsClient.tenor`, `RpcRouter.tenor`, `core/DashboardCollectors.qml`) : abonnement `EventSubscription::All` (`2047`), résolution `profiles/<active>/accounts/obs.json`, toutes les 17 actions OBS, `scene_items`, `source_filters`, captures preview, poll stats/stream 2 s (`fps`, `bitrate_kbps`, `dropped_frames`, `duration_ms`), callbacks `obsCommandFinished` pour macros OBS — coupe `backend/obs_stream.py` (`EDGE_LEGACY_OBS=1` en repli).
+  - **Chat Twitch IRC WebSocket natif** (`TwitchChatModule.tenor`, `shell.qml`, `TwitchChatController.qml`, `FavoritesPage.qml`, `WidgetHost.qml`) : `wss://irc-ws.chat.twitch.tv:443` — coupe les deux processus `backend/chat.py` (`EDGE_LEGACY_CHAT=1` en repli).
+  - **Monitoring système & registres natifs** (`SystemHalModule.tenor`, `PluginRegistryModule.tenor`) : `load1/5/15`, `process_count`, `local_ip`, ventilateurs `hwmon`, découverte `plugins/<id>/plugin.json` — coupe `backend/monitoring.py` (`EDGE_LEGACY_MONITOR=1` en repli).
+  - **Audio DSP SIMD & état musique** (`MusicDspModule.tenor`, `MusicLibraryModule.tenor`) : waveforms, ReplayGain LUFS/Peak et sauvegarde atomique `music-state.json` en Tenor SIMD + parseur binaire ID3v2.3/v2.4.
+- **Hôte natif Qt 6 `edgedeck-desktop` (`desktop/`)** :
+  - **Driver HID Stream Deck natif complet** (`NativeStreamDeckHid.h/.cpp`, `QuickshellNative.h`, `StreamDeckRuntime.qml`, `CMakeLists.txt`) : priorité `hidapi-libusb` (repli `hidapi-hidraw`), boucle non-bloquante 250 Hz avec cumul des crans de molettes et déverrouillage avant `emit`, rendu natif `QPainter`/`Qt6::Svg` des touches et du touchstrip 800×100 (cache SHA-1), lecture du serial firmware (`0x03, 0x06`), migration transparente des serials tronqués hérités de `python-elgato-streamdeck` (ex. Stream Deck+), filtre anti-faux-positifs (`HD60 X`) — coupe `modules/streamdeck/streamdeck_worker.py` (`EDGE_LEGACY_STREAMDECK=1` en repli).
+  - **PipeWire volume réactif** (`desktop/qml/Quickshell/Services/Pipewire/Pipewire.qml`, `StreamDeckRuntime.qml`) : *leading-edge throttle* 0 ms au premier cran (40 Hz continu) + rafraîchissement immédiat du touchstrip sur les potentiomètres du Stream Deck+.
+  - **Bibliothèque musicale SQLite native C++** (`NativeMusicLibrary.h/.cpp`, `libsqlite3`, `MusicBackendClient.qml`) : lecture asynchrone directe de `music-index.sqlite` (`list`, `load`, `query-tracks`, `query-groups`, `query-group-tracks`, `query-random`, `list-genres`, `record-play`, `save-state`), fonctions SQL `norm_sort_key`/`folder_basename`, cache miniatures `SHA-256[:24]` + génération native Qt 512 px — coupe `backend/music_worker.py` au quotidien (`EDGE_LEGACY_MUSIC=1` en repli).
+  - **Caméra V4L2 native** (`modules/camera/runtime/CameraService.qml`) : interrogation `hal.camera.list` avant démarrage de `camera_worker.py` (lancé uniquement si une caméra Insta360 Link UVC XU est détectée, repli `EDGE_LEGACY_CAMERA=1`).
+- **Validation** : `tenorc --emit-ll-only` (`16` modules), `qmllint`, `test_edgedeck_core_poc` (`7/7`), `test_i18n`, `test_streamdeck` (`140`), `test_camera` (`5/5`), `test_music_player` (`393`), `test_twitch_chat_controller` **PASS** ; recette matérielle réelle validée sur Arch Linux (Xeneon Edge `2560×720`, Stream Deck XL + Stream Deck+, OBS WS v5, bibliothèque musicale SQLite, **0 processus Python** au repos).
+
 ## `0.8.30` (2026-12-31)
 
 ### Web Deck PWA interactif 4 onglets (`/deck`), pilotage distant & correctifs Devices / Stream Deck
