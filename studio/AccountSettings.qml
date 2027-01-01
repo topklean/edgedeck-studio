@@ -30,6 +30,11 @@ Item {
     property string pendingYtDisconnectId: ""
     property string pendingYtDisconnectLabel: ""
     property bool ytConfigExpanded: false
+    property string ytAuthMethodDraft: "browser"
+    readonly property var ytAuthMethodChoices: [
+        { value: "browser", label: panel.tr("studio.accounts.youtubeMethodBrowser", null, "Navigateur (OAuth Desktop — retour local)") },
+        { value: "device", label: panel.tr("studio.accounts.youtubeMethodDevice", null, "Code appareil (google.com/device)") }
+    ]
     signal obsReconnectRequested()
     signal manageFavoritesRequested(string accountId)
     readonly property var twitchAccounts: {
@@ -74,6 +79,14 @@ Item {
     Connections {
         target: panel.obsAccount
         function onInfoChanged() { panel.syncObsFields() }
+    }
+    Connections {
+        target: panel.youtubeAccount
+        function onInfoChanged() {
+            if (panel.youtubeAccount && panel.youtubeAccount.info && panel.youtubeAccount.info.auth_method) {
+                panel.ytAuthMethodDraft = panel.youtubeAccount.info.auth_method === "device" ? "device" : "browser"
+            }
+        }
     }
     component Note: Text {
         Layout.fillWidth: true; color: panel.editorColors.muted; font.pixelSize: 13
@@ -601,7 +614,7 @@ Item {
                                     text: panel.youtubeAccounts.length === 0 ? panel.tr("studio.accounts.connectYoutube", null, "Connecter YouTube") : panel.tr("studio.accounts.addAccount", null, "+ Ajouter un compte")
                                     highlighted: true
                                     enabled: !!panel.youtubeAccount && panel.youtubeAccount.info.configured === true && !panel.youtubeAccount.busy
-                                    onClicked: panel.youtubeAccount.start("add")
+                                    onClicked: panel.youtubeAccount.start(panel.youtubeAccount.info.auth_method === "device" ? "add-device" : "add")
                                 }
                                 StudioButton {
                                     text: panel.tr("studio.accounts.refresh", null, "Actualiser")
@@ -611,7 +624,7 @@ Item {
                             }
                             Rectangle {
                                 Layout.fillWidth: true
-                                visible: !!panel.youtubeAccount && (panel.youtubeAccount.operation === "authorize" || panel.youtubeAccount.operation === "add")
+                                visible: !!panel.youtubeAccount && panel.youtubeAccount.authorizing
                                 implicitHeight: ytAuthBox.implicitHeight + 24
                                 radius: 6; color: panel.editorColors.bg; border.color: panel.editorColors.border
                                 ColumnLayout {
@@ -619,24 +632,48 @@ Item {
                                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
                                     spacing: 8
                                     Heading {
-                                        text: panel.youtubeAccount && panel.youtubeAccount.operation === "add"
+                                        text: (panel.youtubeAccount && (panel.youtubeAccount.operation === "add" || panel.youtubeAccount.operation === "add-device"))
                                             ? panel.tr("studio.accounts.addYoutubeAccount", null, "Ajouter un compte YouTube")
                                             : panel.tr("studio.accounts.youtubeAuthTitle", null, "Autorisation Google / YouTube")
                                         font.pixelSize: 16
                                     }
                                     Note {
+                                        visible: !panel.youtubeAccount || !panel.youtubeAccount.deviceFlowActive
                                         text: panel.youtubeAccount && panel.youtubeAccount.authUrl
                                             ? panel.tr("studio.accounts.youtubeAuthPrompt", null, "Ouvre Google dans ton navigateur, choisis la chaîne YouTube voulue et valide l’autorisation. Le retour se fait automatiquement en local.")
                                             : panel.tr("studio.accounts.youtubeAuthPreparing", null, "Préparation de l’autorisation Google OAuth…")
+                                    }
+                                    Note {
+                                        visible: !!panel.youtubeAccount && panel.youtubeAccount.deviceFlowActive
+                                        text: panel.youtubeAccount && panel.youtubeAccount.deviceCode
+                                            ? panel.tr("studio.accounts.youtubeDeviceCodePrompt", null, "Ouvre la page d’autorisation Google, connecte-toi au compte voulu et saisis ce code. Ne le partage pas.")
+                                            : panel.tr("studio.accounts.deviceCodePreparing", null, "Préparation du code d’autorisation…")
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        visible: !!panel.youtubeAccount && panel.youtubeAccount.deviceFlowActive && panel.youtubeAccount.deviceCode !== ""
+                                        text: panel.youtubeAccount ? panel.youtubeAccount.deviceCode : ""
+                                        font.pixelSize: 26; font.bold: true
+                                        color: panel.editorColors.accent
+                                        textFormat: Text.PlainText
                                     }
                                     RowLayout {
                                         spacing: 8
                                         StudioButton {
                                             objectName: "youtubeOpenGoogleButton"
                                             highlighted: true
+                                            visible: !panel.youtubeAccount || !panel.youtubeAccount.deviceFlowActive
                                             text: panel.tr("studio.accounts.openGoogle", null, "Ouvrir Google")
                                             enabled: !!panel.youtubeAccount && panel.youtubeAccount.authUrl !== ""
                                             onClicked: Qt.openUrlExternally(panel.youtubeAccount.authUrl)
+                                        }
+                                        StudioButton {
+                                            objectName: "youtubeOpenGoogleDeviceButton"
+                                            highlighted: true
+                                            visible: !!panel.youtubeAccount && panel.youtubeAccount.deviceFlowActive
+                                            text: panel.tr("studio.accounts.openGoogleDevice", null, "Ouvrir google.com/device")
+                                            enabled: !!panel.youtubeAccount && panel.youtubeAccount.deviceCode !== ""
+                                            onClicked: Qt.openUrlExternally(panel.youtubeAccount.verificationUrl || "https://www.google.com/device")
                                         }
                                         StudioButton {
                                             text: panel.tr("studio.accounts.cancel", null, "Annuler")
@@ -683,7 +720,25 @@ Item {
                                 visible: !panel.youtubeAccount || !panel.youtubeAccount.info || panel.youtubeAccount.info.configured !== true || panel.ytConfigExpanded
                                 spacing: 10
                                 Rule {}
-                                Note { text: panel.tr("studio.accounts.youtubeGuide", null, "Dans Google Cloud Console : APIs & Services → Activer YouTube Data API v3 → Identifiants → ID client OAuth 2.0 (Application de bureau). Enregistré localement en mode 600 (youtube-app.json) dans le profil actif, jamais dans dashboard.json.") }
+                                Note {
+                                    text: panel.ytAuthMethodDraft === "device"
+                                        ? panel.tr("studio.accounts.youtubeGuideDevice", null, "Dans Google Cloud Console : APIs & Services → Activer YouTube Data API v3 → Identifiants → ID client OAuth 2.0 (TV et appareils à saisie limitée). Enregistré localement en mode 600 (youtube-app.json) dans le profil actif.")
+                                        : panel.tr("studio.accounts.youtubeGuide", null, "Dans Google Cloud Console : APIs & Services → Activer YouTube Data API v3 → Identifiants → ID client OAuth 2.0 (Application de bureau). Enregistré localement en mode 600 (youtube-app.json) dans le profil actif, jamais dans dashboard.json.")
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true; spacing: 4
+                                    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.accounts.youtubeAuthMethod", null, "Méthode d’autorisation Google") }
+                                    StudioComboBox {
+                                        objectName: "youtubeAuthMethodCombo"
+                                        Layout.fillWidth: true
+                                        popupZoom: panel.popupZoom
+                                        model: panel.ytAuthMethodChoices
+                                        textRole: "label"
+                                        valueRole: "value"
+                                        currentIndex: panel.ytAuthMethodDraft === "device" ? 1 : 0
+                                        onActivated: idx => { panel.ytAuthMethodDraft = panel.ytAuthMethodChoices[idx].value }
+                                    }
+                                }
                                 ColumnLayout {
                                     Layout.fillWidth: true; spacing: 4
                                     StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.accounts.youtubeClientId", null, "Client ID Google") }
@@ -721,10 +776,11 @@ Item {
                                         objectName: "youtubeSaveConfigButton"
                                         text: panel.tr("studio.accounts.save", null, "Enregistrer")
                                         highlighted: true
-                                        enabled: !!panel.youtubeAccount && !panel.youtubeAccount.busy && ytClientIdField.text.trim().length > 0
+                                        enabled: !!panel.youtubeAccount && !panel.youtubeAccount.busy && (ytClientIdField.text.trim().length > 0 || panel.youtubeAccount.info.configured === true)
                                         onClicked: {
-                                            const keep = panel.youtubeAccount.info.has_secret === true && ytClientSecretField.text.length === 0
-                                            panel.youtubeAccount.saveConfig(ytClientIdField.text.trim(), ytClientSecretField.text.trim(), keep)
+                                            const keepCid = panel.youtubeAccount.info.configured === true && ytClientIdField.text.trim().length === 0
+                                            const keepSecret = panel.youtubeAccount.info.has_secret === true && ytClientSecretField.text.length === 0
+                                            panel.youtubeAccount.saveConfig(ytClientIdField.text.trim(), ytClientSecretField.text.trim(), keepSecret, panel.ytAuthMethodDraft, keepCid)
                                             ytClientSecretField.text = ""
                                             panel.ytConfigExpanded = false
                                         }
@@ -818,7 +874,7 @@ Item {
                                             ? panel.tr("studio.accounts.reconnect", null, "Reconnecter")
                                             : (ytCard.modelData.write ? panel.tr("studio.accounts.renew", null, "Renouveler") : panel.tr("studio.accounts.completePerms", null, "Compléter les autorisations"))
                                         enabled: !!panel.youtubeAccount && panel.youtubeAccount.info.configured === true && !panel.youtubeAccount.busy
-                                        onClicked: panel.youtubeAccount.start("authorize", ytCard.modelData.channel_id)
+                                        onClicked: panel.youtubeAccount.start(panel.youtubeAccount.info.auth_method === "device" ? "authorize-device" : "authorize", ytCard.modelData.channel_id)
                                     }
                                     StudioButton {
                                         objectName: "disconnectYoutubeButton-" + ytCard.modelData.channel_id

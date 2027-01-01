@@ -24,6 +24,7 @@ Item {
     required property int zoom
     required property string zoomModifier
     property string canvasGridSize: "half"
+    property string headerTabStyle: "label"
     property bool exporting: false
     property string category: "themes"
     signal exportRequested()
@@ -44,6 +45,12 @@ Item {
     signal zoomRequested(int percent)
     signal zoomModifierRequested(string modifier)
     signal canvasGridSizeRequested(string size)
+    signal headerTabStyleRequested(string style)
+    readonly property var headerTabStyleChoices: [
+        {label:panel.tr("studio.global.headerTabStyleLabel", null, "Libellés"), value:"label"},
+        {label:panel.tr("studio.global.headerTabStyleIcon", null, "Icônes"), value:"icon"},
+        {label:panel.tr("studio.global.headerTabStyleBoth", null, "Icônes et libellés"), value:"both"}
+    ]
     readonly property var gridSizeChoices: [
         {label:panel.tr("studio.global.gridHalf", null, "Divisée par 2 (128 × 36)"), value:"half"},
         {label:panel.tr("studio.global.gridNormal", null, "Actuelle (64 × 18)"), value:"normal"},
@@ -431,13 +438,29 @@ Item {
                                 }
                             }
                             Note { text: panel.tr("studio.global.canvasGridSizeDetail", null, "Définit le pas de la grille d’édition dans Pages et widgets : divisée par 2 (plus fin), actuelle (64 × 18) ou multipliée par 2 (plus large).") }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text { text: panel.tr("studio.global.headerTabStyle", null, "Boutons d’onglets"); color: panel.editorColors.text; font.pixelSize: 15; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                                StudioComboBox {
+                                    objectName: "globalHeaderTabStyleCombo"
+                                    Layout.preferredWidth: 230
+                                    popupZoom: panel.zoom / 100
+                                    Accessible.name: panel.tr("studio.global.headerTabStyle", null, "Boutons d’onglets")
+                                    model: panel.headerTabStyleChoices
+                                    textRole: "label"
+                                    valueRole: "value"
+                                    currentIndex: Math.max(0, panel.headerTabStyleChoices.findIndex(option => option.value === panel.headerTabStyle))
+                                    onActivated: idx => panel.headerTabStyleRequested(panel.headerTabStyleChoices[idx].value)
+                                }
+                            }
+                            Note { text: panel.tr("studio.global.headerTabStyleDetail", null, "Choisit l’affichage des onglets dans la barre supérieure de Studio (libellés, icônes ou les deux). En fenêtre réduite, les onglets basculent automatiquement en icônes pour éviter toute coupure.") }
                         }
                         StudioButton {
                             text:panel.tr("studio.global.resetCategory", null, "Rétablir cette catégorie"); enabled:panel.store.ready
                             onClicked: {
                                 const keys = panel.category === "navigation" ? ["swipeThreshold","wrapPages","animationPercent","gestureStripHeight","showPageIndicator","chromeAutoHide","chromeAutoHideSeconds"] : panel.category === "overview" ? ["showOverviewButton","overviewGesture","overviewThreshold"] : []
                                 for (let key of keys) panel.store.setGlobal(key,LayoutLogic.globalDefaults[key])
-                                if (panel.category === "studio") { panel.store.setGlobal("confirmDeletion",true); panel.zoomRequested(125); panel.zoomModifierRequested("ctrl"); panel.canvasGridSizeRequested("half") }
+                                if (panel.category === "studio") { panel.store.setGlobal("confirmDeletion",true); panel.zoomRequested(125); panel.zoomModifierRequested("ctrl"); panel.canvasGridSizeRequested("half"); panel.headerTabStyleRequested("label") }
                             }
                         }
                     }
@@ -457,6 +480,6 @@ Item {
         title:panel.tr("studio.global.resetDialogTitle", null, "Réinitialiser les réglages globaux ?")
         standardButtons:Dialog.Yes|Dialog.No
         Label {text:panel.tr("studio.global.resetDialogBody", null, "Les thèmes du dashboard et de Studio, le design des boutons, widgets, icônes et réglettes, le zoom, son raccourci et le choix du tiroir seront également réinitialisés.\nLes pages et les widgets ne seront pas modifiés."); wrapMode:Text.WordWrap}
-        onAccepted:{panel.editorThemeContext.reset();panel.store.resetGlobals();panel.zoomRequested(125);panel.zoomModifierRequested("ctrl");panel.canvasGridSizeRequested("half")}
+        onAccepted:{panel.editorThemeContext.reset();panel.store.resetGlobals();panel.zoomRequested(125);panel.zoomModifierRequested("ctrl");panel.canvasGridSizeRequested("half");panel.headerTabStyleRequested("label")}
     }
 }

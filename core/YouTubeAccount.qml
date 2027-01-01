@@ -14,6 +14,7 @@ Item {
         configured: false,
         client_id_hint: "",
         has_secret: false,
+        auth_method: "browser",
         connected: false,
         has_token: false,
         channel_id: "",
@@ -31,10 +32,14 @@ Item {
     property bool changing: false
     property bool gotResult: false
     property string authUrl: ""
+    property string deviceCode: ""
+    property string verificationUrl: ""
     property string feedback: ""
     property int revision: 0
     property var pendingPayload: null
     readonly property bool busy: operation !== ""
+    readonly property bool authorizing: operation === "authorize" || operation === "add" || operation === "authorize-device" || operation === "add-device"
+    readonly property bool deviceFlowActive: operation === "authorize-device" || operation === "add-device" || (authorizing && info && info.auth_method === "device")
     readonly property bool canWrite: !changing && info.connected === true && info.write === true && info.channel_id.length > 0
 
     function accountById(id) {
@@ -90,7 +95,7 @@ Item {
 
     function start(mode, arg) {
         if (busy) return
-        if (mode !== "status" && mode !== "save-config" && mode !== "clear-config" && mode !== "authorize" && mode !== "add" && mode !== "disconnect") return
+        if (mode !== "status" && mode !== "save-config" && mode !== "clear-config" && mode !== "authorize" && mode !== "add" && mode !== "authorize-device" && mode !== "add-device" && mode !== "disconnect") return
         const isConfigOp = (mode === "save-config" || mode === "clear-config")
         const target = !isConfigOp && typeof arg === "string" && /^[A-Za-z0-9_-]{4,64}$/.test(arg) ? arg : ""
         pendingPayload = (mode === "save-config" && arg && typeof arg === "object") ? arg : null
@@ -99,6 +104,8 @@ Item {
             revision++
             feedback = ""
             authUrl = ""
+            deviceCode = ""
+            verificationUrl = ""
             targetAccountId = target
         } else {
             targetAccountId = ""
@@ -107,18 +114,20 @@ Item {
         gotResult = false
         worker.stdinEnabled = (mode === "save-config")
         const args = ["python3", "-u", Quickshell.shellDir + "/backend/youtube_account.py", mode]
-        if (target && (mode === "authorize" || mode === "disconnect")) args.push(target)
+        if (target && (mode === "authorize" || mode === "authorize-device" || mode === "disconnect")) args.push(target)
         worker.command = args
         worker.running = true
     }
 
     function refresh() { if (!busy) start("status") }
 
-    function saveConfig(clientId, clientSecret, keepSecret) {
+    function saveConfig(clientId, clientSecret, keepSecret, authMethod, keepClientId) {
         start("save-config", {
             client_id: String(clientId || ""),
             client_secret: String(clientSecret || ""),
-            keep_secret: keepSecret === true
+            keep_secret: keepSecret === true,
+            keep_client_id: keepClientId === true,
+            auth_method: authMethod === "device" ? "device" : "browser"
         })
     }
 
@@ -127,7 +136,7 @@ Item {
     }
 
     function cancel() {
-        if (operation === "authorize" || operation === "add") {
+        if (authorizing) {
             feedback = tr("youtubeAccount.authCancelled", "Autorisation YouTube annulée. Vérification des comptes…")
             worker.running = false
         }
@@ -135,8 +144,11 @@ Item {
 
     function receive(data) {
         if (!data || typeof data !== "object") return
-        if (data.type === "auth_url" && (operation === "authorize" || operation === "add") && typeof data.url === "string" && data.url.indexOf("https://accounts.google.com/") === 0) {
+        if (data.type === "auth_url" && authorizing && typeof data.url === "string" && data.url.indexOf("https://accounts.google.com/") === 0) {
             authUrl = data.url
+        } else if (data.type === "device" && authorizing && typeof data.code === "string" && /^[A-Z0-9-]{4,32}$/i.test(data.code)) {
+            deviceCode = data.code
+            verificationUrl = (typeof data.url === "string" && data.url.indexOf("https://") === 0) ? data.url : "https://www.google.com/device"
         } else if (data.type === "account" && typeof data.connected === "boolean") {
             updateInfo(data)
             gotResult = true
@@ -149,6 +161,8 @@ Item {
         const was = operation
         operation = ""
         authUrl = ""
+        deviceCode = ""
+        verificationUrl = ""
         targetAccountId = ""
         pendingPayload = null
         worker.stdinEnabled = false
@@ -161,6 +175,7 @@ Item {
                     configured: false,
                     client_id_hint: "",
                     has_secret: false,
+                    auth_method: "browser",
                     connected: false,
                     has_token: false,
                     channel_id: "",

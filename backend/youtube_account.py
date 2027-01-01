@@ -53,11 +53,12 @@ def _offline_entry(cid: str, title: str, handle: str, message: str) -> dict:
 
 def _app_meta(cfg: dict | None) -> dict:
     if not cfg:
-        return {'configured': False, 'client_id_hint': '', 'has_secret': False}
+        return {'configured': False, 'client_id_hint': '', 'has_secret': False, 'auth_method': 'browser'}
     return {
         'configured': True,
         'client_id_hint': auth.mask_client_id(cfg.get('client_id', '')),
         'has_secret': bool(cfg.get('client_secret')),
+        'auth_method': auth.normalize_auth_method(cfg.get('auth_method', 'browser')),
     }
 
 
@@ -136,6 +137,8 @@ def save_config_from_payload(payload: dict) -> dict:
             payload.get('client_id', ''),
             payload.get('client_secret', ''),
             keep_secret=payload.get('keep_secret') is True,
+            auth_method=payload.get('auth_method'),
+            keep_client_id=payload.get('keep_client_id') is True,
         )
     result = inspect()
     result['feedback'] = tr('backend.youtubeAccount.configSaved', 'Identifiants Google OAuth enregistrés (mode 600).')
@@ -163,7 +166,13 @@ def change(operation: str, channel_id: str | None = None) -> dict:
                     auth.remove_account_token(store['order'][0])
         else:
             cfg = auth.load_app_config()
-            tok, info = auth.authorize(cfg, report=emit)
+            use_device = operation in ('authorize-device', 'add-device') or (
+                operation in ('authorize', 'add') and cfg.get('auth_method') == 'device'
+            )
+            if use_device:
+                tok, info = auth.authorize_device(cfg, report=emit)
+            else:
+                tok, info = auth.authorize(cfg, report=emit)
             auth.save_account_token(info['channel_id'], info['title'], info['handle'], tok, cfg)
     result = inspect()
     if operation == 'disconnect' and not result['accounts']:
@@ -182,9 +191,9 @@ def main(argv=None) -> int:
             emit(save_config_from_payload(payload))
         elif operation == ['clear-config']:
             emit(clear_config())
-        elif operation in (['authorize'], ['add'], ['disconnect']):
+        elif operation in (['authorize'], ['add'], ['authorize-device'], ['add-device'], ['disconnect']):
             emit(change(operation[0]))
-        elif len(operation) == 2 and operation[0] in ('authorize', 'disconnect'):
+        elif len(operation) == 2 and operation[0] in ('authorize', 'authorize-device', 'disconnect'):
             emit(change(operation[0], operation[1]))
         else:
             emit({'type': 'error', 'message': tr('backend.youtubeAccount.invalidCommand', 'Commande compte YouTube invalide.')})

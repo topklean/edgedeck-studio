@@ -139,6 +139,67 @@ class TestYouTubeAccount(unittest.TestCase):
             self.assertEqual(empty['accounts'], [])
             self.assertFalse(youtube_auth.accounts_file().exists())
 
+    def test_device_flow_fallback_scope_and_auth_method_persistence(self):
+        res = youtube_account.save_config_from_payload({
+            'client_id': '1234567890-tvclient.apps.googleusercontent.com',
+            'client_secret': 'GOCSPX-tv-secret',
+            'auth_method': 'device',
+        })
+        self.assertEqual(res['auth_method'], 'device')
+
+        # Switching method without re-typing client_id preserves existing client_id & secret
+        res2 = youtube_account.save_config_from_payload({
+            'client_id': '',
+            'client_secret': '',
+            'keep_client_id': True,
+            'keep_secret': True,
+            'auth_method': 'browser',
+        })
+        self.assertEqual(res2['auth_method'], 'browser')
+        self.assertTrue(res2['has_secret'])
+        cfg = youtube_auth.load_app_config()
+        self.assertEqual(cfg['client_id'], '1234567890-tvclient.apps.googleusercontent.com')
+        self.assertEqual(cfg['client_secret'], 'GOCSPX-tv-secret')
+
+        # Test authorize_device with authorization_pending -> success
+        events = []
+        poll_calls = {'n': 0}
+
+        def fake_device_http(url, data=None, headers=None, timeout=15):
+            if url == youtube_auth.DEVICE_CODE_ENDPOINT:
+                return {
+                    'device_code': 'dev-code-xyz',
+                    'user_code': 'ABCD-EFGH',
+                    'verification_url': 'https://www.google.com/device',
+                    'interval': 1,
+                    'expires_in': 120,
+                }
+            if url == youtube_auth.TOKEN_ENDPOINT:
+                poll_calls['n'] += 1
+                if poll_calls['n'] == 1:
+                    import io
+                    import urllib.error
+                    raise urllib.error.HTTPError(
+                        url, 428, 'Precondition Required', {},
+                        io.BytesIO(b'{"error":"authorization_pending"}'),
+                    )
+                return {
+                    'access_token': 'dev-tok-1',
+                    'refresh_token': 'dev-ref-1',
+                    'expires_in': 3600,
+                    'scope': youtube_auth.SCOPE_READ,
+                }
+            if url == youtube_auth.CHANNELS_ENDPOINT:
+                return {'items': [{'id': 'UC_device_chan_99', 'snippet': {'title': 'TV Channel', 'customUrl': '@tvchan'}}]}
+            raise AssertionError(f'Unexpected URL: {url}')
+
+        with mock.patch.object(youtube_auth, 'http_json', side_effect=fake_device_http):
+            tok, info = youtube_auth.authorize_device(cfg, report=events.append, timeout=30, sleep_fn=lambda _: None)
+            self.assertEqual(tok['access_token'], 'dev-tok-1')
+            self.assertEqual(info['channel_id'], 'UC_device_chan_99')
+            self.assertEqual(info['handle'], '@tvchan')
+            self.assertEqual(events, [{'type': 'device', 'code': 'ABCD-EFGH', 'url': 'https://www.google.com/device'}])
+
 
 if __name__ == '__main__':
     unittest.main()

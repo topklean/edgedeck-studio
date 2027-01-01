@@ -76,7 +76,10 @@ Rectangle {
     readonly property int controlFontSize: Math.max(12, Math.round(13 * win.uiScale))
     readonly property bool compactBrand: studioHeader.width < Math.round(1320 * win.uiScale)
     readonly property bool compactProfileSelector: studioHeader.width < 1050 || win.uiScale > 1.5
-    readonly property bool iconTabsMode: studioTabs.availW > 0 && studioTabs.naturalTextW > studioTabs.availW
+    readonly property string preferredTabStyle: (win && (win.effectiveHeaderTabStyle === "icon" || win.effectiveHeaderTabStyle === "both")) ? win.effectiveHeaderTabStyle : "label"
+    readonly property bool autoIconFallback: preferredTabStyle !== "icon" && studioTabs.availW > 0 && studioTabs.naturalPreferredW > studioTabs.availW
+    readonly property string effectiveTabStyle: (preferredTabStyle === "icon" || autoIconFallback) ? "icon" : preferredTabStyle
+    readonly property bool iconTabsMode: effectiveTabStyle === "icon"
     function iconForTabId(id) {
         if (id === "global") return Qt.resolvedUrl("icons/pages/settings.svg")
         if (id === "pages") return Qt.resolvedUrl("icons/pages/dashboard.svg")
@@ -103,10 +106,17 @@ Rectangle {
         property url iconSource: header.iconForTabId(tabId)
         readonly property var win: header.win
         readonly property var colors: header.colors
-        readonly property bool iconOnly: header.iconTabsMode
-        readonly property int textPadX: Math.round(16 * win.uiScale)
+        readonly property string effectiveStyle: header.effectiveTabStyle
+        readonly property bool iconOnly: effectiveStyle === "icon"
+        readonly property bool showIcon: effectiveStyle === "icon" || effectiveStyle === "both"
+        readonly property bool showLabel: effectiveStyle === "label" || effectiveStyle === "both"
+        readonly property int iconSize: Math.max(15, Math.round(17 * win.uiScale))
+        readonly property int iconGap: Math.max(6, Math.round(7 * win.uiScale))
+        readonly property int textPadX: Math.round(15 * win.uiScale)
         readonly property int textModeWidth: Math.max(Math.round(74 * win.uiScale), Math.ceil(tabMetrics.advanceWidth) + textPadX * 2)
+        readonly property int bothModeWidth: Math.max(Math.round(92 * win.uiScale), iconSize + iconGap + Math.ceil(tabMetrics.advanceWidth) + textPadX * 2)
         readonly property int iconModeWidth: Math.max(header.controlHeight + Math.round(6 * win.uiScale), Math.round(40 * win.uiScale))
+        readonly property int preferredModeWidth: header.preferredTabStyle === "icon" ? iconModeWidth : (header.preferredTabStyle === "both" ? bothModeWidth : textModeWidth)
         readonly property color fgColor: tab.checked ? colors.accentText : tab.hovered ? colors.text : colors.muted
         hoverEnabled: true
         focusPolicy: Qt.NoFocus
@@ -123,7 +133,7 @@ Rectangle {
         topPadding: 0
         bottomPadding: 0
         implicitHeight: header.controlHeight
-        implicitWidth: iconOnly ? iconModeWidth : textModeWidth
+        implicitWidth: effectiveStyle === "icon" ? iconModeWidth : (effectiveStyle === "both" ? bothModeWidth : textModeWidth)
         width: implicitWidth
         height: header.controlHeight
 
@@ -142,43 +152,49 @@ Rectangle {
         }
 
         contentItem: Item {
-            implicitWidth: tab.iconOnly ? tab.iconModeWidth : Math.ceil(tabMetrics.advanceWidth)
+            implicitWidth: tabContentRow.implicitWidth
             implicitHeight: header.controlHeight
 
-            Text {
-                id: tabLabel
+            Row {
+                id: tabContentRow
                 anchors.centerIn: parent
-                visible: !tab.iconOnly
-                textFormat: Text.PlainText
-                text: tab.text
-                font: tab.font
-                color: tab.fgColor
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-            }
+                spacing: (tab.showIcon && tab.showLabel) ? tab.iconGap : 0
 
-            Item {
-                anchors.centerIn: parent
-                visible: tab.iconOnly
-                width: Math.max(16, Math.round(18 * tab.win.uiScale))
-                height: width
+                Item {
+                    visible: tab.showIcon
+                    width: tab.iconSize
+                    height: tab.iconSize
+                    anchors.verticalCenter: parent.verticalCenter
 
-                Image {
-                    id: tabIconImg
-                    anchors.fill: parent
-                    source: tab.iconSource
-                    sourceSize.width: Math.max(32, Math.round(36 * tab.win.uiScale))
-                    sourceSize.height: Math.max(32, Math.round(36 * tab.win.uiScale))
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                    visible: false
+                    Image {
+                        id: tabIconImg
+                        anchors.fill: parent
+                        source: tab.iconSource
+                        sourceSize.width: tab.iconSize * 2
+                        sourceSize.height: tab.iconSize * 2
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        visible: false
+                    }
+
+                    MultiEffect {
+                        anchors.fill: tabIconImg
+                        source: tabIconImg
+                        colorization: 1.0
+                        colorizationColor: tab.fgColor
+                    }
                 }
 
-                MultiEffect {
-                    anchors.fill: tabIconImg
-                    source: tabIconImg
-                    colorization: 1.0
-                    colorizationColor: tab.fgColor
+                Text {
+                    id: tabLabel
+                    visible: tab.showLabel
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: tab.text
+                    font: tab.font
+                    color: tab.fgColor
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                 }
             }
         }
@@ -570,14 +586,15 @@ Rectangle {
         readonly property real leftBound: leftCluster.x + leftCluster.width + Math.round(12 * win.uiScale)
         readonly property real rightBound: headerActions.x - Math.round(12 * win.uiScale)
         readonly property real availW: Math.max(0, rightBound - leftBound)
-        readonly property real naturalTextW: {
+        readonly property real naturalPreferredW: {
             void studioHeader.activeLocale
             void studioHeader.contributions
+            void studioHeader.preferredTabStyle
             void win.uiScale
             let total = 0
             for (let i = 0; i < count; ++i) {
                 const it = itemAt(i)
-                if (it) total += (it.textModeWidth !== undefined ? it.textModeWidth : it.implicitWidth)
+                if (it) total += (it.preferredModeWidth !== undefined ? it.preferredModeWidth : it.implicitWidth)
             }
             if (count > 1) total += (count - 1) * spacing
             return Math.ceil(total)
@@ -585,7 +602,7 @@ Rectangle {
         readonly property real naturalW: {
             void studioHeader.activeLocale
             void studioHeader.contributions
-            void studioHeader.iconTabsMode
+            void studioHeader.effectiveTabStyle
             void win.uiScale
             let total = 0
             for (let i = 0; i < count; ++i) {

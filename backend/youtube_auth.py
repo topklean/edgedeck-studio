@@ -33,8 +33,11 @@ except ImportError:
     from backend.i18n import tr
 
 AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth'
+DEVICE_CODE_ENDPOINT = 'https://oauth2.googleapis.com/device/code'
 TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
 CHANNELS_ENDPOINT = 'https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true'
+DEVICE_GRANT_TYPE = 'urn:ietf:params:oauth:grant-type:device_code'
+DEFAULT_VERIFICATION_URL = 'https://www.google.com/device'
 
 SCOPE_READ = 'https://www.googleapis.com/auth/youtube.readonly'
 SCOPE_WRITE = 'https://www.googleapis.com/auth/youtube.force-ssl'
@@ -134,6 +137,10 @@ def _check_private_mode(path: Path, message: str):
         raise AuthRequired(message)
 
 
+def normalize_auth_method(raw) -> str:
+    return 'device' if raw == 'device' else 'browser'
+
+
 def load_app_config() -> dict:
     path = app_config_file()
     if not path.exists():
@@ -144,21 +151,25 @@ def load_app_config() -> dict:
         raise AuthRequired(tr('backend.youtubeAccount.invalidConfig', 'Configuration Google OAuth invalide.'))
     client_id = normalize_client_id(raw.get('client_id', ''))
     client_secret = normalize_client_secret(raw.get('client_secret', ''))
-    return {'client_id': client_id, 'client_secret': client_secret}
+    auth_method = normalize_auth_method(raw.get('auth_method', 'browser'))
+    return {'client_id': client_id, 'client_secret': client_secret, 'auth_method': auth_method}
 
 
-def save_app_config(client_id: str, client_secret: str, keep_secret: bool = False) -> dict:
-    cid = normalize_client_id(client_id)
+def save_app_config(client_id: str, client_secret: str, keep_secret: bool = False, auth_method: str | None = None, keep_client_id: bool = False) -> dict:
+    existing = {}
+    try:
+        existing = load_app_config()
+    except Exception:
+        existing = {}
+    raw_cid = (client_id or '').strip()
+    cid = normalize_client_id(existing.get('client_id', '') if (keep_client_id and not raw_cid) else raw_cid)
     secret = normalize_client_secret(client_secret)
     if keep_secret and not secret:
-        try:
-            existing = load_app_config()
-            secret = existing.get('client_secret', '')
-        except Exception:
-            secret = ''
-    payload = {'schemaVersion': 1, 'client_id': cid, 'client_secret': secret}
+        secret = existing.get('client_secret', '')
+    method = normalize_auth_method(auth_method if auth_method is not None else existing.get('auth_method', 'browser'))
+    payload = {'schemaVersion': 1, 'client_id': cid, 'client_secret': secret, 'auth_method': method}
     _write_private_json(app_config_file(), payload, '.youtube-app-')
-    return {'client_id': cid, 'client_secret': secret}
+    return {'client_id': cid, 'client_secret': secret, 'auth_method': method}
 
 
 def clear_app_config():
@@ -457,6 +468,103 @@ def authorize(cfg: dict, report=None, timeout: int = 300) -> tuple[dict, dict]:
     ch = fetch_channel_info(tok['access_token'])
     raw_scope = tok.get('scope')
     scopes = [s for s in raw_scope.strip().split() if s] if isinstance(raw_scope, str) and raw_scope.strip() else list(DEFAULT_SCOPES)
+    info = {
+        'channel_id': ch['channel_id'],
+        'title': ch['title'],
+        'handle': ch['handle'],
+        'scopes': scopes,
+    }
+    return tok, info
+
+
+def _parse_http_error_json(err: urllib.error.HTTPError) -> dict:
+    try:
+        raw = err.read().decode('utf-8', errors='replace')
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _request_device_code(client_id: str) -> tuple[dict, tuple[str, ...]]:
+    """Request a Google Device Code, falling back to youtube.readonly if force-ssl is rejected."""
+    attempts = [DEFAULT_SCOPES, (SCOPE_READ,)]
+    last_err = None
+    for scopes in attempts:
+        try:
+            payload = http_json(DEVICE_CODE_ENDPOINT, data={
+                'client_id': client_id,
+                'scope': ' '.join(scopes),
+            })
+            if isinstance(payload, dict) and payload.get('device_code') and payload.get('user_code'):
+                return payload, scopes
+        except urllib.error.HTTPError as err:
+            with err:
+                body = _parse_http_error_json(err)
+                err_code = str(body.get('error') or '')
+                if err.code == 400 and err_code in ('invalid_scope', 'unauthorized_client') and scopes != (SCOPE_READ,):
+                    last_err = err
+                    continue
+                raise AuthRequired(
+                    tr('backend.youtubeAccount.deviceCodeFailed',
+                       'Impossible d’obtenir un code Google. Vérifie que le Client ID est de type « TV et appareils à saisie limitée ».')
+                ) from None
+    raise AuthRequired(
+        tr('backend.youtubeAccount.deviceCodeFailed',
+           'Impossible d’obtenir un code Google. Vérifie que le Client ID est de type « TV et appareils à saisie limitée ».')
+    ) from last_err
+
+
+def authorize_device(cfg: dict, report=None, timeout: int | None = None, sleep_fn=time.sleep) -> tuple[dict, dict]:
+    """Run Google OAuth 2.0 Device Authorization Grant (google.com/device)."""
+    dc, requested_scopes = _request_device_code(cfg['client_id'])
+    device_code = str(dc['device_code'])
+    user_code = str(dc['user_code']).strip()
+    verification_url = str(dc.get('verification_url') or DEFAULT_VERIFICATION_URL).strip()
+    if not verification_url.startswith('https://'):
+        verification_url = DEFAULT_VERIFICATION_URL
+    interval = max(1, int(dc.get('interval') or 5))
+    expires_in = max(30, int(dc.get('expires_in') or 300))
+    limit = min(expires_in, int(timeout)) if timeout is not None else expires_in
+
+    if callable(report):
+        report({'type': 'device', 'code': user_code, 'url': verification_url})
+
+    deadline = time.monotonic() + limit
+    tok = None
+    while time.monotonic() < deadline:
+        sleep_fn(min(interval, max(0.1, deadline - time.monotonic())))
+        form = {
+            'client_id': cfg['client_id'],
+            'device_code': device_code,
+            'grant_type': DEVICE_GRANT_TYPE,
+        }
+        if cfg.get('client_secret'):
+            form['client_secret'] = cfg['client_secret']
+        try:
+            tok = http_json(TOKEN_ENDPOINT, data=form)
+            break
+        except urllib.error.HTTPError as err:
+            with err:
+                body = _parse_http_error_json(err)
+                err_code = str(body.get('error') or '')
+                if err_code == 'authorization_pending':
+                    continue
+                if err_code == 'slow_down':
+                    interval += 5
+                    continue
+                if err_code == 'access_denied':
+                    raise AuthRequired(tr('backend.youtubeAccount.authCancelledOrDenied', 'Autorisation Google annulée ou refusée.')) from None
+                if err_code == 'expired_token':
+                    raise AuthRequired(tr('backend.youtubeAccount.authTimeout', 'Délai d’autorisation Google expiré.')) from None
+                raise AuthRequired(tr('backend.youtubeAccount.tokenExchangeFailed', 'Échange de jeton Google impossible.')) from None
+
+    if not isinstance(tok, dict) or not isinstance(tok.get('access_token'), str) or not tok['access_token']:
+        raise AuthRequired(tr('backend.youtubeAccount.authTimeout', 'Délai d’autorisation Google expiré.'))
+
+    ch = fetch_channel_info(tok['access_token'])
+    raw_scope = tok.get('scope')
+    scopes = [s for s in raw_scope.strip().split() if s] if isinstance(raw_scope, str) and raw_scope.strip() else list(requested_scopes)
     info = {
         'channel_id': ch['channel_id'],
         'title': ch['title'],

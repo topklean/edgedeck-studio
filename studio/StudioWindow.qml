@@ -68,6 +68,7 @@ FloatingWindow {
     property alias inspectorAutoCollapse: studioPrefs.inspectorAutoCollapse
     property alias pageListCollapsed: studioPrefs.pageListCollapsed
     property alias canvasGridSize: studioPrefs.canvasGridSize
+    property alias headerTabStyle: studioPrefs.headerTabStyle
     property alias canvasGridVisible: studioPrefs.canvasGridVisible
     property alias canvasSnapToGrid: studioPrefs.canvasSnapToGrid
     property alias canvasLivePreview: studioPrefs.canvasLivePreview
@@ -78,6 +79,7 @@ FloatingWindow {
     property alias catalogCanvasRatio: studioPrefs.catalogCanvasRatio
     property alias deviceBarOrderJson: studioPrefs.deviceBarOrderJson
     readonly property string effectiveCanvasGridSize: (canvasGridSize === "normal" || canvasGridSize === "double") ? canvasGridSize : "half"
+    readonly property string effectiveHeaderTabStyle: (headerTabStyle === "icon" || headerTabStyle === "both") ? headerTabStyle : "label"
     onStoreChanged: {
         if (store) {
             store.editSnapStep = effectiveSnapStep
@@ -89,6 +91,9 @@ FloatingWindow {
     readonly property real effectiveSnapStep: canvasSnapToGrid ? canvasGridStep : 0.05
     function changeCanvasGridSize(size) {
         studioPrefs.canvasGridSize = (size === "normal" || size === "double") ? size : "half"
+    }
+    function changeHeaderTabStyle(style) {
+        studioPrefs.headerTabStyle = (style === "icon" || style === "both") ? style : "label"
     }
     Component.onCompleted: {
         if (store) store.editSnapStep = effectiveSnapStep
@@ -258,6 +263,8 @@ FloatingWindow {
                     onZoomModifierRequested: modifier => win.changeZoomModifier(modifier)
                     canvasGridSize:win.effectiveCanvasGridSize
                     onCanvasGridSizeRequested: size => win.changeCanvasGridSize(size)
+                    headerTabStyle:win.effectiveHeaderTabStyle
+                    onHeaderTabStyleRequested: style => win.changeHeaderTabStyle(style)
                     exporting: win.exportingDashboard
                     onExportRequested: win.exportDashboard()
                 }
