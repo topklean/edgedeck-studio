@@ -43,7 +43,7 @@ function processDouble() {
         set running(value){this.state=value; if(value)this.starts++; else this.stops++;}};
 }
 const workers=vm.createContext({sysProc:processDouble(),twitchProc:processDouble(),obsProc:processDouble(),
-    needsSystem:false,needsTwitch:false,needsObs:false});
+    needsSystem:false,needsTwitch:false,needsObs:false,useCoreMonitor:false,useCoreObs:false,coreDaemon:null});
 vm.runInContext(collectors.match(/function checkCollectors\(\) \{[\s\S]*?\n    \}/)[0],workers);
 for (const [widgets,starts,stops] of [
     [[],0,0], [['system','peak','stream_status'],1,0], [['system','peak','monitor','viewers','stream_status'],1,0],
@@ -56,7 +56,7 @@ for (const [widgets,starts,stops] of [
         const requested=ctx[flag]();
         if(requested!==workers[flag]) {
             workers[flag]=requested;
-            const handler=collectors.match(new RegExp('onNeeds'+domain+'Changed: (.+)'))[1];
+            const handler=collectors.match(new RegExp('onNeeds'+domain+'Changed: (\\{[\\s\\S]*?\\n    \\}|.+)'))[1];
             vm.runInContext(handler,workers);
         }
     }

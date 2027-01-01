@@ -42,7 +42,7 @@ class StreamDeckTests(unittest.TestCase):
                                         "actionType": "obs_actions.source_show",
                                         "params": {"sceneName": "Main", "sourceName": "Webcam"},
                                     },
-                                    "99": {"actionType": "obs_scene"},
+                                    "999": {"actionType": "obs_scene"},
                                     "1": {"actionType": "invalid_action", "label": ""},
                                 },
                             }
@@ -68,7 +68,7 @@ class StreamDeckTests(unittest.TestCase):
             self.assertIn("2", keys)
             self.assertEqual(keys["2"]["actionType"], "obs_actions.source_show")
             self.assertEqual(keys["0"]["activeColor"], "")
-            self.assertNotIn("99", keys)
+            self.assertNotIn("999", keys)
             self.assertNotIn("1", keys)
 
             load = subprocess.run(

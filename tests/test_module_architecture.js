@@ -63,7 +63,7 @@ for (const [file, context] of [['TwitchToolbar','toolbar'],['TwitchSettings','to
 // Studio retains the fixed tabs, palette, wheel capture, dialogs and editor.
 const win = read('studio/StudioWindow.qml'), editor = read('studio/StudioPages.qml');
 const header=read('studio/StudioHeader.qml');
-has(header,'contentHeight: availableHeight');
+has(header,'component StudioTab: T.TabButton');
 has(header,'onClicked: studioHeader.pagesClicked()');
 has(header,'readonly property alias currentIndex: studioTabs.currentIndex');
 for (const type of ['StudioHeader','StudioZoomController','StudioPreferences','StudioTheme'])
@@ -76,7 +76,7 @@ for (const type of ['StudioPageList','StudioCanvasCatalog','StudioWidgetProperti
 has(read('studio/StudioPageList.qml'), 'onClicked:listPanel.deletePageRequested()');
 has(editor, 'onDeletePageRequested: editorPage.deletePageRequested()');
 has(editor, 'signal resetRequested()');
-has(read('studio/StudioCanvasCatalog.qml'), 'canvasPanel.viewportHeight * canvasPanel.canvasSplitRatio');
+has(read('studio/StudioCanvasCatalog.qml'), 'StudioWidgetGalleryDialog {');
 has(read('studio/StudioCanvasCatalog.qml'), 'active: win.pagesTab && block.visible && block.graphical && win.visible');
 const props = read('studio/StudioWidgetProperties.qml');
 for (const role of ['gx','gy','gw','gh','fontSize','label','path']) has(props, 'roleName:"'+role+'"');
@@ -90,7 +90,7 @@ function fn(name) {
 }
 const EditLogic = vm.createContext({}); vm.runInContext(read('core/PropertyEdit.js'), EditLogic);
 let calls=[]; const widget={gx:2,gy:3,gw:4,gh:5,label:'old'};
-const ctx=vm.createContext({EditLogic,dirty:true,editingId:'wid',text:'12',roleName:'gx',numeric:true,low:0,high:63,modelValue:2,
+const ctx=vm.createContext({EditLogic,dirty:true,editingId:'wid',text:'12',roleName:'gx',numeric:true,low:0,high:63,modelValue:2,boundToWidget:true,
     win:{store:{selectedWidget:'wid',status:'',widget:id=>id==='wid'?widget:null,setGeometry:(...args)=>calls.push(args),setOption:(...args)=>calls.push(args)}}});
 vm.runInContext(fn('restore')+'\n'+fn('finish'),ctx);
 ctx.finish(); eq(calls,[['wid',12,3,4,5,true]]); eq(ctx.dirty,false); eq(ctx.text,'2');
@@ -98,7 +98,7 @@ ctx.finish(); eq(calls.length,1);
 Object.assign(ctx,{dirty:true,text:'9.5'}); ctx.finish(); eq(calls.length,1); ok(ctx.win.store.status.startsWith('Valeur invalide')); eq(ctx.text,'2');
 Object.assign(ctx,{dirty:true,text:'8'}); ctx.win.store.selectedWidget='different';ctx.finish();eq(calls.length,1);eq(ctx.text,'2');
 ctx.win.store.selectedWidget='wid';Object.assign(ctx,{dirty:true,text:'new',numeric:false,roleName:'label',modelValue:'old'});ctx.finish();eq(calls[1],['wid','label','new']);eq(ctx.text,'old');
-for(const fragment of ['onModelValueChanged: if (!dirty) restore()','onEditingFinished: finish()','Keys.onEscapePressed:', 'function onSelectedWidgetChanged()']) has(input,fragment);
+for(const fragment of ['onModelValueChanged: if (boundToWidget && !dirty) restore()','onEditingFinished: finish()','Keys.onEscapePressed:', 'function onSelectedWidgetChanged()']) has(input,fragment);
 // Verify relative imports in moved files and the known grouped-anchor syntax guard.
 const studioFiles = fs.readdirSync(path.join(root,'studio')).filter(x=>x.startsWith('Studio') && x.endsWith('.qml')).map(x=>'studio/'+x);
 for(const f of [...twitchFiles,...studioFiles]) {
