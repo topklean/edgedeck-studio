@@ -22,7 +22,7 @@ function group(source,property,key){
     }
     eq(depth,0,`${key}: balanced group`);return source.slice(start,j);
 }
-const families={themes:[],buttons:['buttonShape','buttonStyle'],widgets:['widgetShape','widgetStyle','widgetOpacity'],icons:['iconScale','iconWeight','iconColor'],pageIcons:['pageIconTheme'],audio:['audioPeakMeter','audioStripWidth','sliderShape','sliderTrackWidth','sliderStyle','sliderHandleStyle'],navigation:['swipeThreshold','wrapPages','animationPercent','gestureStripHeight','showPageIndicator','chromeAutoHide','chromeAutoHideSeconds'],overview:['showOverviewButton','overviewGesture','overviewThreshold'],studio:['confirmDeletion']};
+const families={themes:['themeId'],buttons:['buttonShape','buttonStyle'],widgets:['widgetShape','widgetStyle','widgetOpacity'],icons:['iconScale','iconWeight','iconColor'],pageIcons:['pageIconTheme'],audio:['audioPeakMeter','audioStripWidth','sliderShape','sliderTrackWidth','sliderStyle','sliderHandleStyle'],navigation:['swipeThreshold','wrapPages','animationPercent','gestureStripHeight','showPageIndicator','chromeAutoHide','chromeAutoHideSeconds'],overview:['showOverviewButton','overviewGesture','overviewThreshold'],studio:['confirmDeletion']};
 const categories=[...globals.matchAll(/\{key:"([^"\n]+)",\s*label:[^\n]+,\s*group:[^\n]+\}/g)].map(m=>m[1]);
 deep(categories,Object.keys(families),'nine unique editor categories in order');
 const keys=[];
@@ -34,7 +34,11 @@ for(const [family,fields] of Object.entries(families)){
     }
     const inAppearance=['themes','buttons','widgets','icons','audio'].includes(family);
     const body=group(inAppearance?appearance:globals,inAppearance?'settings.category':'panel.category',family);
-    for(const field of fields){ok(body.includes(field),`${family}/${field}`);keys.push(field);}
+    const themeSettings=read('studio/StudioThemeSettings.qml');
+    for(const field of fields){
+        if(family==='themes'&&field==='themeId'){ok(themeSettings.includes('setThemeById')&&read('core/DashboardStore.qml').includes('globalSettings.themeId'),`${family}/${field}`);keys.push(field);continue;}
+        ok(body.includes(field),`${family}/${field}`);keys.push(field);
+    }
     if(inAppearance)eq([...appearance.matchAll(new RegExp(`visible: settings.category === "${family}"`,'g'))].length,2+(family==='audio'?1:0),`${family} controls and preview (plus combined reset for audio)`);
 }
 const drawerKeys=['overlayWidget','drawerAudioSelection','drawerAudioOrder','drawerTopFlare','drawerShowBorder','drawerFlareRadius'];

@@ -137,14 +137,22 @@ var catalog = [
  {kind:'streamdeck_pad',name:'Stream Deck virtuel',group:'Utilitaires',w:28,h:14,mw:12,mh:8}
 ];
 var themes = [
- {name:'EdgeDeck Original',bg:'#090e18',panel:'#121c2c',surface:'#192437',border:'#40516a',text:'#e2edf9',muted:'#9baec8',accent:'#63e6e2',secondary:'#b7a0ff',black:'#070a10'},
- {name:'OLED Midnight',bg:'#000000',panel:'#090909',surface:'#151515',border:'#3b3b3b',text:'#f1f1f1',muted:'#a3a3a3',accent:'#f2f2f2',secondary:'#9aa5b1',black:'#000000'},
- {name:'Nord',bg:'#242933',panel:'#2e3440',surface:'#3b4252',border:'#4c566a',text:'#eceff4',muted:'#aab5c5',accent:'#88c0d0',secondary:'#b48ead',black:'#20242d'},
- {name:'Catppuccin Mocha',bg:'#11111b',panel:'#1e1e2e',surface:'#313244',border:'#585b70',text:'#cdd6f4',muted:'#a6adc8',accent:'#94e2d5',secondary:'#cba6f7',black:'#11111b'},
- {name:'Gruvbox',bg:'#1d2021',panel:'#282828',surface:'#3c3836',border:'#665c54',text:'#ebdbb2',muted:'#bdae93',accent:'#fabd2f',secondary:'#8ec07c',black:'#171919'},
- {name:'Cyberpunk',bg:'#100d20',panel:'#1b1530',surface:'#2e1f46',border:'#59366e',text:'#f3e8ff',muted:'#b6a0d4',accent:'#f6e547',secondary:'#ff63c8',black:'#090714'},
- {name:'Forest',bg:'#0a1814',panel:'#142a22',surface:'#1f3b30',border:'#3a6351',text:'#e5f4e9',muted:'#9fc3ae',accent:'#81e6a3',secondary:'#e0bd79',black:'#07130f'},
- {name:'Arctic Light',bg:'#e9eef5',panel:'#ffffff',surface:'#dce5ef',border:'#a2b3c5',text:'#152438',muted:'#465971',accent:'#087a83',secondary:'#7353a6',black:'#090e18'}
+ {id:'edgedeck-original',name:'EdgeDeck Original',mode:'dark',bg:'#090e18',panel:'#121c2c',surface:'#192437',border:'#40516a',text:'#e2edf9',muted:'#9baec8',accent:'#63e6e2',secondary:'#b7a0ff',black:'#070a10'},
+ {id:'oled-midnight',name:'OLED Midnight',mode:'dark',bg:'#000000',panel:'#090909',surface:'#151515',border:'#3b3b3b',text:'#f1f1f1',muted:'#a3a3a3',accent:'#f2f2f2',secondary:'#9aa5b1',black:'#000000'},
+ {id:'nord',name:'Nord',mode:'dark',bg:'#242933',panel:'#2e3440',surface:'#3b4252',border:'#4c566a',text:'#eceff4',muted:'#aab5c5',accent:'#88c0d0',secondary:'#b48ead',black:'#20242d'},
+ {id:'catppuccin-mocha',name:'Catppuccin Mocha',mode:'dark',bg:'#11111b',panel:'#1e1e2e',surface:'#313244',border:'#585b70',text:'#cdd6f4',muted:'#a6adc8',accent:'#94e2d5',secondary:'#cba6f7',black:'#11111b'},
+ {id:'gruvbox',name:'Gruvbox',mode:'dark',bg:'#1d2021',panel:'#282828',surface:'#3c3836',border:'#665c54',text:'#ebdbb2',muted:'#bdae93',accent:'#fabd2f',secondary:'#8ec07c',black:'#171919'},
+ {id:'cyberpunk',name:'Cyberpunk',mode:'dark',bg:'#100d20',panel:'#1b1530',surface:'#2e1f46',border:'#59366e',text:'#f3e8ff',muted:'#b6a0d4',accent:'#f6e547',secondary:'#ff63c8',black:'#090714'},
+ {id:'forest',name:'Forest',mode:'dark',bg:'#0a1814',panel:'#142a22',surface:'#1f3b30',border:'#3a6351',text:'#e5f4e9',muted:'#9fc3ae',accent:'#81e6a3',secondary:'#e0bd79',black:'#07130f'},
+ {id:'arctic-light',name:'Arctic Light',mode:'light',bg:'#e9eef5',panel:'#ffffff',surface:'#dce5ef',border:'#a2b3c5',text:'#152438',muted:'#465971',accent:'#087a83',secondary:'#7353a6',black:'#090e18'},
+ {id:'dracula',name:'Dracula',mode:'dark',bg:'#1e1f29',panel:'#282a36',surface:'#343746',border:'#6272a4',text:'#f8f8f2',muted:'#9aa5ce',accent:'#bd93f9',secondary:'#50fa7b',black:'#171820'},
+ {id:'tokyo-night',name:'Tokyo Night',mode:'dark',bg:'#16161e',panel:'#1a1b26',surface:'#24283b',border:'#414868',text:'#c0caf5',muted:'#9aa5ce',accent:'#7aa2f7',secondary:'#bb9af7',black:'#101017'},
+ {id:'one-dark-pro',name:'One Dark Pro',mode:'dark',bg:'#1e2127',panel:'#282c34',surface:'#323842',border:'#4b5263',text:'#abb2bf',muted:'#848b98',accent:'#61afef',secondary:'#c678dd',black:'#181a1f'},
+ {id:'rose-pine',name:'Rosé Pine',mode:'dark',bg:'#191724',panel:'#1f1d2e',surface:'#26233a',border:'#524f67',text:'#e0def4',muted:'#908caa',accent:'#ebbcba',secondary:'#c4a7e7',black:'#13111c'},
+ {id:'kanagawa',name:'Kanagawa',mode:'dark',bg:'#16161d',panel:'#1f1f28',surface:'#2a2a37',border:'#54546d',text:'#dcd7ba',muted:'#9cabca',accent:'#7e9cd8',secondary:'#957fb8',black:'#111117'},
+ {id:'catppuccin-latte',name:'Catppuccin Latte',mode:'light',bg:'#eff1f5',panel:'#ffffff',surface:'#dce0e8',border:'#9ca0b0',text:'#4c4f69',muted:'#6c6f85',accent:'#1e66f5',secondary:'#8839ef',black:'#11111b'},
+ {id:'rose-pine-dawn',name:'Rosé Pine Dawn',mode:'light',bg:'#faf4ed',panel:'#fffaf3',surface:'#f2e9e1',border:'#cecacd',text:'#575279',muted:'#797593',accent:'#286983',secondary:'#b4637a',black:'#191724'},
+ {id:'github-light',name:'GitHub Light',mode:'light',bg:'#f6f8fa',panel:'#ffffff',surface:'#eaeef2',border:'#afb8c1',text:'#1f2328',muted:'#57606a',accent:'#0969da',secondary:'#8250df',black:'#0d1117'}
 ];
 function spec(kind) { return catalog.find(c=>c.kind===kind) || null; }
 function isBackdrop(kind) { const s = spec(kind); return !!(s && s.backdrop); }

@@ -45,7 +45,7 @@ for(const theme of L.themes){
  for(const weight of choices.iconWeight)for(const color of choices.iconColor)for(const glyph of ['play','stop','volume-on','chevron-up','zoom-in','keyboard','send']){
   const t={...theme,iconColor:color,iconWeight:weight};const target=T.iconPath(t,glyph);
   ok(fs.existsSync(__dirname+'/../pages/icons/'+target),target);
-  const dark=theme.name==='Arctic Light'&&color==='original';eq(target.includes('dark/'),dark);
+  const dark=T.isLightTheme(theme)&&color==='original';eq(target.includes('dark/'),dark);
   const shouldWeight=weight!=='original'&&!['play','stop'].includes(glyph);
   eq(target.startsWith(weight+'/'),shouldWeight);
   if(shouldWeight){const original=read('pages/icons/'+(dark?'dark/':'')+glyph+'.svg');eq(read('pages/icons/'+target),original.replace('stroke-width="1.8"',weight==='thin'?'stroke-width="1.2"':'stroke-width="2.5"'));}

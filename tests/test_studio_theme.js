@@ -8,10 +8,12 @@ vm.runInContext(read('StudioPalette.js').replace(/^\.pragma library/,'') ,palett
 const {themes} = require('./helpers/layout')();
 const original = JSON.stringify(themes);
 const choices = palette.choices(themes);
-assert.equal(choices.length, 9);
-assert.equal(new Set(choices.map(c=>c.id)).size,9);
+assert.equal(choices.length, 17);
+assert.equal(new Set(choices.map(c=>c.id)).size,17);
 assert.equal(choices[0].id,'studio-minimal');
 assert.equal(choices[8].id,'arctic-light');
+assert.equal(choices[9].id,'dracula');
+assert.equal(choices[16].id,'github-light');
 const reversed = palette.choices([...themes].reverse());
 for (const choice of choices) {
     const ink = palette.resolve(choice.palette);

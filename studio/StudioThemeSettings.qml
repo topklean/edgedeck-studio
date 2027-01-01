@@ -7,6 +7,7 @@ import "../design/Tokens.js" as Tokens
 ColumnLayout {
     id: screenSettings
     required property var controller
+    property var fileBrowser: null
     property var i18n: null
     function tr(key, params, fallbackText) {
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
@@ -18,8 +19,52 @@ ColumnLayout {
     }
     readonly property var ink: controller.colors
     readonly property var store: controller.store
+    readonly property int dashboardThemeIndex: (store && typeof store.effectiveThemeIndex === "number") ? store.effectiveThemeIndex : (store ? store.themeIndex : 0)
+    readonly property var customThemesList: (store && Array.isArray(store.customThemes)) ? store.customThemes : []
     readonly property real popupZoom: Math.max(.75, Math.min(2, controller.zoom))
+    property string pendingDeleteId: ""
     spacing: 10
+
+    function formatThemeLabel(item) {
+        if (!item) return ""
+        const base = item.name || ""
+        return item.custom
+            ? base + " · " + tr("studio.themes.customBadge", null, "Personnalisé")
+            : base
+    }
+
+    function openImportDialog() {
+        if (!fileBrowser || typeof fileBrowser.open !== "function" || !store || typeof store.importCustomThemeFile !== "function") return
+        fileBrowser.open({
+            target: "studio",
+            mode: "file",
+            title: tr("studio.themes.importDialogTitle", null, "Importer un thème JSON"),
+            contextKey: "theme_json",
+            extensions: [".json"],
+            thumbnails: false
+        }, function(paths) {
+            if (Array.isArray(paths) && paths.length > 0 && paths[0]) {
+                store.importCustomThemeFile(paths[0])
+            }
+        })
+    }
+
+    function openExportDialog(themeObj) {
+        if (!themeObj || !fileBrowser || typeof fileBrowser.open !== "function" || !store || typeof store.exportThemeToFile !== "function") return
+        const slug = (themeObj.id || "theme").replace(/[^a-z0-9_-]+/gi, "-")
+        fileBrowser.open({
+            target: "studio",
+            mode: "folder",
+            title: tr("studio.themes.exportDialogTitle", null, "Choisir le dossier d’export du thème"),
+            contextKey: "theme_export_dir",
+            thumbnails: false
+        }, function(paths) {
+            if (Array.isArray(paths) && paths.length > 0 && paths[0]) {
+                const dir = String(paths[0]).replace(/\/+$/, "")
+                store.exportThemeToFile(themeObj, dir + "/" + slug + ".json")
+            }
+        })
+    }
 
     component Heading: Text {
         Layout.fillWidth: true
@@ -166,8 +211,8 @@ ColumnLayout {
     Picker {
         objectName: "dashboardThemePicker"
         Accessible.name: screenSettings.tr("studio.themes.dashboardPickerAccessible", null, "Thème du dashboard")
-        model: screenSettings.store.themes.map(t => t.name)
-        currentIndex: screenSettings.store.themeIndex
+        model: screenSettings.store.themes.map(t => screenSettings.formatThemeLabel(t))
+        currentIndex: screenSettings.dashboardThemeIndex
         enabled: screenSettings.store.ready
         onActivated: index => screenSettings.store.setTheme(index)
     }
@@ -175,7 +220,7 @@ ColumnLayout {
     StudioButton {
         Layout.fillWidth: true
         text: screenSettings.tr("studio.themes.resetDashboard", null, "Rétablir EdgeDeck Original")
-        enabled: screenSettings.store.ready && screenSettings.store.themeIndex !== 0
+        enabled: screenSettings.store.ready && screenSettings.dashboardThemeIndex !== 0
         onClicked: screenSettings.store.setTheme(0)
     }
     Rectangle {
@@ -195,7 +240,7 @@ ColumnLayout {
     Picker {
         objectName: "studioThemePicker"
         Accessible.name: screenSettings.tr("studio.themes.studioPickerAccessible", null, "Thème de Studio")
-        model: screenSettings.controller.choices.map(t => t.name)
+        model: screenSettings.controller.choices.map(t => screenSettings.formatThemeLabel(t))
         currentIndex: screenSettings.controller.effectiveIndex
         enabled: !screenSettings.controller.following
         onActivated: index => screenSettings.controller.choose(index)
@@ -211,5 +256,147 @@ ColumnLayout {
         text: screenSettings.tr("studio.themes.resetStudio", null, "Rétablir Studio Minimal")
         enabled: screenSettings.controller.following || screenSettings.controller.independentIndex !== 0
         onClicked: screenSettings.controller.reset()
+    }
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.topMargin: 6
+        Layout.bottomMargin: 6
+        implicitHeight: 1
+        color: screenSettings.ink.border
+    }
+    Heading { text: screenSettings.tr("studio.themes.customHeading", null, "Thèmes personnalisés (JSON)") }
+    Description { text: screenSettings.tr("studio.themes.customDetail", null, "Créez, importez ou exportez vos propres thèmes au format JSON. Ils sont disponibles dans le Dashboard et dans Studio.") }
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+        StudioButton {
+            objectName: "createCustomThemeBtn"
+            Layout.fillWidth: true
+            text: screenSettings.tr("studio.themes.createFromActive", null, "Créer / Dupliquer")
+            enabled: screenSettings.store.ready
+            onClicked: themeEditorDialog.openCreate(screenSettings.store.theme)
+        }
+        StudioButton {
+            objectName: "importCustomThemeBtn"
+            Layout.fillWidth: true
+            text: screenSettings.tr("studio.themes.importJson", null, "Importer (.json)")
+            enabled: screenSettings.store.ready && !!screenSettings.fileBrowser
+            onClicked: screenSettings.openImportDialog()
+        }
+        StudioButton {
+            objectName: "exportActiveThemeBtn"
+            Layout.fillWidth: true
+            text: screenSettings.tr("studio.themes.exportActive", null, "Exporter (.json)")
+            enabled: screenSettings.store.ready && !!screenSettings.fileBrowser
+            onClicked: screenSettings.openExportDialog(screenSettings.store.theme)
+        }
+    }
+    Text {
+        Layout.fillWidth: true
+        visible: !!(screenSettings.store && screenSettings.store.customThemeStatus)
+        text: (screenSettings.store && screenSettings.store.customThemeStatus) ? String(screenSettings.store.customThemeStatus) : ""
+        font.pixelSize: 12
+        wrapMode: Text.WordWrap
+        color: (screenSettings.store && screenSettings.store.customThemeError)
+            ? screenSettings.ink.danger
+            : screenSettings.ink.accentText
+    }
+    Description {
+        visible: screenSettings.customThemesList.length === 0
+        text: screenSettings.tr("studio.themes.customEmpty", null, "Aucun thème personnalisé enregistré pour le moment.")
+    }
+    Repeater {
+        model: screenSettings.customThemesList
+        Rectangle {
+            id: customRow
+            required property var modelData
+            Layout.fillWidth: true
+            implicitHeight: rowContent.implicitHeight + 16
+            radius: Tokens.buttonRadius
+            color: screenSettings.ink.surface
+            border.width: 1
+            border.color: (screenSettings.store && screenSettings.store.theme && screenSettings.store.theme.id === modelData.id)
+                ? screenSettings.ink.accent
+                : screenSettings.ink.border
+
+            ColumnLayout {
+                id: rowContent
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                spacing: 6
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text {
+                        Layout.fillWidth: true
+                        text: customRow.modelData.name
+                        font.pixelSize: 14
+                        font.bold: true
+                        color: screenSettings.ink.text
+                        elide: Text.ElideRight
+                    }
+                    Row {
+                        spacing: 3
+                        Repeater {
+                            model: ["bg", "panel", "accent", "text"]
+                            Rectangle {
+                                required property string modelData
+                                width: 14
+                                height: 14
+                                radius: 3
+                                color: customRow.modelData[modelData]
+                                border.width: 1
+                                border.color: screenSettings.ink.border
+                            }
+                        }
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    StudioButton {
+                        text: screenSettings.tr("studio.themes.apply", null, "Appliquer")
+                        enabled: screenSettings.store.ready
+                        onClicked: screenSettings.store.setThemeById(customRow.modelData.id)
+                    }
+                    StudioButton {
+                        text: screenSettings.tr("studio.themes.edit", null, "Modifier")
+                        enabled: screenSettings.store.ready
+                        onClicked: themeEditorDialog.openEdit(customRow.modelData)
+                    }
+                    StudioButton {
+                        text: screenSettings.tr("studio.themes.export", null, "Exporter")
+                        enabled: screenSettings.store.ready && !!screenSettings.fileBrowser
+                        onClicked: screenSettings.openExportDialog(customRow.modelData)
+                    }
+                    Item { Layout.fillWidth: true }
+                    StudioButton {
+                        text: screenSettings.pendingDeleteId === customRow.modelData.id
+                            ? screenSettings.tr("studio.themes.confirmDelete", null, "Confirmer")
+                            : screenSettings.tr("studio.themes.delete", null, "Supprimer")
+                        highlighted: screenSettings.pendingDeleteId === customRow.modelData.id
+                        enabled: screenSettings.store.ready
+                        onClicked: {
+                            const needConfirm = !(screenSettings.store && screenSettings.store.globalSettings && screenSettings.store.globalSettings.confirmDeletion === false)
+                            if (needConfirm && screenSettings.pendingDeleteId !== customRow.modelData.id) {
+                                screenSettings.pendingDeleteId = customRow.modelData.id
+                                return
+                            }
+                            screenSettings.pendingDeleteId = ""
+                            screenSettings.store.deleteCustomTheme(customRow.modelData.id)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    StudioThemeEditorDialog {
+        id: themeEditorDialog
+        studioThemeScope: screenSettings.controller
+        popupZoom: screenSettings.popupZoom
+        store: screenSettings.store
+        i18n: screenSettings.i18n
     }
 }

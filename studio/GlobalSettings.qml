@@ -12,6 +12,7 @@ Item {
     required property var editorThemeContext
     required property var store
     property var iconThemes: null
+    property var fileBrowser: null
     property var i18n: null
     function tr(key, params, fallbackText) {
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
@@ -296,7 +297,7 @@ Item {
             Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; spacing: 10
             Text { text: panel.categoryLabel; color: panel.editorColors.text; font.pixelSize: 24; font.bold: true; Layout.fillWidth:true }
             Note { text: panel.tr("studio.global.autoSaveNote", null, "Réglages globaux · Application et sauvegarde automatiques.") }
-            AppearanceSettings { store:panel.store; category:panel.category; visible:panel.appearanceCategory; editorThemeContext:panel.editorThemeContext; i18n:panel.i18n; Layout.fillHeight:true }
+            AppearanceSettings { store:panel.store; category:panel.category; visible:panel.appearanceCategory; editorThemeContext:panel.editorThemeContext; fileBrowser:panel.fileBrowser; i18n:panel.i18n; Layout.fillHeight:true }
             StudioIconThemeSettings {
                 objectName: "globalIconThemeSettings"
                 visible: panel.pageIconsCategory

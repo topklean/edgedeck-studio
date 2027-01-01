@@ -20,7 +20,7 @@ const expected = {widgetRadius:7,sectionRadius:8,cardRadius:12,buttonRadius:8,co
     studioHeadingFont:15,studioSmallFont:12,studioTabRadius:6,studioTabMinRadius:5, chatKeyboardHeight:162, chatKeyboardOpacity:.60, chatKeyboardKeyOpacity:.88, studioAudioOptionHeight:44, studioAudioOptionFont:13, studioAudioMaxRows:7,studioTrackRowHeight:44,studioTrackIndicatorSize:24,studioTrackFont:15};
 for(const [k,v] of Object.entries(expected)) eq(Tokens[k],v,k);
 const layout = vm.createContext({}); require('./helpers/layout')(layout);
-eq(layout.themes.length,8);
+eq(layout.themes.length,16);
 // All palette roles and original-theme overrides remain identical to v0.4.0.
 for(const theme of [null,undefined,...layout.themes]) for(const role of Object.keys(layout.themes[0]).filter(k=>k!=='name')) {
     const original='#123456';

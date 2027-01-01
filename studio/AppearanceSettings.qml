@@ -10,6 +10,7 @@ SplitView {
     readonly property var editorColors: StudioPalette.forItem(settings)
     required property var editorThemeContext
     required property var store
+    property var fileBrowser: null
     property var i18n: null
     function tr(key, params, fallbackText) {
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
@@ -135,6 +136,7 @@ SplitView {
                 StudioThemeSettings {
                     Layout.fillWidth: true
                     controller: settings.editorThemeContext
+                    fileBrowser: settings.fileBrowser
                     i18n: settings.i18n
                 }
             }

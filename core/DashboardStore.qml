@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import "Layout.js" as L
+import "ThemeSchema.js" as ThemeSchema
 import "Overview.js" as O
 import "Swipe.js" as S
 import "UndoHistory.js" as H
@@ -23,8 +24,21 @@ Item {
     property alias pages: pageModel
     property alias widgets: widgetModel
     readonly property var catalog: L.catalog
-    readonly property var themes: L.themes
+    property var customThemes: []
+    readonly property var themes: ThemeSchema.mergeThemes(L.themes, customThemes)
     property int themeIndex: 0
+    readonly property int effectiveThemeIndex: {
+        const wanted = globalSettings && typeof globalSettings.themeId === "string" ? globalSettings.themeId : ""
+        if (wanted) {
+            for (let i = 0; i < themes.length; ++i) {
+                if (themes[i] && themes[i].id === wanted) return i
+            }
+        }
+        return Math.max(0, Math.min(themes.length - 1, themeIndex))
+    }
+    readonly property string customThemeStatus: customThemesStore.lastMessage
+    readonly property bool customThemeError: customThemesStore.lastError
+    readonly property string customThemesPath: customThemesStore.themesPath
     property int canvasCols: 64
     property int canvasRows: 18
     readonly property var gridBounds: ({cols: canvasCols, rows: canvasRows})
@@ -42,7 +56,7 @@ Item {
     // Visual preferences travel with the effective palette, not the stored theme list.
     readonly property string buttonShape: globalSettings.buttonShape
     readonly property string buttonStyle: globalSettings.buttonStyle
-    readonly property var theme: Object.assign({}, themes[themeIndex], {buttonShape:buttonShape, buttonStyle:buttonStyle,
+    readonly property var theme: Object.assign({}, themes[effectiveThemeIndex] || themes[0], {buttonShape:buttonShape, buttonStyle:buttonStyle,
         widgetShape:globalSettings.widgetShape, widgetStyle:globalSettings.widgetStyle, widgetOpacity:globalSettings.widgetOpacity,
         iconScale:globalSettings.iconScale, iconColor:globalSettings.iconColor, iconWeight:globalSettings.iconWeight, sliderTrackWidth:globalSettings.sliderTrackWidth, audioStripWidth:globalSettings.audioStripWidth, audioPeakMeter:globalSettings.audioPeakMeter, sliderShape:globalSettings.sliderShape, sliderStyle:globalSettings.sliderStyle, sliderHandleStyle:globalSettings.sliderHandleStyle})
     property string currentPage: "page-1"
@@ -181,6 +195,19 @@ Item {
     }
     ListModel { id: pageModel }
     ListModel { id: widgetModel }
+    CustomThemesStore {
+        id: customThemesStore
+        configPath: store.configPath
+        enabled: !store.allowEmptyPages
+        i18n: store.i18n
+        onThemesUpdated: {
+            store.customThemes = customThemesStore.themes
+            store.revision++
+        }
+        onThemeImported: (themeId, themeName) => {
+            if (store.ready && themeId) store.setThemeById(themeId)
+        }
+    }
     FileView {
         id: disk
         path: store.configPath
@@ -974,7 +1001,49 @@ Item {
         revision++
         save()
     }
-    function setTheme(i) {if(i>=0&&i<themes.length){themeIndex=i;save()}}
+    function setTheme(i) {
+        if (i < 0 || i >= themes.length) return
+        const target = themes[i]
+        themeIndex = i < L.themes.length ? i : 0
+        const nextId = (target && typeof target.id === "string") ? target.id : ""
+        if (globalSettings.themeId !== nextId) {
+            const next = Object.assign({}, globalSettings)
+            next.themeId = nextId
+            globalSettings = next
+        }
+        save()
+    }
+    function setThemeById(id) {
+        const clean = ThemeSchema.validThemeId(id)
+        if (!clean) return false
+        for (let i = 0; i < themes.length; ++i) {
+            if (themes[i] && themes[i].id === clean) {
+                setTheme(i)
+                return true
+            }
+        }
+        return false
+    }
+    function saveCustomTheme(raw, originalId) {
+        return customThemesStore.saveCustomTheme(raw, originalId)
+    }
+    function deleteCustomTheme(id) {
+        const activeId = globalSettings && globalSettings.themeId ? globalSettings.themeId : ""
+        const ok = customThemesStore.deleteCustomTheme(id)
+        if (ok && activeId === id) {
+            setTheme(0)
+        }
+        return ok
+    }
+    function importCustomThemeFile(filePath) {
+        return customThemesStore.importFromFile(filePath)
+    }
+    function importCustomThemeText(jsonText) {
+        return customThemesStore.importFromText(jsonText)
+    }
+    function exportThemeToFile(themeObj, filePath) {
+        return customThemesStore.exportToFile(themeObj, filePath)
+    }
     function setCanvasGrid(cols, rows) {
         if (!ready) return false
         const b = L.normalizeBounds({cols: Math.round(cols), rows: Math.round(rows)})

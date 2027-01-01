@@ -6,13 +6,31 @@ var colors = Object.freeze({bg:"#0e1018", panel:"#141722", surface:"#181b29", bo
 var ids = Object.freeze({
     "EdgeDeck Original":"edgedeck-original", "OLED Midnight":"oled-midnight",
     "Nord":"nord", "Catppuccin Mocha":"catppuccin-mocha", "Gruvbox":"gruvbox",
-    "Cyberpunk":"cyberpunk", "Forest":"forest", "Arctic Light":"arctic-light"
+    "Cyberpunk":"cyberpunk", "Forest":"forest", "Arctic Light":"arctic-light",
+    "Dracula":"dracula", "Tokyo Night":"tokyo-night", "One Dark Pro":"one-dark-pro",
+    "Rosé Pine":"rose-pine", "Kanagawa":"kanagawa", "Catppuccin Latte":"catppuccin-latte",
+    "Rosé Pine Dawn":"rose-pine-dawn", "GitHub Light":"github-light"
 })
 
+function choiceId(t) {
+    if (!t || typeof t !== "object") return ""
+    if (typeof t.id === "string" && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(t.id)) return t.id
+    return Object.prototype.hasOwnProperty.call(ids, t.name) ? ids[t.name] : ""
+}
+
 function choices(themes) {
-    return [{id:"studio-minimal", name:"Studio Minimal", palette:colors}].concat(
-        themes.filter(t => Object.prototype.hasOwnProperty.call(ids,t.name))
-              .map(t => ({id:ids[t.name], name:t.name, palette:t})))
+    const list = [{id:"studio-minimal", name:"Studio Minimal", palette:colors, custom:false, mode:"dark"}]
+    if (!Array.isArray(themes)) return list
+    const seen = Object.create(null)
+    seen["studio-minimal"] = true
+    for (let i = 0; i < themes.length; ++i) {
+        const t = themes[i]
+        const cid = choiceId(t)
+        if (!cid || seen[cid]) continue
+        seen[cid] = true
+        list.push({id:cid, name:t.name, palette:t, custom:!!t.custom, mode:t.mode || (luminance(t.bg) > 0.45 ? "light" : "dark")})
+    }
+    return list
 }
 
 function mix(a,b,amount) {

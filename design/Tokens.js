@@ -136,10 +136,26 @@ function drawerFlare(availableWidth, panelWidth, panelHeight, requested) {
     return Math.max(0,Math.min(radius,(availableWidth-panelWidth)/2, panelHeight/4,panelWidth/2))
 }
 
+function themeLuminance(hex) {
+    if (typeof hex !== "string" || !/^#[0-9a-fA-F]{6}$/.test(hex)) return 0
+    function linear(i) {
+        const v = parseInt(hex.slice(i, i + 2), 16) / 255
+        return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)
+    }
+    return 0.2126 * linear(1) + 0.7152 * linear(3) + 0.0722 * linear(5)
+}
+function isLightTheme(theme) {
+    if (!theme || typeof theme !== "object") return false
+    if (theme.mode === "light") return true
+    if (theme.mode === "dark") return false
+    if (typeof theme.bg === "string" && /^#[0-9a-fA-F]{6}$/.test(theme.bg))
+        return themeLuminance(theme.bg) > 0.45
+    return theme.name === "Arctic Light"
+}
 function iconPath(theme, glyph) {
     const weight = theme ? theme.iconWeight : "original"
     const weighted = glyph !== "play" && glyph !== "stop" && (weight === "thin" || weight === "bold")
-    const dark = theme && theme.name === "Arctic Light" && (!theme.iconColor || theme.iconColor === "original")
+    const dark = isLightTheme(theme) && (!theme.iconColor || theme.iconColor === "original")
     return (weighted ? weight+"/" : "") + (dark ? "dark/" : "") + glyph + ".svg"
 }
 function sliderWidth(theme) {

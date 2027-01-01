@@ -334,6 +334,7 @@ FloatingWindow {
                     id: globalSettingsView
                     editorThemeContext: editorTheme
                     iconThemes: win.iconThemes
+                    fileBrowser: win.service ? win.service.fileBrowser : null
                     i18n: win.i18n
                     anchors.fill:parent; anchors.margins:12
                     visible:win.globalTab; store:win.globalStore; zoom:win.zoomPercent

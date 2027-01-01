@@ -42,15 +42,15 @@ Item {
             const studio = findChild(selectors,"studioThemePicker")
             const deck = findChild(selectors,"dashboardThemePicker")
             const sync = findChild(selectors,"followDashboardTheme")
-            compare(deck.count, 8)
-            compare(studio.count, 9)
+            compare(deck.count, 16)
+            compare(studio.count, 17)
             let cases=0
             for (const zoom of [.75,1,1.25,1.5,2]) {
                 controller.zoom = zoom
-                for (let d=0; d<8; ++d) {
+                for (let d=0; d<16; ++d) {
                     deck.activated(d)
                     controller.follow(false)
-                    for (let s=0; s<9; ++s) {
+                    for (let s=0; s<17; ++s) {
                         studio.activated(s)
                         compare(studio.currentIndex,s)
                         compare(sample.editorColors.bg,s===0 ? "#0e1018" : L.themes[s-1].bg)
@@ -66,7 +66,7 @@ Item {
                     cases++
                 }
             }
-            compare(cases,400)
+            compare(cases,1440)
         }
         function test_control_states() {
             const w = sample.width, h = sample.height

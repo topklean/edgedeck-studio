@@ -6,6 +6,14 @@
 - **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.39` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
 - **`main`** : release patch `0.8.39` — **focus clavier Wayland `OnDemand` sur le Deck plein écran, reprise de session musicale au démarrage & directive permanente d'analyse vérifiée (`0.0–1.0` + effets de bord)**.
 
+## Travail en cours — Branche `feat/themes-catalog-json` (worktree `.worktrees/themes-catalog-json`)
+- **Propositions A + B (Thèmes populaires + Thèmes personnalisés JSON)** :
+  - **Catalogue enrichi (`core/LayoutCatalog.js`)** : +8 thèmes populaires en fin de liste (indices `0..7` historiques préservés) : *Dracula*, *Tokyo Night*, *One Dark Pro*, *Rosé Pine*, *Kanagawa*, *Catppuccin Latte*, *Rosé Pine Dawn*, *GitHub Light* (`16` thèmes Deck intégrés + *Studio Minimal* = `17` choix Studio).
+  - **Détection clair/sombre par luminance (`design/Tokens.js`, `core/ThemeSchema.js`)** : `Tokens.isLightTheme()` remplace le test en dur `Arctic Light` pour sélectionner automatiquement les icônes sombres sur tous les thèmes clairs (intégrés et personnalisés).
+  - **Thèmes personnalisés JSON zéro-Python (`core/ThemeSchema.js`, `core/CustomThemesStore.qml`, `core/LayoutOptions.js`, `core/DashboardStore.qml`, `core/DeckSecondaryStore.qml`)** : stockage dans `<configRoot>/themes.json` via `FileView`, rétro-compatibilité schéma 1 (`themeIndex` + `globalSettings.themeId`), propagation multi-écran et suivi Studio (`studio/StudioTheme.qml`, `studio/StudioPalette.js`).
+  - **UI Studio (`studio/StudioThemeSettings.qml`, `studio/StudioThemeEditorDialog.qml`)** : création/duplication, édition visuelle des 9 rôles avec aperçu live et ratio de contraste WCAG, import/export `.json` via `FileBrowserService`, suppression confirmée, localisation EN/FR complète (`i18n/en.js`, `i18n/fr.js`).
+  - **Validation** : `test_themes.js` (`81`), `test_studio_theme.js` (`544` états / `17` palettes WCAG), `test_design_system.js` (`7 665`), `test_extended_appearance.js` (`18 606`), `test_studio_minimal.js` (`3 340`), `test_profiles_ui.js` (`104`), `test_i18n.js`, `qmllint` (`0` erreur) et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP, `1 440` combinaisons dans `tst_StudioTheme.qml`) **PASS**.
+
 ## Dernier lot livré — Focus clavier Deck & reprise session musicale (`0.8.39`)
 - **`fix/deck-keyboard-music-resume` → `main`** :
   - `desktop/NativeLayerShell.cpp`, `shell.qml`, `core/MusicService.qml`, `core/edgedeck-core/src/MusicLibraryModule.tenor`, `desktop/NativeMusicLibrary.cpp`, `AGENTS.md`, `tests/test_music_player.js`.

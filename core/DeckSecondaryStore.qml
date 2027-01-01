@@ -19,6 +19,12 @@ Item {
 
     function _applyGlobalsToStore(s) {
         if (!s || !globalSource) return
+        if (Array.isArray(globalSource.customThemes)) {
+            const nextCustomJson = JSON.stringify(globalSource.customThemes)
+            const curCustomJson = Array.isArray(s.customThemes) ? JSON.stringify(s.customThemes) : ""
+            if (curCustomJson !== nextCustomJson)
+                s.customThemes = globalSource.customThemes.slice()
+        }
         if (typeof globalSource.themeIndex === "number" && s.themeIndex !== globalSource.themeIndex)
             s.themeIndex = globalSource.themeIndex
         if (globalSource.globalSettings && typeof globalSource.globalSettings === "object") {

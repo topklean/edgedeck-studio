@@ -8,7 +8,7 @@ let tests=0;
 function eq(a,b){assert.deepEqual(plain(a),plain(b));tests++}
 function ok(x){assert.ok(x);tests++}
 function throws(f){assert.throws(f);tests++}
-eq(L.catalog.length,132);eq(L.themes.length,8);
+eq(L.catalog.length,132);eq(L.themes.length,16);
 eq(L.isBackdrop('group_frame'),true);
 eq(L.isBackdrop('obs_scene'),false);
 eq(L.overlayEligible('group_frame'),false);
