@@ -51,6 +51,51 @@ FloatingWindow {
     function openAppPicker(options, callback) {
         if (appPickerDialog) appPickerDialog.openPicker(options || ({}), callback)
     }
+    property string returnDeckDisplay: ""
+    property string returnDeckPageId: ""
+    function openStreamDeckEditorFromDeck(serial) {
+        const ser = String(serial || "").trim()
+        if (!ser) return
+        if (win.service && typeof win.service.editingDisplay === "function") {
+            const cur = String(win.service.editingDisplay() || "")
+            if (cur && !cur.startsWith("sd:")) returnDeckDisplay = cur
+        }
+        if (win.store && win.store.currentPage)
+            returnDeckPageId = String(win.store.currentPage)
+        if (win.service && typeof win.service.editDisplayInStudio === "function")
+            win.service.editDisplayInStudio("sd:" + ser, 5, 3)
+        studioHeader.selectTabById("pages")
+    }
+    function returnToDeckFromStreamDeck() {
+        let target = String(returnDeckDisplay || "")
+        if (!target && win.service && typeof win.service.activeDeckDisplayList === "function") {
+            const list = win.service.activeDeckDisplayList()
+            if (Array.isArray(list)) {
+                const hit = list.find(d => d && d.name && !String(d.name).startsWith("sd:"))
+                if (hit) target = String(hit.name)
+            }
+        }
+        if (!target && win.service && win.service.outputName)
+            target = String(win.service.outputName)
+        const savedPage = String(returnDeckPageId || "")
+        returnDeckDisplay = ""
+        returnDeckPageId = ""
+        if (target && win.service && typeof win.service.editDisplayInStudio === "function") {
+            let cols = 64, rows = 18
+            const activeMap = win.service.profiles && win.service.profiles.activeDisplays ? win.service.profiles.activeDisplays : null
+            if (activeMap && activeMap[target]) {
+                cols = activeMap[target].canvasCols || cols
+                rows = activeMap[target].canvasRows || rows
+            }
+            win.service.editDisplayInStudio(target, cols, rows)
+            if (savedPage) {
+                Qt.callLater(function() {
+                    if (win.store && typeof win.store.choosePage === "function" && win.store.pageIndex(savedPage) >= 0)
+                        win.store.choosePage(savedPage, 0)
+                })
+            }
+        }
+    }
     StudioPreferences {
         id: studioPrefs
         configPath: win.store.configPath

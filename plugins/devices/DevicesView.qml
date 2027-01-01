@@ -35,6 +35,7 @@ Item {
     property var sdSetLabelReal: null
     property var sdSetBrightnessReal: null
     property var sdSetEnabledReal: null
+    property var sdSetGridReal: null
     property var sdOpenEditorReal: null
     property var confirmDeleteHandler: null
     property var camerasList: []
@@ -1185,8 +1186,19 @@ Item {
             i18n: page.i18n
             device: page.selectedStreamDeckDevice
             workerStatus: page.streamDeckWorkerStatus
+            deckPixelWidth: {
+                const list = Array.isArray(page.screens) ? page.screens : []
+                const hit = list.find(s => s && s.name === page.activeDeckOutput) || list[0]
+                return (hit && hit.width > 0) ? Math.round(hit.width) : 2560
+            }
+            deckPixelHeight: {
+                const list = Array.isArray(page.screens) ? page.screens : []
+                const hit = list.find(s => s && s.name === page.activeDeckOutput) || list[0]
+                return (hit && hit.height > 0) ? Math.round(hit.height) : 720
+            }
             onRenameRequested: (serial, label) => { if (typeof page.sdSetLabelReal === "function") page.sdSetLabelReal(serial, label) }
             onBrightnessChanged: (serial, b) => { if (typeof page.sdSetBrightnessReal === "function") page.sdSetBrightnessReal(serial, b) }
+            onGridChanged: (serial, cols, rows) => { if (typeof page.sdSetGridReal === "function") page.sdSetGridReal(serial, cols, rows) }
             onToggleEnabledRequested: (serial, en) => { if (typeof page.sdSetEnabledReal === "function") page.sdSetEnabledReal(serial, en) }
             onConfigureKeysRequested: serial => { if (typeof page.sdOpenEditorReal === "function") page.sdOpenEditorReal(serial) }
             onRemoveVirtualRequested: serial => page.requestRemoveVirtualStreamDeck(serial)

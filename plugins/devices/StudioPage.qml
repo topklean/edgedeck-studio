@@ -39,12 +39,13 @@ DevicesView {
     streamDeckDevices: sdReady ? (sdRuntime.configRevision, sdRuntime.physicalDevices, sdRuntime.allDevices()) : []
     streamDeckWorkerStatus: sdReady ? sdRuntime.workerStatus : ({ available: false, missing: [], udevWarning: false, error: "" })
     sdRescanReal: sdReady ? (() => sdRuntime.rescan()) : null
-    sdAddVirtualReal: sdReady ? ((modelId, label) => sdRuntime.addVirtualDevice(modelId, label)) : null
+    sdAddVirtualReal: sdReady ? ((modelId, label, cols, rows) => sdRuntime.addVirtualDevice(modelId, label, cols, rows)) : null
     sdRemoveVirtualReal: sdReady ? (serial => sdRuntime.removeVirtualDevice(serial)) : null
     sdRemoveOfflineReal: sdReady ? (serial => sdRuntime.removeOfflineDevice(serial)) : null
     sdSetLabelReal: sdReady ? ((serial, label) => sdRuntime.setDeviceLabel(serial, label)) : null
     sdSetBrightnessReal: sdReady ? ((serial, b) => sdRuntime.setDeviceBrightness(serial, b)) : null
     sdSetEnabledReal: sdReady ? ((serial, en) => sdRuntime.setDeviceEnabled(serial, en)) : null
+    sdSetGridReal: sdReady ? ((serial, cols, rows) => sdRuntime.setDeviceGrid(serial, cols, rows)) : null
     sdOpenEditorReal: studioContext && typeof studioContext.openStreamDeckEditor === "function" ? studioContext.openStreamDeckEditor : null
     confirmDeleteHandler: studioContext && typeof studioContext.confirmDelete === "function" ? studioContext.confirmDelete : null
 

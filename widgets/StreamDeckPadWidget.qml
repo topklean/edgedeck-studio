@@ -72,7 +72,7 @@ Rectangle {
         const cfg = sdRuntime.config
         return cfg && cfg.devices && cfg.devices[targetSerial] ? cfg.devices[targetSerial] : null
     }
-    readonly property var modelMeta: devCfg ? SD.modelInfo(devCfg.model) : null
+    readonly property var modelMeta: devCfg ? SD.deviceModelInfo(devCfg) : null
     readonly property int gridCols: modelMeta ? Math.max(1, modelMeta.cols) : 5
     readonly property int gridRows: modelMeta ? Math.max(1, modelMeta.rows) : 3
     readonly property int keyCount: modelMeta ? Math.max(0, modelMeta.keys) : 0
@@ -166,9 +166,9 @@ Rectangle {
                         required property var modelData
                         required property int index
                         readonly property bool isCurrent: !!(pad.activePageObj && pad.activePageObj.id === modelData.id)
-                        implicitWidth: Math.max(24, pillTxt.implicitWidth + 12)
-                        implicitHeight: 22
-                        radius: 6
+                        implicitWidth: Math.max(32, pillTxt.implicitWidth + 20)
+                        implicitHeight: 26
+                        radius: 7
                         color: isCurrent ? pad.theme.accent : pad.theme.surface
                         border.width: 1
                         border.color: isCurrent ? pad.theme.accent : pad.theme.border
@@ -177,7 +177,7 @@ Rectangle {
                             anchors.centerIn: parent
                             text: String(pagePill.modelData.name || ("P" + (pagePill.index + 1)))
                             color: pagePill.isCurrent ? "#090e18" : pad.theme.muted
-                            font.pixelSize: 10
+                            font.pixelSize: 11
                             font.bold: pagePill.isCurrent
                             elide: Text.ElideRight
                             maximumLineCount: 1
@@ -229,143 +229,158 @@ Rectangle {
             }
         }
 
-        // Key grid (cols x rows)
-        GridLayout {
-            id: keyGrid
+        // Strict 1:1 square key grid (centered cleanly inside available space)
+        Item {
+            id: keyGridContainer
             visible: !!pad.devCfg && pad.keyCount > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
-            columns: pad.gridCols
-            rows: pad.gridRows
-            columnSpacing: Math.max(4, Math.round(Math.min(pad.width, pad.height) * 0.014))
-            rowSpacing: columnSpacing
+            readonly property int gridGap: Math.max(6, Math.round(Math.min(width, height) * 0.018))
+            readonly property int tileSize: Math.max(
+                28,
+                Math.floor(Math.min(
+                    (width - Math.max(0, pad.gridCols - 1) * gridGap) / Math.max(1, pad.gridCols),
+                    (height - Math.max(0, pad.gridRows - 1) * gridGap) / Math.max(1, pad.gridRows)
+                ))
+            )
 
-            Repeater {
-                model: pad.devCfg ? pad.keyCount : 0
-                delegate: Item {
-                    id: keyCell
-                    required property int index
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumWidth: 28
-                    Layout.minimumHeight: 28
+            Grid {
+                id: keyGrid
+                anchors.centerIn: parent
+                columns: pad.gridCols
+                rows: pad.gridRows
+                columnSpacing: keyGridContainer.gridGap
+                rowSpacing: keyGridContainer.gridGap
 
-                    readonly property var keyCfg: {
-                        if (pad.sdRuntime) pad.sdRuntime.configRevision
-                        const pg = pad.activePageObj
-                        const keys = pg && pg.keys ? pg.keys : null
-                        return (keys && keys[String(index)]) ? SD.normalizeKey(keys[String(index)]) : SD.defaultKey()
-                    }
-                    readonly property var vis: SD.resolveKeyVisual(
-                        keyCfg,
-                        pad.liveState,
-                        pad.theme,
-                        pad.i18n,
-                        pad.pluginActions,
-                        pad.targetSerial + ":" + index
-                    )
+                Repeater {
+                    model: pad.devCfg ? pad.keyCount : 0
+                    delegate: Item {
+                        id: keyCell
+                        required property int index
+                        width: keyGridContainer.tileSize
+                        height: keyGridContainer.tileSize
+                        readonly property int innerPad: Math.max(8, Math.round(width * 0.11))
 
-                    Rectangle {
-                        id: tileFace
-                        anchors.fill: parent
-                        radius: Math.max(6, Math.min(14, Math.round(Math.min(width, height) * 0.14)))
-                        color: keyCell.vis.bg
-                        border.width: keyCell.vis.active ? 2 : 1
-                        border.color: keyCell.vis.active ? keyCell.vis.accent : pad.theme.border
-                        scale: (!pad.preview && keyMouse.pressed) ? 0.95 : 1.0
-                        clip: true
-                        Behavior on scale { NumberAnimation { duration: 70 } }
-
-                        Design.EdgeRoundedClip {
-                            visible: !!keyCell.vis.bgImagePath
-                            anchors.fill: parent
-                            anchors.margins: 1
-                            radius: Math.max(2, tileFace.radius - 1)
-                            Image {
-                                anchors.fill: parent
-                                source: keyCell.vis.bgImagePath ? pad.iconUrlFor(keyCell.vis.bgImagePath) : ""
-                                sourceSize: Qt.size(256, 256)
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                smooth: true
-                            }
+                        readonly property var keyCfg: {
+                            if (pad.sdRuntime) pad.sdRuntime.configRevision
+                            const pg = pad.activePageObj
+                            const keys = pg && pg.keys ? pg.keys : null
+                            return (keys && keys[String(index)]) ? SD.normalizeKey(keys[String(index)]) : SD.defaultKey()
                         }
+                        readonly property var vis: SD.resolveKeyVisual(
+                            keyCfg,
+                            pad.liveState,
+                            pad.theme,
+                            pad.i18n,
+                            pad.pluginActions,
+                            pad.targetSerial + ":" + index
+                        )
 
-                        // Badge top-right
                         Rectangle {
-                            visible: !!keyCell.vis.badge
-                            anchors.top: parent.top
-                            anchors.right: parent.right
-                            anchors.margins: 4
-                            radius: 4
-                            implicitWidth: badgeLbl.implicitWidth + 8
-                            implicitHeight: 15
-                            color: keyCell.vis.accent
+                            id: tileFace
+                            anchors.fill: parent
+                            radius: Math.max(8, Math.min(16, Math.round(width * 0.14)))
+                            color: keyCell.vis.bg
+                            border.width: keyCell.vis.active ? 2 : 1
+                            border.color: keyCell.vis.active ? keyCell.vis.accent : pad.theme.border
+                            scale: (!pad.preview && keyMouse.pressed) ? 0.95 : 1.0
+                            clip: true
+                            Behavior on scale { NumberAnimation { duration: 70 } }
+
+                            Design.EdgeRoundedClip {
+                                visible: !!keyCell.vis.bgImagePath
+                                anchors.fill: parent
+                                anchors.margins: 1
+                                radius: Math.max(2, tileFace.radius - 1)
+                                Image {
+                                    anchors.fill: parent
+                                    source: keyCell.vis.bgImagePath ? pad.iconUrlFor(keyCell.vis.bgImagePath) : ""
+                                    sourceSize: Qt.size(256, 256)
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    smooth: true
+                                }
+                            }
+
+                            // Badge top-right (respecting innerPad)
+                            Rectangle {
+                                visible: !!keyCell.vis.badge
+                                anchors.top: parent.top
+                                anchors.right: parent.right
+                                anchors.margins: Math.max(6, Math.round(keyCell.innerPad * 0.75))
+                                radius: 4
+                                implicitWidth: badgeLbl.implicitWidth + 8
+                                implicitHeight: 15
+                                color: keyCell.vis.accent
+                                Text {
+                                    id: badgeLbl
+                                    anchors.centerIn: parent
+                                    text: keyCell.vis.badge
+                                    color: "#ffffff"
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                    textFormat: Text.PlainText
+                                }
+                            }
+
+                            // Centered icon with inner padding
+                            Item {
+                                visible: !!keyCell.vis.iconPath
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.verticalCenterOffset: (!keyCell.vis.hideLabel && keyCell.vis.label) ? -Math.round((parent.height - keyCell.innerPad * 2) * 0.14) : 0
+                                readonly property int contentSpan: Math.max(16, parent.width - keyCell.innerPad * 2)
+                                width: Math.max(16, Math.round(contentSpan * ((!keyCell.vis.hideLabel && keyCell.vis.label) ? 0.50 : 0.64)))
+                                height: width
+                                readonly property bool tintSvg: pad.shouldTintSvg(keyCell.vis.iconPath)
+                                Image {
+                                    id: keyIconImg
+                                    anchors.fill: parent
+                                    source: pad.iconUrlFor(keyCell.vis.iconPath)
+                                    sourceSize: Qt.size(width * 2, height * 2)
+                                    fillMode: Image.PreserveAspectFit
+                                    asynchronous: true
+                                    smooth: true
+                                    visible: !parent.tintSvg
+                                }
+                                MultiEffect {
+                                    visible: parent.tintSvg
+                                    anchors.fill: keyIconImg
+                                    source: keyIconImg
+                                    colorization: 1.0
+                                    colorizationColor: keyCell.vis.fg
+                                }
+                            }
+
+                            // Label with generous inner padding from borders
                             Text {
-                                id: badgeLbl
-                                anchors.centerIn: parent
-                                text: keyCell.vis.badge
-                                color: "#ffffff"
-                                font.pixelSize: 9
+                                visible: !keyCell.vis.hideLabel && !!keyCell.vis.label
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.bottom: parent.bottom
+                                anchors.leftMargin: keyCell.innerPad
+                                anchors.rightMargin: keyCell.innerPad
+                                anchors.bottomMargin: keyCell.innerPad
+                                text: keyCell.vis.label
+                                color: keyCell.vis.fg
+                                font.pixelSize: Math.max(9, Math.min(14, Math.round(parent.width * 0.13)))
                                 font.bold: true
+                                horizontalAlignment: Text.AlignHCenter
+                                elide: Text.ElideRight
+                                maximumLineCount: 2
+                                wrapMode: Text.Wrap
                                 textFormat: Text.PlainText
                             }
-                        }
 
-                        // Centered icon
-                        Item {
-                            visible: !!keyCell.vis.iconPath
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.verticalCenterOffset: (!keyCell.vis.hideLabel && keyCell.vis.label) ? -Math.round(parent.height * 0.11) : 0
-                            width: Math.max(16, Math.round(Math.min(parent.width, parent.height) * ((!keyCell.vis.hideLabel && keyCell.vis.label) ? 0.44 : 0.56)))
-                            height: width
-                            readonly property bool tintSvg: pad.shouldTintSvg(keyCell.vis.iconPath)
-                            Image {
-                                id: keyIconImg
+                            MouseArea {
+                                id: keyMouse
                                 anchors.fill: parent
-                                source: pad.iconUrlFor(keyCell.vis.iconPath)
-                                sourceSize: Qt.size(width * 2, height * 2)
-                                fillMode: Image.PreserveAspectFit
-                                asynchronous: true
-                                smooth: true
-                                visible: !parent.tintSvg
-                            }
-                            MultiEffect {
-                                visible: parent.tintSvg
-                                anchors.fill: keyIconImg
-                                source: keyIconImg
-                                colorization: 1.0
-                                colorizationColor: keyCell.vis.fg
-                            }
-                        }
-
-                        // Label
-                        Text {
-                            visible: !keyCell.vis.hideLabel && !!keyCell.vis.label
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            anchors.margins: 5
-                            text: keyCell.vis.label
-                            color: keyCell.vis.fg
-                            font.pixelSize: Math.max(9, Math.min(14, Math.round(Math.min(parent.width, parent.height) * 0.14)))
-                            font.bold: true
-                            horizontalAlignment: Text.AlignHCenter
-                            elide: Text.ElideRight
-                            maximumLineCount: 2
-                            wrapMode: Text.Wrap
-                            textFormat: Text.PlainText
-                        }
-
-                        MouseArea {
-                            id: keyMouse
-                            anchors.fill: parent
-                            enabled: !pad.preview && keyCell.keyCfg.actionType !== "none"
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: {
-                                if (!pad.preview && pad.sdRuntime && pad.targetSerial) {
-                                    pad.sdRuntime.triggerKey(pad.targetSerial, keyCell.index)
+                                enabled: !pad.preview && keyCell.keyCfg.actionType !== "none"
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: {
+                                    if (!pad.preview && pad.sdRuntime && pad.targetSerial) {
+                                        pad.sdRuntime.triggerKey(pad.targetSerial, keyCell.index)
+                                    }
                                 }
                             }
                         }

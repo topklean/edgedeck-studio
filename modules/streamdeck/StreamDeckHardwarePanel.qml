@@ -5,6 +5,7 @@ import "../../design" as Design
 import "../../design/Tokens.js" as Tokens
 import "../../studio" as Studio
 import "../../studio/StudioPalette.js" as StudioPalette
+import "StreamDeck.js" as SD
 
 // Contextual right-hand hardware panel shown in DevicesView when a Stream Deck is selected.
 ColumnLayout {
@@ -15,9 +16,12 @@ ColumnLayout {
     property var device: null
     property var workerStatus: ({ available: false, missing: [], udevWarning: false, error: "" })
     property string sdSubTab: "hardware"
+    property int deckPixelWidth: 2560
+    property int deckPixelHeight: 720
 
     signal renameRequested(string serial, string label)
     signal brightnessChanged(string serial, int brightness)
+    signal gridChanged(string serial, int cols, int rows)
     signal toggleEnabledRequested(string serial, bool enabled)
     signal configureKeysRequested(string serial)
     signal removeVirtualRequested(string serial)
@@ -256,6 +260,132 @@ ColumnLayout {
                     property: "value"
                     value: panel.device ? panel.device.brightness : 75
                     when: !brightnessSlider.pressed
+                }
+            }
+
+            // Virtual Stream Deck custom 1:1 grid sizing
+            ColumnLayout {
+                objectName: "sdVirtualGridSection"
+                visible: !!(panel.device && panel.device.virtual === true)
+                Layout.fillWidth: true
+                spacing: 8
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: panel.colors.border
+                    opacity: 0.55
+                }
+
+                Text {
+                    text: panel.tr("streamdeck.customGrid.title", null, "Grille de touches (format carré 1:1)")
+                    font.pixelSize: 13
+                    font.bold: true
+                    color: panel.colors.text
+                    textFormat: Text.PlainText
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 12
+
+                    RowLayout {
+                        spacing: 6
+                        Text {
+                            text: panel.tr("streamdeck.customGrid.cols", null, "Colonnes")
+                            font.pixelSize: 12
+                            color: panel.colors.muted
+                            textFormat: Text.PlainText
+                        }
+                        Studio.StudioButton {
+                            objectName: "sdGridColsMinusBtn"
+                            text: "−"
+                            implicitWidth: 30
+                            implicitHeight: 28
+                            enabled: !!panel.device && panel.device.cols > 1
+                            onClicked: if (panel.device) panel.gridChanged(panel.device.serial, Math.max(1, panel.device.cols - 1), panel.device.rows)
+                        }
+                        Text {
+                            objectName: "sdGridColsValue"
+                            text: panel.device ? String(panel.device.cols) : "5"
+                            font.pixelSize: 13
+                            font.bold: true
+                            color: panel.colors.text
+                            Layout.minimumWidth: 24
+                            horizontalAlignment: Text.AlignHCenter
+                            textFormat: Text.PlainText
+                        }
+                        Studio.StudioButton {
+                            objectName: "sdGridColsPlusBtn"
+                            text: "+"
+                            implicitWidth: 30
+                            implicitHeight: 28
+                            enabled: !!panel.device && panel.device.cols < 20
+                            onClicked: if (panel.device) panel.gridChanged(panel.device.serial, Math.min(20, panel.device.cols + 1), panel.device.rows)
+                        }
+                    }
+
+                    RowLayout {
+                        spacing: 6
+                        Text {
+                            text: panel.tr("streamdeck.customGrid.rows", null, "Lignes")
+                            font.pixelSize: 12
+                            color: panel.colors.muted
+                            textFormat: Text.PlainText
+                        }
+                        Studio.StudioButton {
+                            objectName: "sdGridRowsMinusBtn"
+                            text: "−"
+                            implicitWidth: 30
+                            implicitHeight: 28
+                            enabled: !!panel.device && panel.device.rows > 1
+                            onClicked: if (panel.device) panel.gridChanged(panel.device.serial, panel.device.cols, Math.max(1, panel.device.rows - 1))
+                        }
+                        Text {
+                            objectName: "sdGridRowsValue"
+                            text: panel.device ? String(panel.device.rows) : "3"
+                            font.pixelSize: 13
+                            font.bold: true
+                            color: panel.colors.text
+                            Layout.minimumWidth: 24
+                            horizontalAlignment: Text.AlignHCenter
+                            textFormat: Text.PlainText
+                        }
+                        Studio.StudioButton {
+                            objectName: "sdGridRowsPlusBtn"
+                            text: "+"
+                            implicitWidth: 30
+                            implicitHeight: 28
+                            enabled: !!panel.device && panel.device.rows < 8
+                            onClicked: if (panel.device) panel.gridChanged(panel.device.serial, panel.device.cols, Math.min(8, panel.device.rows + 1))
+                        }
+                    }
+                }
+
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Repeater {
+                        model: [2, 3, 4]
+                        delegate: Studio.StudioButton {
+                            required property int modelData
+                            readonly property int maxCols: SD.calcMaxSquareCols(panel.deckPixelWidth, panel.deckPixelHeight, modelData)
+                            objectName: "sdGridPresetDeck" + modelData + "Btn"
+                            implicitHeight: 28
+                            highlighted: !!panel.device && panel.device.cols === maxCols && panel.device.rows === modelData
+                            text: panel.tr("streamdeck.customGrid.deckPreset", { cols: maxCols, rows: modelData }, "Plein écran Deck " + maxCols + "×" + modelData)
+                            onClicked: if (panel.device) panel.gridChanged(panel.device.serial, maxCols, modelData)
+                        }
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    font.pixelSize: 11
+                    color: panel.colors.muted
+                    text: panel.tr("streamdeck.customGrid.hint", { w: panel.deckPixelWidth, h: panel.deckPixelHeight }, "Calculé pour remplir l’écran Deck (" + panel.deckPixelWidth + "×" + panel.deckPixelHeight + ") avec un maximum de touches carrées 1:1.")
+                    textFormat: Text.PlainText
                 }
             }
 

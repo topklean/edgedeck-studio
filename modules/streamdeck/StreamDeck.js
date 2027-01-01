@@ -6,11 +6,12 @@ var MODELS = {
     mini: { id: "mini", name: "Stream Deck Mini", cols: 3, rows: 2, keySize: 80, keys: 6, dials: 0, touchWidth: 0, touchHeight: 0 },
     mk2:  { id: "mk2",  name: "Stream Deck MK.2 / Original", cols: 5, rows: 3, keySize: 72, keys: 15, dials: 0, touchWidth: 0, touchHeight: 0 },
     xl:   { id: "xl",   name: "Stream Deck XL", cols: 8, rows: 4, keySize: 96, keys: 32, dials: 0, touchWidth: 0, touchHeight: 0 },
-    neo:  { id: "neo",  name: "Stream Deck Neo", cols: 4, rows: 2, keySize: 96, keys: 8, dials: 0, touchWidth: 0, touchHeight: 0 },
-    plus: { id: "plus", name: "Stream Deck +", cols: 4, rows: 2, keySize: 120, keys: 8, dials: 4, touchWidth: 800, touchHeight: 100 }
+    neo:    { id: "neo",    name: "Stream Deck Neo", cols: 4, rows: 2, keySize: 96, keys: 8, dials: 0, touchWidth: 0, touchHeight: 0 },
+    plus:   { id: "plus",   name: "Stream Deck +", cols: 4, rows: 2, keySize: 120, keys: 8, dials: 4, touchWidth: 800, touchHeight: 100 },
+    custom: { id: "custom", name: "Grille personnalisée (Deck 1:1)", cols: 10, rows: 3, keySize: 96, keys: 30, dials: 0, touchWidth: 0, touchHeight: 0 }
 }
 
-var MODEL_ORDER = ["mini", "mk2", "xl", "neo", "plus"]
+var MODEL_ORDER = ["mini", "mk2", "xl", "neo", "plus", "custom"]
 
 var DIAL_ACTION_TYPES = [
     { id: "none",               labelKey: "streamdeck.dial.none",            fallback: "Aucune action",                defaultIcon: "" },
@@ -497,6 +498,42 @@ function modelInfo(modelId) {
     return MODELS[id] || MODELS.mk2
 }
 
+function clampGridCols(v) {
+    const n = Math.round(Number(v))
+    return Number.isFinite(n) ? Math.max(1, Math.min(20, n)) : 10
+}
+
+function clampGridRows(v) {
+    const n = Math.round(Number(v))
+    return Number.isFinite(n) ? Math.max(1, Math.min(8, n)) : 3
+}
+
+function deviceModelInfo(dev) {
+    if (!dev || typeof dev !== "object") return MODELS.mk2
+    const base = modelInfo(dev.model)
+    if (base.id !== "custom") return base
+    const cols = clampGridCols(dev.customCols !== undefined ? dev.customCols : base.cols)
+    const rows = clampGridRows(dev.customRows !== undefined ? dev.customRows : base.rows)
+    return {
+        id: "custom",
+        name: base.name,
+        cols: cols,
+        rows: rows,
+        keySize: base.keySize,
+        keys: cols * rows,
+        dials: 0,
+        touchWidth: 0,
+        touchHeight: 0
+    }
+}
+
+function calcMaxSquareCols(pixelW, pixelH, rows) {
+    const r = clampGridRows(rows)
+    const w = Number(pixelW) > 0 ? Number(pixelW) : 2560
+    const h = Number(pixelH) > 0 ? Number(pixelH) : 720
+    return clampGridCols(Math.floor((w / h) * r))
+}
+
 var PLUGIN_ACTION_RE = /^[a-z][a-z0-9_-]{0,31}\.[a-z][a-z0-9_-]{0,31}$/
 
 function isPluginActionId(id) {
@@ -729,7 +766,7 @@ function normalizeDevice(serial, raw) {
     if (pages.length === 0) pages.push(defaultPage("page-1", "Page 1"))
     let activePageId = raw && typeof raw.activePageId === "string" ? raw.activePageId : pages[0].id
     if (!seenIds[activePageId]) activePageId = pages[0].id
-    return {
+    const out = {
         serial: cleanSerial,
         model: model.id,
         label: raw && typeof raw.label === "string" ? raw.label.trim().slice(0, 48) : "",
@@ -739,6 +776,21 @@ function normalizeDevice(serial, raw) {
         activePageId: activePageId,
         pages: pages
     }
+    if (model.id === "custom" || (raw && (raw.customCols !== undefined || raw.customRows !== undefined))) {
+        out.customCols = clampGridCols(raw && raw.customCols !== undefined ? raw.customCols : model.cols)
+        out.customRows = clampGridRows(raw && raw.customRows !== undefined ? raw.customRows : model.rows)
+    }
+    return out
+}
+
+function setDeviceGrid(cfg, serial, cols, rows) {
+    const next = cloneConfig(cfg)
+    const dev = next.devices[serial]
+    if (!dev || !dev.virtual) return next
+    dev.model = "custom"
+    dev.customCols = clampGridCols(cols)
+    dev.customRows = clampGridRows(rows)
+    return next
 }
 
 function defaultConfig() {

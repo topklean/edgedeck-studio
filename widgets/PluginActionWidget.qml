@@ -154,7 +154,7 @@ Button {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.margins: 8
+            anchors.margins: Math.max(10, Math.round(Math.min(parent.width, parent.height) * 0.10))
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             font.pixelSize: Math.max(11, Math.min(15, Math.round(Math.min(parent.width, parent.height) * 0.14)))

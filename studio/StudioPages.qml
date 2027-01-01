@@ -274,6 +274,11 @@ ColumnLayout {
             hideDeviceSelector: true
             deckDisplays: editorPage.unifiedDeckDisplays
             editedDeckDisplay: editorPage.isEditingStreamDeck ? ("sd:" + editorPage.editingStreamDeckSerial) : ""
+            showBackToDeck: editorPage.unifiedDeckDisplays.some(d => d && d.name && !String(d.name).startsWith("sd:"))
+            onBackToDeckRequested: {
+                if (editorPage.win && typeof editorPage.win.returnToDeckFromStreamDeck === "function")
+                    editorPage.win.returnToDeckFromStreamDeck()
+            }
             onSelectDeviceRequested: entry => {
                 if (entry && editorPage.win && editorPage.win.service && typeof editorPage.win.service.editDisplayInStudio === "function")
                     editorPage.win.service.editDisplayInStudio(entry.name, entry.canvasCols || 64, entry.canvasRows || 18)

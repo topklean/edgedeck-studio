@@ -20,7 +20,7 @@ function check(cond, msg) {
 }
 
 // 1. Model catalog
-check(SD.MODEL_ORDER.length === 5, "5 standard LCD models (Mini, MK.2, XL, Neo, Plus)");
+check(SD.MODEL_ORDER.length === 6, "6 LCD models (Mini, MK.2, XL, Neo, Plus, Custom)");
 check(SD.modelInfo("mini").cols === 3 && SD.modelInfo("mini").rows === 2 && SD.modelInfo("mini").keys === 6, "mini 3x2");
 check(SD.modelInfo("mk2").cols === 5 && SD.modelInfo("mk2").rows === 3 && SD.modelInfo("mk2").keys === 15, "mk2 5x3");
 check(SD.modelInfo("xl").cols === 8 && SD.modelInfo("xl").rows === 4 && SD.modelInfo("xl").keys === 32, "xl 8x4");
@@ -546,5 +546,17 @@ const nativeHidSrc = fs.readFileSync(path.join(repoRoot, "desktop/NativeStreamDe
 check(nativeHidSrc.indexOf("buf[0] = 0x06;") >= 0 && nativeHidSrc.indexOf("buf[1] = 0x06;") < 0, "NativeStreamDeckHid uses Gen2 GET Feature Report ID 0x06 (not 0x03 0x06)");
 const runtimeQmlSrc = fs.readFileSync(path.join(repoRoot, "modules/streamdeck/runtime/StreamDeckRuntime.qml"), "utf8");
 check(runtimeQmlSrc.indexOf("Quickshell.rescanStreamDecks") >= 0, "StreamDeckRuntime rescan() uses native rescanStreamDecks when useNativeHid is active");
+
+// Custom 1:1 virtual Stream Deck grid helpers
+check(SD.calcMaxSquareCols(2560, 720, 2) === 7, "calcMaxSquareCols(2560, 720, 2) === 7");
+check(SD.calcMaxSquareCols(2560, 720, 3) === 10, "calcMaxSquareCols(2560, 720, 3) === 10");
+check(SD.calcMaxSquareCols(2560, 720, 4) === 14, "calcMaxSquareCols(2560, 720, 4) === 14");
+let custCfg = SD.ensureDeviceConfig(SD.defaultConfig(), "v-cust", "custom", "Deck Pad", true);
+custCfg = SD.setDeviceGrid(custCfg, "v-cust", 14, 4);
+const custMeta = SD.deviceModelInfo(custCfg.devices["v-cust"]);
+check(custMeta.cols === 14 && custMeta.rows === 4 && custMeta.keys === 56, "setDeviceGrid updates custom virtual Stream Deck dimensions and key count");
+custCfg = SD.setDeviceGrid(custCfg, "v-cust", 99, 0);
+const clampedMeta = SD.deviceModelInfo(custCfg.devices["v-cust"]);
+check(clampedMeta.cols === 20 && clampedMeta.rows === 1 && clampedMeta.keys === 20, "setDeviceGrid clamps cols (1..20) and rows (1..8)");
 
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

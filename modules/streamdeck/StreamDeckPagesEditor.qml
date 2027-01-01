@@ -25,7 +25,9 @@ SplitView {
     property var deckDisplays: []
     property bool hideDeviceSelector: false
     property string editedDeckDisplay: ""
+    property bool showBackToDeck: false
     signal selectDeviceRequested(var entry)
+    signal backToDeckRequested()
 
     // Selected Stream Deck runtime bindings
     property string serial: ""
@@ -618,7 +620,7 @@ SplitView {
 
     function findFirstEmptyKeyIndex() {
         if (!deviceCfg || !activePageObj) return -1
-        const total = device ? (device.keys || 0) : SD.modelInfo(deviceCfg.model).keys
+        const total = device ? (device.keys || 0) : SD.deviceModelInfo(deviceCfg).keys
         for (let i = 0; i < total; ++i) {
             if (SD.isKeyEmpty(SD.getKeyConfig(deviceCfg, activePageObj.id, i)))
                 return i
@@ -2055,6 +2057,15 @@ SplitView {
                             Layout.fillWidth: true
                             spacing: 6
 
+                            Studio.StudioButton {
+                                id: backToDeckBtn
+                                objectName: "sdBackToDeckBtn"
+                                visible: editor.showBackToDeck
+                                implicitHeight: 28
+                                text: editor.tr("streamdeck.backToDeck", null, "← Retour au Deck")
+                                onClicked: editor.backToDeckRequested()
+                            }
+
                             // Inline-editable page title (StudioHeading + edit.svg + TextField + check.svg)
                             RowLayout {
                                 spacing: 4
@@ -2358,7 +2369,7 @@ SplitView {
                             readonly property int tilePx: {
                                 const availW = Math.max(80, width - padPx * 2 - spacingPx * (cols - 1))
                                 const availH = Math.max(60, height - padPx * 2 - extraPlusH - spacingPx * (rows - 1))
-                                return Math.max(28, Math.min(104, Math.floor(Math.min(availW / cols, availH / rows))))
+                                return Math.max(22, Math.min(104, Math.floor(Math.min(availW / cols, availH / rows))))
                             }
 
                             // Background marquee / click-to-deselect MouseArea

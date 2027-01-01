@@ -45,7 +45,7 @@ ColumnLayout {
             const ser = serials[i]
             const d = cfg.devices[ser]
             if (!d || d.enabled === false) continue
-            const m = SD.modelInfo(d.model)
+            const m = SD.deviceModelInfo(d)
             const tag = d.virtual === true
                 ? panel.tr("studio.streamDeckPad.virtualTag", null, "Virtuel")
                 : panel.tr("studio.streamDeckPad.physicalTag", null, "Physique")
@@ -57,22 +57,31 @@ ColumnLayout {
         return opts
     }
 
-    readonly property bool targetHasDials: {
-        if (!sdRuntime) return false
+    readonly property string resolvedTargetSerial: {
+        if (!sdRuntime) return ""
         sdRuntime.configRevision
         const cfg = sdRuntime.config
-        if (!cfg || !cfg.devices) return false
+        if (!cfg || !cfg.devices) return ""
         const wanted = String(prefs.deviceSerial || "")
-        let dev = wanted && cfg.devices[wanted] ? cfg.devices[wanted] : null
-        if (!dev) {
-            const serials = Object.keys(cfg.devices)
-            for (let i = 0; i < serials.length; ++i) {
-                const d = cfg.devices[serials[i]]
-                if (d && d.enabled !== false && d.virtual === true) { dev = d; break }
-            }
-            if (!dev && serials.length > 0) dev = cfg.devices[serials[0]]
+        if (wanted && cfg.devices[wanted]) return wanted
+        const serials = Object.keys(cfg.devices)
+        for (let i = 0; i < serials.length; ++i) {
+            const d = cfg.devices[serials[i]]
+            if (d && d.enabled !== false && d.virtual === true) return serials[i]
         }
-        return !!(dev && SD.modelInfo(dev.model).dials > 0)
+        for (let i = 0; i < serials.length; ++i) {
+            const d = cfg.devices[serials[i]]
+            if (d && d.enabled !== false) return serials[i]
+        }
+        return serials.length > 0 ? serials[0] : ""
+    }
+
+    readonly property bool targetHasDials: {
+        if (!sdRuntime || !resolvedTargetSerial) return false
+        sdRuntime.configRevision
+        const cfg = sdRuntime.config
+        const dev = cfg && cfg.devices ? cfg.devices[resolvedTargetSerial] : null
+        return !!(dev && SD.deviceModelInfo(dev).dials > 0)
     }
 
     function setPref(key, value) {
@@ -122,9 +131,20 @@ ColumnLayout {
         }
 
         StudioButton {
-            objectName: "streamDeckPadFillPageButton"
+            objectName: "streamDeckPadConfigureKeysButton"
             Layout.fillWidth: true
             highlighted: true
+            text: panel.tr("studio.streamDeckPad.configureKeys", null, "Configurer les touches ↗")
+            enabled: panel.editable && panel.resolvedTargetSerial.length > 0
+            onClicked: {
+                if (panel.resolvedTargetSerial && panel.win && typeof panel.win.openStreamDeckEditorFromDeck === "function")
+                    panel.win.openStreamDeckEditorFromDeck(panel.resolvedTargetSerial)
+            }
+        }
+
+        StudioButton {
+            objectName: "streamDeckPadFillPageButton"
+            Layout.fillWidth: true
             text: panel.tr("studio.streamDeckPad.fillPage", null, "Remplir toute la page (plein écran)")
             enabled: panel.editable
             onClicked: {

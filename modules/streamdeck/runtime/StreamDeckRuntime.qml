@@ -519,7 +519,7 @@ Singleton {
             const s = serials[j]
             if (seen[s]) continue
             const d = cfgDevices[s]
-            const mInfo = SD.modelInfo(d.model)
+            const mInfo = SD.deviceModelInfo(d)
             list.push({
                 serial: s,
                 model: mInfo.id,
@@ -543,12 +543,22 @@ Singleton {
         return list
     }
 
-    function addVirtualDevice(modelId, label) {
+    function addVirtualDevice(modelId, label, customCols, customRows) {
         const serial = SD.nextVirtualSerial(config)
         const mInfo = SD.modelInfo(modelId)
         const cleanLabel = (typeof label === "string" && label.trim()) ? label.trim() : (mInfo.name + " (Virtuel)")
-        _commitConfig(SD.ensureDeviceConfig(config, serial, mInfo.id, cleanLabel, true))
+        let next = SD.ensureDeviceConfig(config, serial, mInfo.id, cleanLabel, true)
+        if (mInfo.id === "custom" && (customCols !== undefined || customRows !== undefined)) {
+            next = SD.setDeviceGrid(next, serial, customCols !== undefined ? customCols : mInfo.cols, customRows !== undefined ? customRows : mInfo.rows)
+        }
+        _commitConfig(next)
         return serial
+    }
+
+    function setDeviceGrid(serial, cols, rows) {
+        if (!config.devices || !config.devices[serial]) return false
+        _commitConfig(SD.setDeviceGrid(config, serial, cols, rows))
+        return true
     }
 
     function removeVirtualDevice(serial) {
