@@ -600,6 +600,24 @@ var GALLERY_CATEGORIES = [
     }
 ];
 
+var TEXT_MONITOR_KINDS = {
+    hostname: true,
+    kernel: true,
+    distro: true,
+    local_ip: true,
+    wifi_ssid: true
+};
+
+function monitorValueType(spec) {
+    if (!spec) return "numeric";
+    if (spec.summary) return "summary";
+    if (spec.defaultStyle === "table") return "table";
+    if (spec.defaultStyle === "bars") return "bars";
+    if (spec.defaultStyle === "status") return "status";
+    if (TEXT_MONITOR_KINDS[spec.kind]) return "text";
+    return "numeric";
+}
+
 function monitorFamilies(catalog, t) {
     const list = Array.isArray(catalog) ? catalog : [];
     const out = [];

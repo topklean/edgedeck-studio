@@ -30,7 +30,7 @@ Rectangle {
     readonly property bool network: spec.kind === "monitor_network"
     readonly property bool temperatures: spec.kind === "monitor_temperatures"
     readonly property var rows: temperatures ? S.temperatureRows(metrics) : S.storageRows(metrics)
-    readonly property var current: S.networkSample(metrics)
+    readonly property var current: S.networkSample(metrics, options ? options.monitorSource : "")
     property var history: []
     readonly property color accent: options.monitorColor || theme.accent
     readonly property color secondary: theme.secondary

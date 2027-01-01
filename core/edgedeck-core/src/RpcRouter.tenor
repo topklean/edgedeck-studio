@@ -527,7 +527,10 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
             return okResp(id, this.hal.readMetrics());
         }
         if (method.equals("hal.monitor.sample")) {
-            return okResp(id, this.hal.monitorSample());
+            return okResp(id, this.hal.monitorSample(params));
+        }
+        if (method.equals("hal.monitor.capabilities")) {
+            return okResp(id, this.hal.monitorCapabilities());
         }
         if (method.equals("hal.audio.list")) {
             return okResp(id, this.hal.listAudioNodes());

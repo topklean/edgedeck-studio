@@ -1,0 +1,1575 @@
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+import tenor.lang.ProcessBuilder;
+import tenor.lang.ProcessOutput;
+import tenor.time.Duration;
+import tenor.util.ArrayList;
+import tenor.util.Equalities;
+import tenor.util.HashMap;
+import tenor.util.Iterator;
+import tenor.util.List;
+
+/**
+ * Linux Monitoring HAL Provider (94/94 monitoring kinds, multi-source, 3-tier cadence).
+ *
+ * Cadences:
+ *   - FAST (every sample, ~1 s): /proc/stat (global + per-core + iowait), /proc/loadavg,
+ *     /proc/meminfo, /proc/uptime, /proc/pressure/*, /proc/net/dev (per-iface + total),
+ *     /proc/diskstats (per-disk + total), /proc/<pid> (process_count, top_cpu, top_ram),
+ *     /proc/net/tcp*, cpufreq, RAPL cpu_power, zram, hwmon (temp, sensor_temp, fan_rpm,
+ *     sensor_power, sensor_voltage, sensor_current, liquid_temp, pump_rpm, disk_temp),
+ *     GPU (nvidia-smi batched cached 2s + AMD/Intel DRM sysfs).
+ *   - MEDIUM (cached 5 s): df -kP (all real mounts), net_state/net_speed, local_ip,
+ *     wifi_*, battery*, power_profile, systemd (service_state, services_failed),
+ *     journal_errors, containers, vms, target probes (ping, jitter, packet_loss, dns_latency).
+ *   - SLOW (cached 60-300 s): hostname, kernel, distro, packages_updates, smart_*.
+ */
+public final class LinuxMonitorProvider {
+    private final Object lock = new Object();
+
+    // Delta state maps
+    private final HashMap<String, int64> prevCpuTotal = new HashMap<String, int64>(Equalities.forString());
+    private final HashMap<String, int64> prevCpuIdle = new HashMap<String, int64>(Equalities.forString());
+    private final HashMap<String, int64> prevCpuIowait = new HashMap<String, int64>(Equalities.forString());
+    private final HashMap<String, int64> prevNetRx = new HashMap<String, int64>(Equalities.forString());
+    private final HashMap<String, int64> prevNetTx = new HashMap<String, int64>(Equalities.forString());
+    private int64 prevNetMs = 0;
+
+    private final HashMap<String, int64> prevDiskRead = new HashMap<String, int64>(Equalities.forString());
+    private final HashMap<String, int64> prevDiskWrite = new HashMap<String, int64>(Equalities.forString());
+    private final HashMap<String, int64> prevDiskIos = new HashMap<String, int64>(Equalities.forString());
+    private final HashMap<String, int64> prevDiskIoMs = new HashMap<String, int64>(Equalities.forString());
+    private final HashMap<String, int64> prevDiskWaitMs = new HashMap<String, int64>(Equalities.forString());
+    private int64 prevDiskMs = 0;
+
+    private final HashMap<String, int64> prevProcTicks = new HashMap<String, int64>(Equalities.forString());
+    private int64 prevProcTotalCpu = 0;
+    private int64 prevProcMs = 0;
+
+    private final HashMap<String, int64> prevRaplUj = new HashMap<String, int64>(Equalities.forString());
+    private int64 prevRaplMs = 0;
+
+    // Cached sections
+    private int64 lastGpuMs = 0;
+    private JSONObject cachedGpuMon = new JSONObject();
+    private fp64 cachedGpuPct = -1.0;
+    private fp64 cachedGpuTemp = -1.0;
+    private fp64 cachedVramUsed = -1.0;
+    private fp64 cachedVramTotal = -1.0;
+    private String cachedGpuName = "GPU";
+
+    private int64 lastMediumMs = 0;
+    private JSONObject cachedMediumMon = new JSONObject();
+    private fp64 cachedRootDiskPct = -1.0;
+    private fp64 cachedRootDiskFree = 0.0;
+
+    private int64 lastSlowMs = 0;
+    private JSONObject cachedSlowMon = new JSONObject();
+
+    private int64 lastPkgMs = 0;
+    private JSONObject cachedPkgMon = new JSONObject();
+
+    private int64 lastTargetMs = 0;
+    private JSONObject cachedTargetMon = new JSONObject();
+
+    private JSONObject lastFullMon = new JSONObject();
+
+    public JSONObject sample(JSONObject params) {
+        synchronized (this.lock) {
+            int64 nowMs = System.currentTimeMillis();
+            fp64 stamp = (fp64) nowMs / 1000.0;
+            JSONObject mon = new JSONObject();
+
+            // 1. FAST probes (every call)
+            fp64 cpuPct = collectCpu(mon, stamp);
+            collectLoadAvg(mon, stamp);
+            JSONObject memSummary = collectMemory(mon, stamp);
+            int64 uptimeSec = collectUptime(mon, stamp);
+            collectPsi(mon, stamp);
+            JSONObject netSummary = collectNetworkFast(mon, nowMs, stamp);
+            collectDiskIoFast(mon, nowMs, stamp);
+            collectProcesses(mon, nowMs, stamp);
+            collectTcpConnections(mon, stamp);
+            collectCpuFreq(mon, stamp);
+            collectCpuPower(mon, nowMs, stamp);
+            collectZram(mon, stamp);
+            fp64 cpuTemp = collectHwmonAndThermal(mon, stamp);
+
+            // GPU (cached 2 s to avoid spawning nvidia-smi faster than 0.5 Hz)
+            if (nowMs - this.lastGpuMs >= 1800 or this.lastGpuMs == 0) {
+                this.cachedGpuMon = new JSONObject();
+                collectGpu(this.cachedGpuMon, stamp);
+                this.lastGpuMs = nowMs;
+            }
+            mergeCachedSection(mon, this.cachedGpuMon, stamp);
+
+            // 2. MEDIUM probes (cached 5 s)
+            if (nowMs - this.lastMediumMs >= 4800 or this.lastMediumMs == 0) {
+                this.cachedMediumMon = new JSONObject();
+                collectDiskMounts(this.cachedMediumMon, stamp);
+                collectNetLinkMeta(this.cachedMediumMon, stamp);
+                collectLocalIps(this.cachedMediumMon, stamp);
+                collectWifi(this.cachedMediumMon, stamp);
+                collectBatteryAndPower(this.cachedMediumMon, stamp);
+                collectSystemdAndJournal(this.cachedMediumMon, params, stamp);
+                collectContainersAndVms(this.cachedMediumMon, stamp);
+                this.lastMediumMs = nowMs;
+            }
+            mergeCachedSection(mon, this.cachedMediumMon, stamp);
+
+            // Target probes (ping / dns, max every 5 s, only if targets provided)
+            if (params != None and (nowMs - this.lastTargetMs >= 4800 or this.lastTargetMs == 0)) {
+                JSONArray pingTargets = params.optJSONArray("pingTargets");
+                JSONArray dnsTargets = params.optJSONArray("dnsTargets");
+                if ((pingTargets != None and pingTargets.size() > 0) or (dnsTargets != None and dnsTargets.size() > 0)) {
+                    this.cachedTargetMon = new JSONObject();
+                    collectTargetProbes(this.cachedTargetMon, pingTargets, dnsTargets, stamp);
+                    this.lastTargetMs = nowMs;
+                }
+            }
+            mergeCachedSection(mon, this.cachedTargetMon, stamp);
+
+            // 3. SLOW probes (cached 60 s: static OS info + SMART)
+            if (nowMs - this.lastSlowMs >= 60000 or this.lastSlowMs == 0) {
+                this.cachedSlowMon = new JSONObject();
+                collectStaticOsInfo(this.cachedSlowMon, stamp);
+                collectSmartStorage(this.cachedSlowMon, mon, stamp);
+                this.lastSlowMs = nowMs;
+            }
+            mergeCachedSection(mon, this.cachedSlowMon, stamp);
+
+            // Packages updates (cached 5 min)
+            if (nowMs - this.lastPkgMs >= 300000 or this.lastPkgMs == 0) {
+                this.cachedPkgMon = new JSONObject();
+                collectPackageUpdates(this.cachedPkgMon, stamp);
+                this.lastPkgMs = nowMs;
+            }
+            mergeCachedSection(mon, this.cachedPkgMon, stamp);
+
+            this.lastFullMon = mon;
+
+            return new JSONObject()
+                    .put("ok", true)
+                    .put("platform", "linux")
+                    .put("sampleTime", stamp)
+                    .put("cpu", MonitorHalTypes.round2(cpuPct))
+                    .put("ram", MonitorHalTypes.round2(memSummary.optFp64("pct", 0.0)))
+                    .put("ram_used", MonitorHalTypes.round2(memSummary.optFp64("usedGb", 0.0)))
+                    .put("ram_total", MonitorHalTypes.round2(memSummary.optFp64("totalGb", 0.0)))
+                    .put("temp", cpuTemp > 0.0 ? MonitorHalTypes.round2(cpuTemp) : -1.0)
+                    .put("gpu", this.cachedGpuPct >= 0.0 ? MonitorHalTypes.round2(this.cachedGpuPct) : -1.0)
+                    .put("gpu_temp", this.cachedGpuTemp > 0.0 ? MonitorHalTypes.round2(this.cachedGpuTemp) : -1.0)
+                    .put("gpu_name", this.cachedGpuName)
+                    .put("vram", this.cachedVramUsed >= 0.0 ? MonitorHalTypes.round2(this.cachedVramUsed) : -1.0)
+                    .put("vram_total", this.cachedVramTotal > 0.0 ? MonitorHalTypes.round2(this.cachedVramTotal) : -1.0)
+                    .put("rx", MonitorHalTypes.round2(netSummary.optFp64("rxMb", 0.0)))
+                    .put("tx", MonitorHalTypes.round2(netSummary.optFp64("txMb", 0.0)))
+                    .put("disk", this.cachedRootDiskPct >= 0.0 ? MonitorHalTypes.round2(this.cachedRootDiskPct) : -1.0)
+                    .put("disk_free", MonitorHalTypes.round2(this.cachedRootDiskFree))
+                    .put("uptime", uptimeSec)
+                    .put("monitor", mon);
+        }
+    }
+
+    public JSONObject capabilities() {
+        synchronized (this.lock) {
+            return MonitorHalTypes.buildCapabilities("linux", this.lastFullMon);
+        }
+    }
+
+    private static void mergeCachedSection(JSONObject dst, JSONObject src, fp64 stamp) {
+        if (src == None) {
+            return;
+        }
+        Iterator<String> kit = src.keys();
+        while (kit.hasNext()) {
+            String k = kit.next();
+            JSONArray arr = src.optJSONArray(k);
+            if (arr == None or arr.size() == 0) {
+                continue;
+            }
+            JSONArray existing = dst.optJSONArray(k);
+            if (existing == None) {
+                existing = new JSONArray();
+                dst.put(k, existing);
+            }
+            for (uint64 j = 0; j < arr.size(); j = j + 1) {
+                JSONObject item = arr.optJSONObject(j);
+                if (item != None) {
+                    item.put("stamp", stamp);
+                    existing.add(item);
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // 1. CPU (/proc/stat: global, per-core, cpu_cores bars, cpu_iowait)
+    // =========================================================================
+    private fp64 collectCpu(JSONObject mon, fp64 stamp) {
+        fp64 globalPct = 0.0;
+        String text = readSmallFile(Path.of("/proc/stat"));
+        if (text.isEmpty()) {
+            return 0.0;
+        }
+        JSONArray coreRows = new JSONArray();
+        List<String> lines = splitLines(text);
+        for (uint64 i = 0; i < lines.size(); i = i + 1) {
+            String line = lines.get(i);
+            if (not line.startsWith("cpu")) {
+                continue;
+            }
+            (boolean spFound, uint64 sp) = line.indexOf(" ");
+            if (not spFound) {
+                continue;
+            }
+            String cpuId = line.substring(0, sp).trim();
+            int64[] nums = parseNumbersFromLine(line.substring(sp + 1, line.length()), 8);
+            int64 total = nums[0] + nums[1] + nums[2] + nums[3] + nums[4] + nums[5] + nums[6] + nums[7];
+            int64 idle = nums[3] + nums[4];
+            int64 iowait = nums[4];
+
+            fp64 pct = 0.0;
+            fp64 iowPct = 0.0;
+            if (this.prevCpuTotal.containsKey(cpuId)) {
+                int64 dTot = total - this.prevCpuTotal.get(cpuId);
+                int64 dIdle = idle - this.prevCpuIdle.get(cpuId);
+                int64 dIow = iowait - this.prevCpuIowait.get(cpuId);
+                if (dTot > 0) {
+                    pct = (100.0 * (fp64) (dTot - dIdle)) / (fp64) dTot;
+                    if (pct < 0.0) { pct = 0.0; }
+                    if (pct > 100.0) { pct = 100.0; }
+                    iowPct = (100.0 * (fp64) dIow) / (fp64) dTot;
+                    if (iowPct < 0.0) { iowPct = 0.0; }
+                    if (iowPct > 100.0) { iowPct = 100.0; }
+                }
+            }
+            this.prevCpuTotal.put(cpuId, total);
+            this.prevCpuIdle.put(cpuId, idle);
+            this.prevCpuIowait.put(cpuId, iowait);
+
+            if (cpuId.equals("cpu")) {
+                globalPct = pct;
+                MonitorHalTypes.addNum(mon, "cpu", "default", "CPU", pct, 100.0, "", stamp);
+                MonitorHalTypes.addNum(mon, "cpu_iowait", "default", "I/O wait", iowPct, 100.0, "", stamp);
+            } else {
+                String label = "Core " + cpuId.substring(3, cpuId.length());
+                MonitorHalTypes.addNum(mon, "cpu_core", cpuId, label, pct, 100.0, "", stamp);
+                coreRows.add(MonitorHalTypes.tableRowNum(label, pct));
+            }
+        }
+        if (coreRows.size() > 0) {
+            MonitorHalTypes.addTable(mon, "cpu_cores", "default", "Tous les cœurs", "" + (int32) MonitorHalTypes.round2(globalPct) + " %", coreRows, "" + coreRows.size() + " threads", stamp);
+        }
+        return globalPct;
+    }
+
+    private void collectLoadAvg(JSONObject mon, fp64 stamp) {
+        String raw = readSmallFile(Path.of("/proc/loadavg")).trim();
+        if (raw.isEmpty()) {
+            return;
+        }
+        List<String> toks = splitWhitespace(raw);
+        if (toks.size() >= 3) {
+            fp64 l1 = parseFp64(toks.get(0));
+            fp64 l5 = parseFp64(toks.get(1));
+            fp64 l15 = parseFp64(toks.get(2));
+            MonitorHalTypes.addNum(mon, "load1", "default", "Load 1 min", l1, -1.0, "", stamp);
+            MonitorHalTypes.addNum(mon, "load5", "default", "Load 5 min", l5, -1.0, "", stamp);
+            MonitorHalTypes.addNum(mon, "load15", "default", "Load 15 min", l15, -1.0, "", stamp);
+        }
+    }
+
+    // =========================================================================
+    // 2. MEMORY & SWAP (/proc/meminfo)
+    // =========================================================================
+    private JSONObject collectMemory(JSONObject mon, fp64 stamp) {
+        String text = readSmallFile(Path.of("/proc/meminfo"));
+        int64 totalKb = 0;
+        int64 availKb = 0;
+        int64 cachedKb = 0;
+        int64 buffersKb = 0;
+        int64 swapTotKb = 0;
+        int64 swapFreeKb = 0;
+        List<String> lines = splitLines(text);
+        for (uint64 i = 0; i < lines.size(); i = i + 1) {
+            String l = lines.get(i);
+            if (l.startsWith("MemTotal:")) { totalKb = parseNumbersFromLine(l, 1)[0]; }
+            else if (l.startsWith("MemAvailable:")) { availKb = parseNumbersFromLine(l, 1)[0]; }
+            else if (l.startsWith("Cached:")) { cachedKb = parseNumbersFromLine(l, 1)[0]; }
+            else if (l.startsWith("Buffers:")) { buffersKb = parseNumbersFromLine(l, 1)[0]; }
+            else if (l.startsWith("SwapTotal:")) { swapTotKb = parseNumbersFromLine(l, 1)[0]; }
+            else if (l.startsWith("SwapFree:")) { swapFreeKb = parseNumbersFromLine(l, 1)[0]; }
+        }
+        int64 usedKb = totalKb > availKb ? (totalKb - availKb) : 0;
+        fp64 totalGb = (fp64) totalKb / 1048576.0;
+        fp64 usedGb = (fp64) usedKb / 1048576.0;
+        fp64 availGb = (fp64) availKb / 1048576.0;
+        fp64 cacheGb = (fp64) cachedKb / 1048576.0;
+        fp64 buffersGb = (fp64) buffersKb / 1048576.0;
+        fp64 pct = totalKb > 0 ? ((100.0 * (fp64) usedKb) / (fp64) totalKb) : 0.0;
+
+        MonitorHalTypes.addNum(mon, "ram", "default", "RAM", pct, 100.0, "", stamp);
+        MonitorHalTypes.addNum(mon, "ram_used", "default", "RAM utilisée", usedGb, totalGb, "", stamp);
+        MonitorHalTypes.addNum(mon, "ram_total", "default", "RAM totale", totalGb, -1.0, "", stamp);
+        MonitorHalTypes.addNum(mon, "ram_available", "default", "RAM disponible", availGb, totalGb, "", stamp);
+        MonitorHalTypes.addNum(mon, "ram_cache", "default", "Cache mémoire", cacheGb, totalGb, "", stamp);
+        MonitorHalTypes.addNum(mon, "ram_buffers", "default", "Buffers mémoire", buffersGb, totalGb, "", stamp);
+
+        int64 swapUsedKb = swapTotKb > swapFreeKb ? (swapTotKb - swapFreeKb) : 0;
+        fp64 swapTotGb = (fp64) swapTotKb / 1048576.0;
+        fp64 swapUsedGb = (fp64) swapUsedKb / 1048576.0;
+        fp64 swapPct = swapTotKb > 0 ? ((100.0 * (fp64) swapUsedKb) / (fp64) swapTotKb) : 0.0;
+        MonitorHalTypes.addNum(mon, "swap", "default", "Swap", swapPct, 100.0, "", stamp);
+        MonitorHalTypes.addNum(mon, "swap_used", "default", "Swap utilisée", swapUsedGb, swapTotGb, "", stamp);
+        MonitorHalTypes.addNum(mon, "swap_total", "default", "Swap totale", swapTotGb, -1.0, "", stamp);
+
+        return new JSONObject().put("pct", pct).put("usedGb", usedGb).put("totalGb", totalGb);
+    }
+
+    private int64 collectUptime(JSONObject mon, fp64 stamp) {
+        String raw = readSmallFile(Path.of("/proc/uptime")).trim();
+        int64 sec = 0;
+        if (not raw.isEmpty()) {
+            List<String> toks = splitWhitespace(raw);
+            if (toks.size() > 0) {
+                sec = (int64) parseFp64(toks.get(0));
+            }
+        }
+        MonitorHalTypes.addNum(mon, "uptime", "default", "Uptime", (fp64) sec, -1.0, "", stamp);
+        return sec;
+    }
+
+    // =========================================================================
+    // 3. PSI (/proc/pressure/{cpu,memory,io})
+    // =========================================================================
+    private void collectPsi(JSONObject mon, fp64 stamp) {
+        collectPsiFile(mon, "psi_cpu", "/proc/pressure/cpu", stamp);
+        collectPsiFile(mon, "psi_memory", "/proc/pressure/memory", stamp);
+        collectPsiFile(mon, "psi_io", "/proc/pressure/io", stamp);
+    }
+
+    private static void collectPsiFile(JSONObject mon, String kind, String pathStr, fp64 stamp) {
+        String raw = readSmallFile(Path.of(pathStr));
+        if (raw.isEmpty()) {
+            return;
+        }
+        List<String> lines = splitLines(raw);
+        for (uint64 i = 0; i < lines.size(); i = i + 1) {
+            String l = lines.get(i).trim();
+            if (l.startsWith("some ") or l.startsWith("full ")) {
+                String id = l.startsWith("some ") ? "some" : "full";
+                String name = id.equals("some") ? "Some (avg10)" : "Full (avg10)";
+                fp64 avg10 = extractKeyFp64(l, "avg10=");
+                if (avg10 >= 0.0) {
+                    MonitorHalTypes.addNum(mon, kind, id, name, avg10, 100.0, "", stamp);
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // 4. PROCESSES (/proc/<pid> -> process_count, top_cpu, top_ram)
+    // =========================================================================
+    private void collectProcesses(JSONObject mon, int64 nowMs, fp64 stamp) {
+        Path proc = Path.of("/proc");
+        if (not Files.exists(proc)) {
+            return;
+        }
+        int64 curTotalCpu = this.prevCpuTotal.containsKey("cpu") ? this.prevCpuTotal.get("cpu") : 0;
+        int64 dTotalCpu = (this.prevProcTotalCpu > 0 and curTotalCpu > this.prevProcTotalCpu)
+                ? (curTotalCpu - this.prevProcTotalCpu) : 0;
+        int32 numCores = 1;
+        // Count cores from prevCpuTotal (excluding global "cpu")
+        int32 cCount = 0;
+        for (int32 c = 0; c < 128; c = c + 1) {
+            if (this.prevCpuTotal.containsKey("cpu" + c)) {
+                cCount = cCount + 1;
+            }
+        }
+        if (cCount > 0) {
+            numCores = cCount;
+        }
+
+        int32 procCount = 0;
+        ArrayList<String> cpuNames = new ArrayList<String>();
+        ArrayList<fp64> cpuVals = new ArrayList<fp64>();
+        ArrayList<String> ramNames = new ArrayList<String>();
+        ArrayList<fp64> ramVals = new ArrayList<fp64>();
+
+        ArrayList<String> nextPids = new ArrayList<String>();
+        ArrayList<int64> nextPidTicks = new ArrayList<int64>();
+        try {
+            List<Path> entries = Files.list(proc);
+            for (uint64 i = 0; i < entries.size(); i = i + 1) {
+                Path ep = entries.get(i);
+                Path fn = ep.getFileName();
+                if (fn == None) {
+                    continue;
+                }
+                String pidStr = fn.toString();
+                if (pidStr.isEmpty() or pidStr.charAt(0) < '1' or pidStr.charAt(0) > '9') {
+                    continue;
+                }
+                procCount = procCount + 1;
+
+                String statRaw = readSmallFile(ep.resolve("stat"));
+                if (statRaw.isEmpty()) {
+                    continue;
+                }
+                (boolean lpFound, uint64 lp) = statRaw.indexOf("(");
+                int64 rpIdx = lastIndexOfChar(statRaw, ')');
+                if ((not lpFound) or rpIdx <= (int64) lp) {
+                    continue;
+                }
+                uint64 rp = (uint64) rpIdx;
+                String comm = statRaw.substring(lp + 1, rp).trim();
+                if (comm.isEmpty()) {
+                    continue;
+                }
+                String rest = statRaw.substring(rp + 2, statRaw.length());
+                List<String> fields = splitWhitespace(rest);
+                // fields[0]=state, fields[11]=utime, fields[12]=stime, fields[21]=rss(pages)
+                if (fields.size() >= 22) {
+                    int64 utime = parseInt64Simple(fields.get(11));
+                    int64 stime = parseInt64Simple(fields.get(12));
+                    int64 rssPages = parseInt64Simple(fields.get(21));
+                    int64 ticks = utime + stime;
+                    nextPids.add(pidStr);
+                    nextPidTicks.add(ticks);
+
+                    if (dTotalCpu > 0 and this.prevProcTicks.containsKey(pidStr)) {
+                        int64 dt = ticks - this.prevProcTicks.get(pidStr);
+                        if (dt > 0) {
+                            fp64 pCpu = (100.0 * (fp64) dt * (fp64) numCores) / (fp64) dTotalCpu;
+                            if (pCpu > 0.05) {
+                                cpuNames.add(comm);
+                                cpuVals.add(pCpu);
+                            }
+                        }
+                    }
+                    if (rssPages > 0) {
+                        // 4096 bytes/page -> MiB = pages / 256.0
+                        fp64 rssMib = (fp64) rssPages / 256.0;
+                        if (rssMib >= 1.0) {
+                            ramNames.add(comm);
+                            ramVals.add(rssMib);
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        // Refresh prevProcTicks for next delta
+        this.prevProcTicks.clear();
+        for (uint64 i = 0; i < nextPids.size(); i = i + 1) {
+            this.prevProcTicks.put(nextPids.get(i), nextPidTicks.get(i));
+        }
+        this.prevProcTotalCpu = curTotalCpu;
+        this.prevProcMs = nowMs;
+
+        MonitorHalTypes.addNum(mon, "process_count", "default", "Processus", (fp64) procCount, -1.0, "", stamp);
+
+        JSONArray topCpuRows = buildTopRows(cpuNames, cpuVals, 8);
+        String topCpuVal = topCpuRows.size() > 0
+                ? (topCpuRows.optJSONObject(0).optString("name", "") + " " + topCpuRows.optJSONObject(0).optFp64("value", 0.0) + " %")
+                : ("" + procCount + " proc.");
+        MonitorHalTypes.addTable(mon, "top_cpu", "default", "Top CPU", topCpuVal, topCpuRows, "" + procCount + " processus", stamp);
+
+        JSONArray topRamRows = buildTopRows(ramNames, ramVals, 8);
+        String topRamVal = topRamRows.size() > 0
+                ? (topRamRows.optJSONObject(0).optString("name", "") + " " + (int64) topRamRows.optJSONObject(0).optFp64("value", 0.0) + " Mio")
+                : ("" + procCount + " proc.");
+        MonitorHalTypes.addTable(mon, "top_ram", "default", "Top RAM", topRamVal, topRamRows, "" + procCount + " processus", stamp);
+    }
+
+    private static JSONArray buildTopRows(ArrayList<String> names, ArrayList<fp64> vals, int32 limit) {
+        JSONArray out = new JSONArray();
+        uint64 n = names.size();
+        boolean[] used = new boolean[n];
+        for (int32 k = 0; k < limit; k = k + 1) {
+            int64 bestIdx = -1;
+            fp64 bestVal = -1.0;
+            for (uint64 i = 0; i < n; i = i + 1) {
+                if ((not used[i]) and vals.get(i) > bestVal) {
+                    bestVal = vals.get(i);
+                    bestIdx = (int64) i;
+                }
+            }
+            if (bestIdx < 0) {
+                break;
+            }
+            used[(uint64) bestIdx] = true;
+            out.add(MonitorHalTypes.tableRowNum(names.get((uint64) bestIdx), bestVal));
+        }
+        return out;
+    }
+
+    // =========================================================================
+    // 5. NETWORK FAST (/proc/net/dev multi-iface + total) & TCP
+    // =========================================================================
+    private JSONObject collectNetworkFast(JSONObject mon, int64 nowMs, fp64 stamp) {
+        String text = readSmallFile(Path.of("/proc/net/dev"));
+        fp64 dtSec = (this.prevNetMs > 0 and nowMs > this.prevNetMs) ? ((fp64) (nowMs - this.prevNetMs) / 1000.0) : 0.0;
+        fp64 totalRxMb = 0.0;
+        fp64 totalTxMb = 0.0;
+        int64 totalRxBytes = 0;
+        int64 totalTxBytes = 0;
+
+        ArrayList<String> ifNames = new ArrayList<String>();
+        ArrayList<fp64> ifRxMb = new ArrayList<fp64>();
+        ArrayList<fp64> ifTxMb = new ArrayList<fp64>();
+
+        List<String> lines = splitLines(text);
+        for (uint64 i = 0; i < lines.size(); i = i + 1) {
+            String line = lines.get(i);
+            (boolean colFound, uint64 col) = line.indexOf(":");
+            if (not colFound) {
+                continue;
+            }
+            String iface = line.substring(0, col).trim();
+            if (iface.isEmpty() or iface.equals("lo")) {
+                continue;
+            }
+            int64[] nums = parseNumbersFromLine(line.substring(col + 1, line.length()), 12);
+            // 0:rx_bytes 1:rx_pkts 2:rx_errs 3:rx_drop ... 8:tx_bytes 9:tx_pkts 10:tx_errs 11:tx_drop
+            int64 rxB = nums[0];
+            int64 rxErr = nums[2];
+            int64 rxDrop = nums[3];
+            int64 txB = nums[8];
+            int64 txErr = nums[10];
+            int64 txDrop = nums[11];
+
+            totalRxBytes = totalRxBytes + rxB;
+            totalTxBytes = totalTxBytes + txB;
+
+            fp64 rMb = 0.0;
+            fp64 tMb = 0.0;
+            if (dtSec > 0.05 and this.prevNetRx.containsKey(iface)) {
+                int64 drx = rxB - this.prevNetRx.get(iface);
+                int64 dtx = txB - this.prevNetTx.get(iface);
+                if (drx > 0) { rMb = ((fp64) drx / 1048576.0) / dtSec; }
+                if (dtx > 0) { tMb = ((fp64) dtx / 1048576.0) / dtSec; }
+            }
+            this.prevNetRx.put(iface, rxB);
+            this.prevNetTx.put(iface, txB);
+
+            totalRxMb = totalRxMb + rMb;
+            totalTxMb = totalTxMb + tMb;
+            ifNames.add(iface);
+            ifRxMb.add(rMb);
+            ifTxMb.add(tMb);
+
+            MonitorHalTypes.addNum(mon, "net_rx_total", iface, iface, (fp64) rxB / 1073741824.0, -1.0, "", stamp);
+            MonitorHalTypes.addNum(mon, "net_tx_total", iface, iface, (fp64) txB / 1073741824.0, -1.0, "", stamp);
+            MonitorHalTypes.addNum(mon, "net_rx_errors", iface, iface, (fp64) rxErr, -1.0, "", stamp);
+            MonitorHalTypes.addNum(mon, "net_tx_errors", iface, iface, (fp64) txErr, -1.0, "", stamp);
+            MonitorHalTypes.addNum(mon, "net_rx_drops", iface, iface, (fp64) rxDrop, -1.0, "", stamp);
+            MonitorHalTypes.addNum(mon, "net_tx_drops", iface, iface, (fp64) txDrop, -1.0, "", stamp);
+        }
+        this.prevNetMs = nowMs;
+
+        // "default" aggregated first (required by MonitorSummary.js), then per-interface
+        MonitorHalTypes.addNum(mon, "rx", "default", "Total (toutes interfaces)", totalRxMb, -1.0, "", stamp);
+        MonitorHalTypes.addNum(mon, "tx", "default", "Total (toutes interfaces)", totalTxMb, -1.0, "", stamp);
+        for (uint64 i = 0; i < ifNames.size(); i = i + 1) {
+            String nm = ifNames.get(i);
+            MonitorHalTypes.addNum(mon, "rx", nm, nm, ifRxMb.get(i), -1.0, "", stamp);
+            MonitorHalTypes.addNum(mon, "tx", nm, nm, ifTxMb.get(i), -1.0, "", stamp);
+        }
+        return new JSONObject().put("rxMb", totalRxMb).put("txMb", totalTxMb);
+    }
+
+    private void collectTcpConnections(JSONObject mon, fp64 stamp) {
+        int32 count = countTcpEstablishedFile("/proc/net/tcp") + countTcpEstablishedFile("/proc/net/tcp6");
+        MonitorHalTypes.addNum(mon, "tcp_connections", "default", "TCP établies", (fp64) count, -1.0, "", stamp);
+    }
+
+    private static int32 countTcpEstablishedFile(String pathStr) {
+        String raw = readSmallFile(Path.of(pathStr));
+        if (raw.isEmpty()) {
+            return 0;
+        }
+        int32 count = 0;
+        List<String> lines = splitLines(raw);
+        for (uint64 i = 1; i < lines.size(); i = i + 1) {
+            if (lines.get(i).contains(" 01 ")) {
+                count = count + 1;
+            }
+        }
+        return count;
+    }
+
+    // =========================================================================
+    // 6. DISK I/O FAST (/proc/diskstats -> read, write, iops, latency, busy)
+    // =========================================================================
+    private void collectDiskIoFast(JSONObject mon, int64 nowMs, fp64 stamp) {
+        String raw = readSmallFile(Path.of("/proc/diskstats"));
+        if (raw.isEmpty()) {
+            return;
+        }
+        fp64 dtSec = (this.prevDiskMs > 0 and nowMs > this.prevDiskMs) ? ((fp64) (nowMs - this.prevDiskMs) / 1000.0) : 0.0;
+        fp64 totReadMb = 0.0;
+        fp64 totWriteMb = 0.0;
+        fp64 totIops = 0.0;
+
+        ArrayList<String> devs = new ArrayList<String>();
+        ArrayList<fp64> rMbs = new ArrayList<fp64>();
+        ArrayList<fp64> wMbs = new ArrayList<fp64>();
+        ArrayList<fp64> iopsList = new ArrayList<fp64>();
+        ArrayList<fp64> latList = new ArrayList<fp64>();
+        ArrayList<fp64> busyList = new ArrayList<fp64>();
+
+        List<String> lines = splitLines(raw);
+        for (uint64 i = 0; i < lines.size(); i = i + 1) {
+            List<String> toks = splitWhitespace(lines.get(i));
+            if (toks.size() < 14) {
+                continue;
+            }
+            String dev = toks.get(2);
+            if (not isPhysicalDiskName(dev)) {
+                continue;
+            }
+            int64 reads = parseInt64Simple(toks.get(3));
+            int64 secRead = parseInt64Simple(toks.get(5));
+            int64 readMs = parseInt64Simple(toks.get(6));
+            int64 writes = parseInt64Simple(toks.get(7));
+            int64 secWrite = parseInt64Simple(toks.get(9));
+            int64 writeMs = parseInt64Simple(toks.get(10));
+            int64 ioMs = parseInt64Simple(toks.get(12));
+            int64 totalIos = reads + writes;
+            int64 totalWaitMs = readMs + writeMs;
+
+            fp64 rMb = 0.0;
+            fp64 wMb = 0.0;
+            fp64 iops = 0.0;
+            fp64 latMs = 0.0;
+            fp64 busyPct = 0.0;
+            if (dtSec > 0.05 and this.prevDiskRead.containsKey(dev)) {
+                int64 dR = secRead - this.prevDiskRead.get(dev);
+                int64 dW = secWrite - this.prevDiskWrite.get(dev);
+                int64 dIo = totalIos - this.prevDiskIos.get(dev);
+                int64 dIoMs = ioMs - this.prevDiskIoMs.get(dev);
+                int64 dWait = totalWaitMs - this.prevDiskWaitMs.get(dev);
+                // 512 bytes per sector -> MiB = sectors / 2048.0
+                if (dR > 0) { rMb = ((fp64) dR / 2048.0) / dtSec; }
+                if (dW > 0) { wMb = ((fp64) dW / 2048.0) / dtSec; }
+                if (dIo > 0) {
+                    iops = (fp64) dIo / dtSec;
+                    if (dWait >= 0) { latMs = (fp64) dWait / (fp64) dIo; }
+                }
+                if (dIoMs > 0) {
+                    busyPct = (100.0 * (fp64) dIoMs) / (dtSec * 1000.0);
+                    if (busyPct > 100.0) { busyPct = 100.0; }
+                }
+            }
+            this.prevDiskRead.put(dev, secRead);
+            this.prevDiskWrite.put(dev, secWrite);
+            this.prevDiskIos.put(dev, totalIos);
+            this.prevDiskIoMs.put(dev, ioMs);
+            this.prevDiskWaitMs.put(dev, totalWaitMs);
+
+            totReadMb = totReadMb + rMb;
+            totWriteMb = totWriteMb + wMb;
+            totIops = totIops + iops;
+            devs.add(dev);
+            rMbs.add(rMb);
+            wMbs.add(wMb);
+            iopsList.add(iops);
+            latList.add(latMs);
+            busyList.add(busyPct);
+        }
+        this.prevDiskMs = nowMs;
+
+        if (devs.size() > 0) {
+            MonitorHalTypes.addNum(mon, "disk_read", "default", "Total disques", totReadMb, -1.0, "", stamp);
+            MonitorHalTypes.addNum(mon, "disk_write", "default", "Total disques", totWriteMb, -1.0, "", stamp);
+            MonitorHalTypes.addNum(mon, "disk_iops", "default", "Total disques", totIops, -1.0, "", stamp);
+            for (uint64 i = 0; i < devs.size(); i = i + 1) {
+                String d = devs.get(i);
+                MonitorHalTypes.addNum(mon, "disk_read", d, d, rMbs.get(i), -1.0, "", stamp);
+                MonitorHalTypes.addNum(mon, "disk_write", d, d, wMbs.get(i), -1.0, "", stamp);
+                MonitorHalTypes.addNum(mon, "disk_iops", d, d, iopsList.get(i), -1.0, "", stamp);
+                MonitorHalTypes.addNum(mon, "disk_latency", d, d, latList.get(i), -1.0, "", stamp);
+                MonitorHalTypes.addNum(mon, "disk_busy", d, d, busyList.get(i), 100.0, "", stamp);
+            }
+        }
+    }
+
+    private static boolean isPhysicalDiskName(String dev) {
+        if (dev.startsWith("nvme")) {
+            // nvme0n1 is physical; nvme0n1p1 is a partition
+            (boolean pFound, uint64 pIdx) = dev.indexOf("p");
+            return not pFound;
+        }
+        if ((dev.startsWith("sd") or dev.startsWith("vd") or dev.startsWith("hd")) and dev.length() == 3) {
+            char last = dev.charAt(2);
+            return last >= 'a' and last <= 'z';
+        }
+        return false;
+    }
+
+    // =========================================================================
+    // 7. CPU FREQ, CPU POWER (RAPL), ZRAM, HWMON & THERMAL
+    // =========================================================================
+    private void collectCpuFreq(JSONObject mon, fp64 stamp) {
+        fp64 sumGhz = 0.0;
+        int32 count = 0;
+        ArrayList<String> ids = new ArrayList<String>();
+        ArrayList<fp64> ghzs = new ArrayList<fp64>();
+        for (int32 c = 0; c < 64; c = c + 1) {
+            Path p = Path.of("/sys/devices/system/cpu/cpu" + c + "/cpufreq/scaling_cur_freq");
+            if (not Files.exists(p)) {
+                if (c == 0) {
+                    return;
+                }
+                break;
+            }
+            int64 khz = parseNumbersFromLine(readSmallFile(p), 1)[0];
+            if (khz > 0) {
+                fp64 ghz = (fp64) khz / 1000000.0;
+                sumGhz = sumGhz + ghz;
+                count = count + 1;
+                ids.add("cpu" + c);
+                ghzs.add(ghz);
+            }
+        }
+        if (count > 0) {
+            MonitorHalTypes.addNum(mon, "cpu_freq", "default", "Moyenne CPU", sumGhz / (fp64) count, -1.0, "", stamp);
+            for (uint64 i = 0; i < ids.size(); i = i + 1) {
+                MonitorHalTypes.addNum(mon, "cpu_freq", ids.get(i), "Core " + i, ghzs.get(i), -1.0, "", stamp);
+            }
+        }
+    }
+
+    private void collectCpuPower(JSONObject mon, int64 nowMs, fp64 stamp) {
+        Path root = Path.of("/sys/class/powercap");
+        if (not Files.exists(root)) {
+            return;
+        }
+        fp64 dtSec = (this.prevRaplMs > 0 and nowMs > this.prevRaplMs) ? ((fp64) (nowMs - this.prevRaplMs) / 1000.0) : 0.0;
+        try {
+            List<Path> entries = Files.list(root);
+            for (uint64 i = 0; i < entries.size(); i = i + 1) {
+                Path ep = entries.get(i);
+                Path fn = ep.getFileName();
+                if (fn == None) { continue; }
+                String dn = fn.toString();
+                if (not dn.startsWith("intel-rapl:")) { continue; }
+                Path ej = ep.resolve("energy_uj");
+                if (not Files.exists(ej)) { continue; }
+                int64 uj = parseNumbersFromLine(readSmallFile(ej), 1)[0];
+                String label = readSmallFile(ep.resolve("name")).trim();
+                if (label.isEmpty()) { label = dn; }
+                if (dtSec > 0.05 and this.prevRaplUj.containsKey(dn)) {
+                    int64 duj = uj - this.prevRaplUj.get(dn);
+                    if (duj >= 0) {
+                        fp64 watts = ((fp64) duj / 1000000.0) / dtSec;
+                        MonitorHalTypes.addNum(mon, "cpu_power", dn, label, watts, -1.0, "", stamp);
+                    }
+                }
+                this.prevRaplUj.put(dn, uj);
+            }
+            this.prevRaplMs = nowMs;
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void collectZram(JSONObject mon, fp64 stamp) {
+        for (int32 z = 0; z < 4; z = z + 1) {
+            Path p = Path.of("/sys/block/zram" + z + "/mm_stat");
+            if (not Files.exists(p)) {
+                continue;
+            }
+            int64[] nums = parseNumbersFromLine(readSmallFile(p), 3);
+            // orig_data_size compr_data_size mem_used_total
+            if (nums[0] > 0) {
+                String id = "zram" + z;
+                MonitorHalTypes.addNum(mon, "zram_used", id, id, (fp64) nums[0] / 1073741824.0, -1.0, "", stamp);
+                if (nums[1] > 0) {
+                    MonitorHalTypes.addNum(mon, "zram_ratio", id, id, (fp64) nums[0] / (fp64) nums[1], -1.0, "", stamp);
+                }
+            }
+        }
+    }
+
+    private fp64 collectHwmonAndThermal(JSONObject mon, fp64 stamp) {
+        fp64 primaryCpuTemp = -1.0;
+        Path hwRoot = Path.of("/sys/class/hwmon");
+        if (Files.exists(hwRoot)) {
+            try {
+                List<Path> hms = Files.list(hwRoot);
+                for (uint64 i = 0; i < hms.size(); i = i + 1) {
+                    Path hm = hms.get(i);
+                    String chip = readSmallFile(hm.resolve("name")).trim();
+                    if (chip.isEmpty()) { chip = "hwmon" + i; }
+                    String chipLow = chip.toLowerCase();
+                    boolean isCpuChip = chipLow.contains("k10temp") or chipLow.contains("coretemp") or chipLow.contains("zenpower") or chipLow.contains("cpu");
+                    boolean isNvmeChip = chipLow.contains("nvme") or chipLow.contains("drivetemp");
+                    boolean isAioChip = chipLow.contains("corsair") or chipLow.contains("kraken") or chipLow.contains("nzxt") or chipLow.contains("aqua") or chipLow.contains("asustek") or chipLow.contains("coolit");
+                    boolean isAmdGpuChip = chipLow.equals("amdgpu") or chipLow.equals("nouveau");
+
+                    // Temperatures (temp1..temp12)
+                    for (int32 t = 1; t <= 12; t = t + 1) {
+                        Path tp = hm.resolve("temp" + t + "_input");
+                        if (not Files.exists(tp)) { continue; }
+                        int64 milli = parseNumbersFromLine(readSmallFile(tp), 1)[0];
+                        if (milli <= 0 or milli > 150000) { continue; }
+                        fp64 degC = (fp64) milli / 1000.0;
+                        String lbl = readSmallFile(hm.resolve("temp" + t + "_label")).trim();
+                        String id = chip + ":temp" + t;
+                        String name = lbl.isEmpty() ? (chip + " Temp " + t) : (chip + " · " + lbl);
+                        String lblLow = lbl.toLowerCase();
+
+                        MonitorHalTypes.addNum(mon, "sensor_temp", id, name, degC, 100.0, "", stamp);
+                        if (isCpuChip) {
+                            MonitorHalTypes.addNum(mon, "temp", id, name, degC, 100.0, "", stamp);
+                            if (primaryCpuTemp < 0.0) { primaryCpuTemp = degC; }
+                        }
+                        if (isNvmeChip) {
+                            MonitorHalTypes.addNum(mon, "disk_temp", id, name, degC, 85.0, "", stamp);
+                        }
+                        if (isAioChip or lblLow.contains("liquid") or lblLow.contains("water") or lblLow.contains("coolant")) {
+                            MonitorHalTypes.addNum(mon, "liquid_temp", id, name, degC, 65.0, "", stamp);
+                        }
+                        if (isAmdGpuChip) {
+                            if (lblLow.contains("junction") or lblLow.contains("hotspot")) {
+                                MonitorHalTypes.addNum(mon, "gpu_hotspot", id, name, degC, 110.0, "", stamp);
+                            } else if (lblLow.contains("mem")) {
+                                MonitorHalTypes.addNum(mon, "gpu_mem_temp", id, name, degC, 105.0, "", stamp);
+                            }
+                        }
+                    }
+
+                    // Fans (fan1..fan8) -> fixed key "fan_rpm" + pump_rpm!
+                    for (int32 f = 1; f <= 8; f = f + 1) {
+                        Path fp = hm.resolve("fan" + f + "_input");
+                        if (not Files.exists(fp)) { continue; }
+                        int64 rpm = parseNumbersFromLine(readSmallFile(fp), 1)[0];
+                        if (rpm < 0) { continue; }
+                        String lbl = readSmallFile(hm.resolve("fan" + f + "_label")).trim();
+                        String id = chip + ":fan" + f;
+                        String name = lbl.isEmpty() ? (chip + " Fan " + f) : (chip + " · " + lbl);
+                        String lblLow = lbl.toLowerCase();
+                        MonitorHalTypes.addNum(mon, "fan_rpm", id, name, (fp64) rpm, -1.0, "", stamp);
+                        if (isAioChip or lblLow.contains("pump") or lblLow.contains("aio")) {
+                            MonitorHalTypes.addNum(mon, "pump_rpm", id, name, (fp64) rpm, -1.0, "", stamp);
+                        }
+                        if (isAmdGpuChip) {
+                            MonitorHalTypes.addNum(mon, "gpu_fan", id, name, (fp64) rpm, -1.0, "", stamp);
+                        }
+                    }
+
+                    // Power (power1..power4)
+                    for (int32 pw = 1; pw <= 4; pw = pw + 1) {
+                        Path pp = hm.resolve("power" + pw + "_average");
+                        if (not Files.exists(pp)) { pp = hm.resolve("power" + pw + "_input"); }
+                        if (not Files.exists(pp)) { continue; }
+                        int64 uw = parseNumbersFromLine(readSmallFile(pp), 1)[0];
+                        if (uw <= 0) { continue; }
+                        fp64 watts = (fp64) uw / 1000000.0;
+                        String lbl = readSmallFile(hm.resolve("power" + pw + "_label")).trim();
+                        String id = chip + ":power" + pw;
+                        String name = lbl.isEmpty() ? (chip + " Power " + pw) : (chip + " · " + lbl);
+                        MonitorHalTypes.addNum(mon, "sensor_power", id, name, watts, -1.0, "", stamp);
+                        if (isCpuChip) {
+                            MonitorHalTypes.addNum(mon, "cpu_power", id, name, watts, -1.0, "", stamp);
+                        }
+                        if (isAmdGpuChip) {
+                            MonitorHalTypes.addNum(mon, "gpu_power", id, name, watts, -1.0, "", stamp);
+                        }
+                    }
+
+                    // Voltage (in0..in8)
+                    for (int32 v = 0; v <= 8; v = v + 1) {
+                        Path vp = hm.resolve("in" + v + "_input");
+                        if (not Files.exists(vp)) { continue; }
+                        int64 mv = parseNumbersFromLine(readSmallFile(vp), 1)[0];
+                        if (mv < 0) { continue; }
+                        String lbl = readSmallFile(hm.resolve("in" + v + "_label")).trim();
+                        String id = chip + ":in" + v;
+                        String name = lbl.isEmpty() ? (chip + " V" + v) : (chip + " · " + lbl);
+                        MonitorHalTypes.addNum(mon, "sensor_voltage", id, name, (fp64) mv / 1000.0, -1.0, "", stamp);
+                    }
+
+                    // Current (curr1..curr4)
+                    for (int32 cr = 1; cr <= 4; cr = cr + 1) {
+                        Path cp = hm.resolve("curr" + cr + "_input");
+                        if (not Files.exists(cp)) { continue; }
+                        int64 ma = parseNumbersFromLine(readSmallFile(cp), 1)[0];
+                        if (ma < 0) { continue; }
+                        String lbl = readSmallFile(hm.resolve("curr" + cr + "_label")).trim();
+                        String id = chip + ":curr" + cr;
+                        String name = lbl.isEmpty() ? (chip + " I" + cr) : (chip + " · " + lbl);
+                        MonitorHalTypes.addNum(mon, "sensor_current", id, name, (fp64) ma / 1000.0, -1.0, "", stamp);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        // Fallback thermal_zone0..3 if no CPU hwmon temp found
+        if (primaryCpuTemp < 0.0) {
+            for (int32 z = 0; z < 4; z = z + 1) {
+                Path tz = Path.of("/sys/class/thermal/thermal_zone" + z + "/temp");
+                if (not Files.exists(tz)) { continue; }
+                int64 m = parseNumbersFromLine(readSmallFile(tz), 1)[0];
+                if (m > 0 and m < 150000) {
+                    fp64 deg = (fp64) m / 1000.0;
+                    String tzType = readSmallFile(Path.of("/sys/class/thermal/thermal_zone" + z + "/type")).trim();
+                    String lbl = tzType.isEmpty() ? ("Zone " + z) : tzType;
+                    MonitorHalTypes.addNum(mon, "temp", "tz" + z, lbl, deg, 100.0, "", stamp);
+                    if (primaryCpuTemp < 0.0) { primaryCpuTemp = deg; }
+                }
+            }
+        }
+        return primaryCpuTemp;
+    }
+
+    // =========================================================================
+    // 8. GPU (Multi-GPU: single batched nvidia-smi CSV + AMD/Intel DRM sysfs)
+    // =========================================================================
+    private void collectGpu(JSONObject mon, fp64 stamp) {
+        this.cachedGpuPct = -1.0;
+        this.cachedGpuTemp = -1.0;
+        this.cachedVramUsed = -1.0;
+        this.cachedVramTotal = -1.0;
+        this.cachedGpuName = "GPU";
+
+        // 8a. NVIDIA (single batched query for ALL metrics across ALL GPUs)
+        String nvOut = runCmdText(new String[] [
+            "nvidia-smi",
+            "--query-gpu=index,name,utilization.gpu,memory.used,memory.total,temperature.gpu,clocks.gr,clocks.mem,power.draw,fan.speed,utilization.encoder,utilization.decoder,utilization.memory",
+            "--format=csv,noheader,nounits"
+        ], 2).trim();
+        if (not nvOut.isEmpty()) {
+            List<String> lines = splitLines(nvOut);
+            for (uint64 i = 0; i < lines.size(); i = i + 1) {
+                List<String> cols = splitComma(lines.get(i));
+                if (cols.size() < 13) { continue; }
+                String gId = "nvidia" + cols.get(0).trim();
+                String gName = cols.get(1).trim();
+                fp64 busy = parseFp64OrNeg(cols.get(2));
+                fp64 vUsedMb = parseFp64OrNeg(cols.get(3));
+                fp64 vTotMb = parseFp64OrNeg(cols.get(4));
+                fp64 tempC = parseFp64OrNeg(cols.get(5));
+                fp64 clkGr = parseFp64OrNeg(cols.get(6));
+                fp64 clkMem = parseFp64OrNeg(cols.get(7));
+                fp64 pwrW = parseFp64OrNeg(cols.get(8));
+                fp64 fanPct = parseFp64OrNeg(cols.get(9));
+                fp64 encPct = parseFp64OrNeg(cols.get(10));
+                fp64 decPct = parseFp64OrNeg(cols.get(11));
+                fp64 memBusy = parseFp64OrNeg(cols.get(12));
+
+                if (busy >= 0.0) { MonitorHalTypes.addNum(mon, "gpu", gId, gName, busy, 100.0, "", stamp); }
+                if (vUsedMb >= 0.0 and vTotMb > 0.0) {
+                    fp64 vUsedGb = vUsedMb / 1024.0;
+                    fp64 vTotGb = vTotMb / 1024.0;
+                    fp64 vPct = (100.0 * vUsedMb) / vTotMb;
+                    MonitorHalTypes.addNum(mon, "vram", gId, gName, vUsedGb, vTotGb, "", stamp);
+                    MonitorHalTypes.addNum(mon, "vram_total", gId, gName, vTotGb, -1.0, "", stamp);
+                    MonitorHalTypes.addNum(mon, "vram_pct", gId, gName, vPct, 100.0, "", stamp);
+                    if (this.cachedVramUsed < 0.0) {
+                        this.cachedVramUsed = vUsedGb;
+                        this.cachedVramTotal = vTotGb;
+                    }
+                }
+                if (tempC > 0.0) { MonitorHalTypes.addNum(mon, "gpu_temp", gId, gName, tempC, 100.0, "", stamp); }
+                if (clkGr >= 0.0) { MonitorHalTypes.addNum(mon, "gpu_clock", gId, gName, clkGr, -1.0, "", stamp); }
+                if (clkMem >= 0.0) { MonitorHalTypes.addNum(mon, "gpu_mem_clock", gId, gName, clkMem, -1.0, "", stamp); }
+                if (pwrW >= 0.0) { MonitorHalTypes.addNum(mon, "gpu_power", gId, gName, pwrW, -1.0, "", stamp); }
+                if (fanPct >= 0.0) { MonitorHalTypes.addNum(mon, "gpu_fan_pct", gId, gName, fanPct, 100.0, "", stamp); }
+                if (encPct >= 0.0) { MonitorHalTypes.addNum(mon, "gpu_encoder", gId, gName, encPct, 100.0, "", stamp); }
+                if (decPct >= 0.0) { MonitorHalTypes.addNum(mon, "gpu_decoder", gId, gName, decPct, 100.0, "", stamp); }
+                if (memBusy >= 0.0) { MonitorHalTypes.addNum(mon, "gpu_mem_busy", gId, gName, memBusy, 100.0, "", stamp); }
+
+                if (i == 0) {
+                    this.cachedGpuName = gName;
+                    this.cachedGpuPct = busy;
+                    this.cachedGpuTemp = tempC;
+                }
+            }
+        }
+
+        // 8b. AMD/Intel DRM sysfs (card0..card3)
+        for (int32 c = 0; c < 4; c = c + 1) {
+            Path devDir = Path.of("/sys/class/drm/card" + c + "/device");
+            Path busyP = devDir.resolve("gpu_busy_percent");
+            Path vUsedP = devDir.resolve("mem_info_vram_used");
+            Path vTotP = devDir.resolve("mem_info_vram_total");
+            if ((not Files.exists(busyP)) and (not Files.exists(vTotP))) {
+                continue;
+            }
+            String gId = "card" + c;
+            String gName = "GPU card" + c;
+            if (Files.exists(busyP)) {
+                fp64 b = (fp64) parseNumbersFromLine(readSmallFile(busyP), 1)[0];
+                MonitorHalTypes.addNum(mon, "gpu", gId, gName, b, 100.0, "", stamp);
+                if (this.cachedGpuPct < 0.0) { this.cachedGpuPct = b; this.cachedGpuName = gName; }
+            }
+            if (Files.exists(vUsedP) and Files.exists(vTotP)) {
+                int64 u = parseNumbersFromLine(readSmallFile(vUsedP), 1)[0];
+                int64 t = parseNumbersFromLine(readSmallFile(vTotP), 1)[0];
+                if (t > 0) {
+                    fp64 uGb = (fp64) u / 1073741824.0;
+                    fp64 tGb = (fp64) t / 1073741824.0;
+                    MonitorHalTypes.addNum(mon, "vram", gId, gName, uGb, tGb, "", stamp);
+                    MonitorHalTypes.addNum(mon, "vram_total", gId, gName, tGb, -1.0, "", stamp);
+                    MonitorHalTypes.addNum(mon, "vram_pct", gId, gName, (100.0 * (fp64) u) / (fp64) t, 100.0, "", stamp);
+                    if (this.cachedVramUsed < 0.0) { this.cachedVramUsed = uGb; this.cachedVramTotal = tGb; }
+                }
+            }
+            Path memBusyP = devDir.resolve("mem_busy_percent");
+            if (Files.exists(memBusyP)) {
+                fp64 mb = (fp64) parseNumbersFromLine(readSmallFile(memBusyP), 1)[0];
+                MonitorHalTypes.addNum(mon, "gpu_mem_busy", gId, gName, mb, 100.0, "", stamp);
+            }
+        }
+    }
+
+    // =========================================================================
+    // 9. MEDIUM PROBES (5s): Disk mounts, Net link, Local IP, Wi-Fi, Battery, Systemd, Containers/VMs
+    // =========================================================================
+    private void collectDiskMounts(JSONObject mon, fp64 stamp) {
+        String out = runCmdText(new String[] ["df", "-kPT"], 2);
+        if (out.isEmpty()) {
+            return;
+        }
+        List<String> lines = splitLines(out);
+        for (uint64 i = 1; i < lines.size(); i = i + 1) {
+            List<String> toks = splitWhitespace(lines.get(i));
+            if (toks.size() < 7) { continue; }
+            String fs = toks.get(0);
+            String fstype = toks.get(1);
+            if (fstype.equals("tmpfs") or fstype.equals("devtmpfs") or fstype.equals("squashfs")
+                    or fstype.equals("overlay") or fstype.equals("efivarfs") or fstype.equals("proc")
+                    or fstype.equals("sysfs") or fstype.equals("cgroup2")) {
+                continue;
+            }
+            if ((not fs.startsWith("/dev/")) and (not fstype.equals("zfs")) and (not fstype.equals("btrfs"))) {
+                continue;
+            }
+            int64 totKb = parseInt64Simple(toks.get(2));
+            int64 usedKb = parseInt64Simple(toks.get(3));
+            int64 availKb = parseInt64Simple(toks.get(4));
+            String mnt = toks.get(6);
+            if (totKb <= 0 or mnt.isEmpty()) { continue; }
+            fp64 totGb = (fp64) totKb / 1048576.0;
+            fp64 usedGb = (fp64) usedKb / 1048576.0;
+            fp64 freeGb = (fp64) availKb / 1048576.0;
+            fp64 pct = (100.0 * (fp64) usedKb) / (fp64) totKb;
+
+            MonitorHalTypes.addNum(mon, "disk", mnt, mnt, pct, 100.0, fs, stamp);
+            MonitorHalTypes.addNum(mon, "disk_used", mnt, mnt, usedGb, totGb, fs, stamp);
+            MonitorHalTypes.addNum(mon, "disk_free", mnt, mnt, freeGb, totGb, fs, stamp);
+            MonitorHalTypes.addNum(mon, "disk_total", mnt, mnt, totGb, -1.0, fs, stamp);
+            if (mnt.equals("/")) {
+                this.cachedRootDiskPct = pct;
+                this.cachedRootDiskFree = freeGb;
+            }
+        }
+    }
+
+    private void collectNetLinkMeta(JSONObject mon, fp64 stamp) {
+        Path netRoot = Path.of("/sys/class/net");
+        if (not Files.exists(netRoot)) { return; }
+        try {
+            List<Path> ifs = Files.list(netRoot);
+            for (uint64 i = 0; i < ifs.size(); i = i + 1) {
+                Path ifp = ifs.get(i);
+                Path fn = ifp.getFileName();
+                if (fn == None) { continue; }
+                String name = fn.toString();
+                if (name.equals("lo")) { continue; }
+                String state = readSmallFile(ifp.resolve("operstate")).trim();
+                if (not state.isEmpty()) {
+                    MonitorHalTypes.addStr(mon, "net_state", name, name, state, "", stamp);
+                }
+                int64 spd = parseNumbersFromLine(readSmallFile(ifp.resolve("speed")), 1)[0];
+                if (spd > 0) {
+                    MonitorHalTypes.addNum(mon, "net_speed", name, name, (fp64) spd, -1.0, "", stamp);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void collectLocalIps(JSONObject mon, fp64 stamp) {
+        String out = runCmdText(new String[] ["ip", "-o", "addr", "show"], 2);
+        if (out.isEmpty()) { return; }
+        List<String> lines = splitLines(out);
+        for (uint64 i = 0; i < lines.size(); i = i + 1) {
+            List<String> toks = splitWhitespace(lines.get(i));
+            if (toks.size() < 4) { continue; }
+            String iface = toks.get(1);
+            String fam = toks.get(2);
+            String cidr = toks.get(3);
+            if (iface.equals("lo") or ((not fam.equals("inet")) and (not fam.equals("inet6")))) { continue; }
+            (boolean slFound, uint64 sl) = cidr.indexOf("/");
+            String ip = slFound ? cidr.substring(0, sl) : cidr;
+            if (ip.isEmpty() or ip.equals("127.0.0.1") or ip.equals("::1")) { continue; }
+            String id = iface + ":" + fam;
+            String label = iface + " (" + (fam.equals("inet") ? "IPv4" : "IPv6") + ")";
+            MonitorHalTypes.addStr(mon, "local_ip", id, label, ip, "", stamp);
+        }
+    }
+
+    private void collectWifi(JSONObject mon, fp64 stamp) {
+        String raw = readSmallFile(Path.of("/proc/net/wireless"));
+        if (raw.isEmpty()) { return; }
+        List<String> lines = splitLines(raw);
+        for (uint64 i = 2; i < lines.size(); i = i + 1) {
+            String l = lines.get(i);
+            (boolean cFound, uint64 c) = l.indexOf(":");
+            if (not cFound) { continue; }
+            String iface = l.substring(0, c).trim();
+            List<String> toks = splitWhitespace(l.substring(c + 1, l.length()));
+            if (toks.size() >= 3) {
+                fp64 lvl = parseFp64(toks.get(2));
+                MonitorHalTypes.addNum(mon, "wifi_signal", iface, iface, lvl, -1.0, "", stamp);
+            }
+            String iwOut = runCmdText(new String[] ["iw", "dev", iface, "link"], 1);
+            if (not iwOut.isEmpty()) {
+                List<String> iwLines = splitLines(iwOut);
+                for (uint64 j = 0; j < iwLines.size(); j = j + 1) {
+                    String il = iwLines.get(j).trim();
+                    if (il.startsWith("SSID:")) {
+                        MonitorHalTypes.addStr(mon, "wifi_ssid", iface, iface, il.substring(5, il.length()).trim(), "", stamp);
+                    } else if (il.startsWith("freq:")) {
+                        fp64 freq = parseFp64(il.substring(5, il.length()).trim());
+                        if (freq > 0.0) {
+                            MonitorHalTypes.addNum(mon, "wifi_freq", iface, iface, freq, -1.0, "", stamp);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private void collectBatteryAndPower(JSONObject mon, fp64 stamp) {
+        Path psRoot = Path.of("/sys/class/power_supply");
+        if (Files.exists(psRoot)) {
+            try {
+                List<Path> list = Files.list(psRoot);
+                for (uint64 i = 0; i < list.size(); i = i + 1) {
+                    Path bp = list.get(i);
+                    Path fn = bp.getFileName();
+                    if (fn == None) { continue; }
+                    String bn = fn.toString();
+                    if (not bn.startsWith("BAT")) { continue; }
+                    int64 cap = parseNumbersFromLine(readSmallFile(bp.resolve("capacity")), 1)[0];
+                    String st = readSmallFile(bp.resolve("status")).trim();
+                    MonitorHalTypes.addNum(mon, "battery", bn, bn, (fp64) cap, 100.0, st, stamp);
+                    int64 eNow = parseNumbersFromLine(readSmallFile(bp.resolve("energy_now")), 1)[0];
+                    int64 pNow = parseNumbersFromLine(readSmallFile(bp.resolve("power_now")), 1)[0];
+                    if (eNow > 0 and pNow > 0) {
+                        MonitorHalTypes.addNum(mon, "battery_runtime", bn, bn, (fp64) eNow / (fp64) pNow, -1.0, st, stamp);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        String prof = runCmdText(new String[] ["powerprofilesctl", "get"], 1).trim();
+        if (prof.isEmpty()) {
+            prof = readSmallFile(Path.of("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")).trim();
+        }
+        if (not prof.isEmpty()) {
+            MonitorHalTypes.addStr(mon, "power_profile", "default", "Profil énergétique", prof, "", stamp);
+        }
+    }
+
+    private void collectSystemdAndJournal(JSONObject mon, JSONObject params, fp64 stamp) {
+        // Failed services
+        String failOut = runCmdText(new String[] ["systemctl", "--failed", "--no-legend", "--plain"], 2);
+        JSONArray failRows = new JSONArray();
+        if (not failOut.isEmpty()) {
+            List<String> lines = splitLines(failOut);
+            for (uint64 i = 0; i < lines.size(); i = i + 1) {
+                List<String> toks = splitWhitespace(lines.get(i));
+                if (toks.size() >= 3) {
+                    String unit = toks.get(0);
+                    String sub = toks.get(3 < toks.size() ? (uint64) 3 : (uint64) 2);
+                    failRows.add(MonitorHalTypes.tableRowStr(unit, sub));
+                    MonitorHalTypes.addStr(mon, "service_state", unit, unit, "failed", "", stamp);
+                }
+            }
+        }
+        MonitorHalTypes.addTable(mon, "services_failed", "default", "Services en échec", "" + failRows.size(), failRows, failRows.size() == 0 ? "Aucun échec" : ("" + failRows.size() + " en échec"), stamp);
+
+        // Key running services for service_state selector (top active units)
+        String actOut = runCmdText(new String[] ["systemctl", "list-units", "--type=service", "--state=running", "--no-legend", "--plain"], 2);
+        if (not actOut.isEmpty()) {
+            List<String> lines = splitLines(actOut);
+            uint64 lim = lines.size() < 24 ? lines.size() : 24;
+            for (uint64 i = 0; i < lim; i = i + 1) {
+                List<String> toks = splitWhitespace(lines.get(i));
+                if (toks.size() >= 3) {
+                    String unit = toks.get(0);
+                    MonitorHalTypes.addStr(mon, "service_state", unit, unit, "active", "", stamp);
+                }
+            }
+        }
+
+        // Journal errors (last 8)
+        String jOut = runCmdText(new String[] ["journalctl", "-p", "err", "-n", "8", "--no-pager", "-o", "cat"], 2);
+        JSONArray jRows = new JSONArray();
+        if (not jOut.isEmpty()) {
+            List<String> lines = splitLines(jOut);
+            for (uint64 i = 0; i < lines.size(); i = i + 1) {
+                String msg = lines.get(i).trim();
+                if (not msg.isEmpty()) {
+                    if (msg.length() > 64) { msg = msg.substring(0, 64); }
+                    jRows.add(MonitorHalTypes.tableRowStr(msg, "err"));
+                }
+            }
+        }
+        MonitorHalTypes.addTable(mon, "journal_errors", "default", "Erreurs système", "" + jRows.size(), jRows, "journalctl -p err", stamp);
+    }
+
+    private void collectContainersAndVms(JSONObject mon, fp64 stamp) {
+        String cOut = runCmdText(new String[] ["docker", "ps", "--format", "{{.Names}}\t{{.Status}}"], 2);
+        if (cOut.isEmpty()) {
+            cOut = runCmdText(new String[] ["podman", "ps", "--format", "{{.Names}}\t{{.Status}}"], 2);
+        }
+        JSONArray cRows = new JSONArray();
+        if (not cOut.isEmpty()) {
+            List<String> lines = splitLines(cOut);
+            for (uint64 i = 0; i < lines.size(); i = i + 1) {
+                String l = lines.get(i).trim();
+                if (l.isEmpty()) { continue; }
+                (boolean tFound, uint64 t) = l.indexOf("\t");
+                if (tFound) {
+                    cRows.add(MonitorHalTypes.tableRowStr(l.substring(0, t), l.substring(t + 1, l.length())));
+                } else {
+                    cRows.add(MonitorHalTypes.tableRowStr(l, "running"));
+                }
+            }
+        }
+        if (cRows.size() > 0) {
+            MonitorHalTypes.addTable(mon, "containers", "default", "Conteneurs", "" + cRows.size(), cRows, "", stamp);
+        }
+
+        String vOut = runCmdText(new String[] ["virsh", "list", "--all", "--name"], 2);
+        JSONArray vRows = new JSONArray();
+        if (not vOut.isEmpty()) {
+            List<String> lines = splitLines(vOut);
+            for (uint64 i = 0; i < lines.size(); i = i + 1) {
+                String nm = lines.get(i).trim();
+                if (not nm.isEmpty()) {
+                    vRows.add(MonitorHalTypes.tableRowStr(nm, "libvirt"));
+                }
+            }
+        }
+        if (vRows.size() > 0) {
+            MonitorHalTypes.addTable(mon, "vms", "default", "VM libvirt", "" + vRows.size(), vRows, "", stamp);
+        }
+    }
+
+    private void collectTargetProbes(JSONObject mon, JSONArray pingTargets, JSONArray dnsTargets, fp64 stamp) {
+        if (pingTargets != None) {
+            uint64 maxP = pingTargets.size() < 8 ? pingTargets.size() : 8;
+            for (uint64 i = 0; i < maxP; i = i + 1) {
+                String target = pingTargets.optString(i, "").trim();
+                if (target.isEmpty() or target.startsWith("-")) { continue; }
+                String out = runCmdText(new String[] ["ping", "-c", "2", "-W", "1", "-q", target], 3);
+                if (out.isEmpty()) { continue; }
+                // Parse packet loss & rtt min/avg/max/mdev
+                fp64 loss = 100.0;
+                List<String> lines = splitLines(out);
+                for (uint64 j = 0; j < lines.size(); j = j + 1) {
+                    String l = lines.get(j);
+                    if (l.contains("% packet loss")) {
+                        (boolean pctFound, uint64 pctIdx) = l.indexOf("% packet loss");
+                        if (pctFound) {
+                            String before = l.substring(0, pctIdx).trim();
+                            List<String> bt = splitWhitespace(before);
+                            if (bt.size() > 0) { loss = parseFp64(bt.get(bt.size() - 1)); }
+                        }
+                    } else if (l.contains("rtt ") and l.contains("=")) {
+                        (boolean eqFound, uint64 eq) = l.indexOf("=");
+                        if (eqFound) {
+                            String valsStr = l.substring(eq + 1, l.length()).trim();
+                            List<String> sp = splitWhitespace(valsStr);
+                            if (sp.size() > 0) {
+                                List<String> parts = splitSlash(sp.get(0));
+                                if (parts.size() >= 4) {
+                                    fp64 avg = parseFp64(parts.get(1));
+                                    fp64 mdev = parseFp64(parts.get(3));
+                                    MonitorHalTypes.addNum(mon, "ping", target, target, avg, -1.0, "", stamp);
+                                    MonitorHalTypes.addNum(mon, "jitter", target, target, mdev, -1.0, "", stamp);
+                                }
+                            }
+                        }
+                    }
+                }
+                MonitorHalTypes.addNum(mon, "packet_loss", target, target, loss, 100.0, "", stamp);
+            }
+        }
+        if (dnsTargets != None) {
+            uint64 maxD = dnsTargets.size() < 8 ? dnsTargets.size() : 8;
+            for (uint64 i = 0; i < maxD; i = i + 1) {
+                String host = dnsTargets.optString(i, "").trim();
+                if (host.isEmpty() or host.startsWith("-")) { continue; }
+                int64 t0 = System.currentTimeMillis();
+                String res = runCmdText(new String[] ["getent", "hosts", host], 2);
+                int64 dt = System.currentTimeMillis() - t0;
+                if (not res.isEmpty()) {
+                    MonitorHalTypes.addNum(mon, "dns_latency", host, host, (fp64) dt, -1.0, "", stamp);
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // 10. SLOW PROBES (60s-300s): Static OS info, Packages, SMART
+    // =========================================================================
+    private void collectStaticOsInfo(JSONObject mon, fp64 stamp) {
+        String host = readSmallFile(Path.of("/proc/sys/kernel/hostname")).trim();
+        if (not host.isEmpty()) {
+            MonitorHalTypes.addStr(mon, "hostname", "default", "Hostname", host, "", stamp);
+        }
+        String kern = readSmallFile(Path.of("/proc/sys/kernel/osrelease")).trim();
+        if (not kern.isEmpty()) {
+            MonitorHalTypes.addStr(mon, "kernel", "default", "Noyau", kern, "", stamp);
+        }
+        String osRel = readSmallFile(Path.of("/etc/os-release"));
+        String distro = "Linux";
+        List<String> lines = splitLines(osRel);
+        for (uint64 i = 0; i < lines.size(); i = i + 1) {
+            String l = lines.get(i).trim();
+            if (l.startsWith("PRETTY_NAME=")) {
+                distro = l.substring(12, l.length()).replace("\"", "").trim();
+                break;
+            }
+        }
+        MonitorHalTypes.addStr(mon, "distro", "default", "Distribution", distro, "", stamp);
+    }
+
+    private void collectPackageUpdates(JSONObject mon, fp64 stamp) {
+        String out = runCmdText(new String[] ["checkupdates"], 5);
+        if (out.isEmpty()) {
+            out = runCmdText(new String[] ["pacman", "-Qu"], 3);
+        }
+        JSONArray rows = new JSONArray();
+        if (not out.isEmpty()) {
+            List<String> lines = splitLines(out);
+            uint64 lim = lines.size() < 12 ? lines.size() : 12;
+            for (uint64 i = 0; i < lim; i = i + 1) {
+                List<String> toks = splitWhitespace(lines.get(i));
+                if (toks.size() >= 2) {
+                    String pkg = toks.get(0);
+                    String ver = toks.get(toks.size() - 1);
+                    rows.add(MonitorHalTypes.tableRowStr(pkg, ver));
+                }
+            }
+            MonitorHalTypes.addTable(mon, "packages_updates", "default", "Mises à jour", "" + lines.size(), rows, "" + lines.size() + " paquets", stamp);
+        } else {
+            MonitorHalTypes.addTable(mon, "packages_updates", "default", "Mises à jour", "0", rows, "À jour", stamp);
+        }
+    }
+
+    private void collectSmartStorage(JSONObject mon, JSONObject liveMon, fp64 stamp) {
+        // Mirror hwmon disk_temp into smart_temp when smartctl isn't available without root
+        JSONArray dTemps = liveMon != None ? liveMon.optJSONArray("disk_temp") : None;
+        if (dTemps != None) {
+            for (uint64 i = 0; i < dTemps.size(); i = i + 1) {
+                JSONObject r = dTemps.optJSONObject(i);
+                if (r != None) {
+                    MonitorHalTypes.addNum(mon, "smart_temp", r.optString("id", "nvme" + i), r.optString("name", "NVMe"), r.optFp64("value", 0.0), 85.0, "hwmon", stamp);
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // Low-level text & command helpers
+    // =========================================================================
+    private static String readSmallFile(Path p) {
+        try {
+            if (not Files.exists(p)) { return ""; }
+            uint8[] bytes = Files.readAllBytes(p);
+            return new String(bytes, StandardCharsets.UTF_8);
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private static String runCmdText(String[] cmd, int32 timeoutSec) {
+        try {
+            ProcessOutput po = new ProcessBuilder(cmd).run(Duration.ofSeconds((int64) timeoutSec));
+            if (po.getStatus() != 0) { return ""; }
+            return po.getOutput();
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private static List<String> splitLines(String s) {
+        ArrayList<String> out = new ArrayList<String>();
+        uint64 pos = 0;
+        uint64 len = s.length();
+        while (pos < len) {
+            uint64 end = pos;
+            while (end < len and s.charAt(end) != '\n') {
+                end = end + 1;
+            }
+            out.add(s.substring(pos, end));
+            pos = end + 1;
+        }
+        return out;
+    }
+
+    private static List<String> splitWhitespace(String s) {
+        ArrayList<String> out = new ArrayList<String>();
+        uint64 pos = 0;
+        uint64 len = s.length();
+        while (pos < len) {
+            while (pos < len and (s.charAt(pos) == ' ' or s.charAt(pos) == '\t' or s.charAt(pos) == '\r')) {
+                pos = pos + 1;
+            }
+            uint64 start = pos;
+            while (pos < len and s.charAt(pos) != ' ' and s.charAt(pos) != '\t' and s.charAt(pos) != '\r') {
+                pos = pos + 1;
+            }
+            if (pos > start) {
+                out.add(s.substring(start, pos));
+            }
+        }
+        return out;
+    }
+
+    private static List<String> splitComma(String s) {
+        ArrayList<String> out = new ArrayList<String>();
+        uint64 pos = 0;
+        uint64 len = s.length();
+        while (pos <= len) {
+            uint64 end = pos;
+            while (end < len and s.charAt(end) != ',') {
+                end = end + 1;
+            }
+            out.add(s.substring(pos, end));
+            pos = end + 1;
+            if (pos > len) { break; }
+        }
+        return out;
+    }
+
+    private static List<String> splitSlash(String s) {
+        ArrayList<String> out = new ArrayList<String>();
+        uint64 pos = 0;
+        uint64 len = s.length();
+        while (pos <= len) {
+            uint64 end = pos;
+            while (end < len and s.charAt(end) != '/') {
+                end = end + 1;
+            }
+            out.add(s.substring(pos, end));
+            pos = end + 1;
+            if (pos > len) { break; }
+        }
+        return out;
+    }
+
+    private static int64 lastIndexOfChar(String s, char target) {
+        int64 idx = -1;
+        for (uint64 i = 0; i < s.length(); i = i + 1) {
+            if (s.charAt(i) == target) {
+                idx = (int64) i;
+            }
+        }
+        return idx;
+    }
+
+    private static int64[] parseNumbersFromLine(String line, int32 maxCount) {
+        int64[] out = new int64[(uint64) maxCount];
+        int32 found = 0;
+        uint64 i = 0;
+        uint64 n = line.length();
+        while (i < n and found < maxCount) {
+            char c = line.charAt(i);
+            if (c >= '0' and c <= '9') {
+                int64 val = 0;
+                while (i < n and line.charAt(i) >= '0' and line.charAt(i) <= '9') {
+                    val = val * 10 + (int64) (((int32) line.charAt(i)) - 48);
+                    i = i + 1;
+                }
+                out[(uint64) found] = val;
+                found = found + 1;
+            } else {
+                i = i + 1;
+            }
+        }
+        return out;
+    }
+
+    private static int64 parseInt64Simple(String s) {
+        if (s == None or s.isEmpty()) { return 0; }
+        int64 val = 0;
+        boolean neg = false;
+        uint64 i = 0;
+        if (s.charAt(0) == '-') { neg = true; i = 1; }
+        while (i < s.length()) {
+            char c = s.charAt(i);
+            if (c >= '0' and c <= '9') {
+                val = val * 10 + (int64) (((int32) c) - 48);
+            } else {
+                break;
+            }
+            i = i + 1;
+        }
+        return neg ? -val : val;
+    }
+
+    private static fp64 parseFp64(String s) {
+        if (s == None or s.isEmpty()) { return 0.0; }
+        fp64 intPart = 0.0;
+        fp64 fracPart = 0.0;
+        fp64 div = 1.0;
+        boolean inFrac = false;
+        boolean neg = false;
+        uint64 start = 0;
+        String t = s.trim();
+        if (t.isEmpty()) { return 0.0; }
+        if (t.charAt(0) == '-') { neg = true; start = 1; }
+        for (uint64 i = start; i < t.length(); i = i + 1) {
+            char c = t.charAt(i);
+            if (c == '.') {
+                inFrac = true;
+            } else if (c >= '0' and c <= '9') {
+                fp64 d = (fp64) (((int32) c) - 48);
+                if (inFrac) {
+                    div = div * 10.0;
+                    fracPart = fracPart + (d / div);
+                } else {
+                    intPart = intPart * 10.0 + d;
+                }
+            }
+        }
+        fp64 res = intPart + fracPart;
+        return neg ? -res : res;
+    }
+
+    private static fp64 parseFp64OrNeg(String s) {
+        if (s == None) { return -1.0; }
+        String t = s.trim();
+        if (t.isEmpty() or t.startsWith("[") or t.equalsIgnoreCase("N/A")) {
+            return -1.0;
+        }
+        return parseFp64(t);
+    }
+
+    private static fp64 extractKeyFp64(String line, String prefix) {
+        (boolean f, uint64 idx) = line.indexOf(prefix);
+        if (not f) { return -1.0; }
+        uint64 s = idx + prefix.length();
+        uint64 e = s;
+        while (e < line.length() and line.charAt(e) != ' ' and line.charAt(e) != '\t') {
+            e = e + 1;
+        }
+        return parseFp64(line.substring(s, e));
+    }
+}

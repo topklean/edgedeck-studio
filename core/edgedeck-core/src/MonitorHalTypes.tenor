@@ -1,0 +1,142 @@
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+
+/**
+ * Multiplatform Monitoring HAL types, normalized probe builders, and OS capabilities descriptor.
+ *
+ * Every OS provider (LinuxMonitorProvider, and future Windows/macOS/BSD/Android providers)
+ * emits ProbeSample entries through these helpers so the QML UI always receives a single
+ * guaranteed schema with mandatory `stamp`, stable `id`, and optional `rows`/`max`/`detail`.
+ */
+public final class MonitorHalTypes {
+    public static fp64 nowStamp() {
+        return (fp64) System.currentTimeMillis() / 1000.0;
+    }
+
+    public static fp64 round2(fp64 v) {
+        if (v >= 0.0) {
+            return (fp64) ((int64) (v * 100.0 + 0.5)) / 100.0;
+        }
+        return (fp64) ((int64) (v * 100.0 - 0.5)) / 100.0;
+    }
+
+    public static String detectOsPlatform() {
+        String osName = System.getProperty("os.name", "Linux");
+        String low = osName != None ? osName.toLowerCase() : "linux";
+        if (low.contains("win")) {
+            return "windows";
+        }
+        if (low.contains("mac") or low.contains("darwin")) {
+            return "macos";
+        }
+        if (low.contains("bsd")) {
+            return "bsd";
+        }
+        if (low.contains("android")) {
+            return "android";
+        }
+        return "linux";
+    }
+
+    public static void addNum(JSONObject mon, String kind, String id, String name, fp64 value, fp64 maxVal, String detail, fp64 stamp) {
+        JSONObject row = new JSONObject()
+                .put("id", id != None and (not id.isEmpty()) ? id : "default")
+                .put("name", name != None ? name : id)
+                .put("value", round2(value))
+                .put("detail", detail != None ? detail : "")
+                .put("rows", new JSONArray())
+                .put("stamp", stamp);
+        if (maxVal > 0.0) {
+            row.put("max", round2(maxVal));
+        }
+        appendToKind(mon, kind, row);
+    }
+
+    public static void addStr(JSONObject mon, String kind, String id, String name, String value, String detail, fp64 stamp) {
+        JSONObject row = new JSONObject()
+                .put("id", id != None and (not id.isEmpty()) ? id : "default")
+                .put("name", name != None ? name : id)
+                .put("value", value != None ? value : "")
+                .put("detail", detail != None ? detail : "")
+                .put("rows", new JSONArray())
+                .put("stamp", stamp);
+        appendToKind(mon, kind, row);
+    }
+
+    public static void addTable(JSONObject mon, String kind, String id, String name, String summaryValue, JSONArray rows, String detail, fp64 stamp) {
+        JSONObject entry = new JSONObject()
+                .put("id", id != None and (not id.isEmpty()) ? id : "default")
+                .put("name", name != None ? name : id)
+                .put("value", summaryValue != None ? summaryValue : "")
+                .put("detail", detail != None ? detail : "")
+                .put("rows", rows != None ? rows : new JSONArray())
+                .put("stamp", stamp);
+        appendToKind(mon, kind, entry);
+    }
+
+    public static JSONObject tableRowNum(String name, fp64 val) {
+        return new JSONObject()
+                .put("name", name != None ? name : "")
+                .put("value", round2(val));
+    }
+
+    public static JSONObject tableRowStr(String name, String val) {
+        return new JSONObject()
+                .put("name", name != None ? name : "")
+                .put("value", val != None ? val : "");
+    }
+
+    private static void appendToKind(JSONObject mon, String kind, JSONObject row) {
+        JSONArray arr = mon.optJSONArray(kind);
+        if (arr == None) {
+            arr = new JSONArray();
+            mon.put(kind, arr);
+        }
+        arr.add(row);
+    }
+
+    public static JSONObject buildCapabilities(String platform, JSONObject mon) {
+        String[] allKinds = new String[] [
+            "cpu", "cpu_core", "cpu_cores", "cpu_freq", "cpu_power", "load1", "load5", "load15",
+            "cpu_iowait", "top_cpu", "temp", "psi_cpu",
+            "ram", "ram_used", "ram_total", "ram_available", "ram_cache", "ram_buffers",
+            "swap", "swap_used", "swap_total", "zram_used", "zram_ratio", "psi_memory", "top_ram",
+            "gpu", "vram", "vram_total", "vram_pct", "gpu_temp", "gpu_hotspot", "gpu_mem_temp",
+            "gpu_clock", "gpu_mem_clock", "gpu_power", "gpu_fan", "gpu_fan_pct",
+            "gpu_encoder", "gpu_decoder", "gpu_mem_busy",
+            "smart_health", "ssd_wear", "smart_temp", "disk", "disk_used", "disk_free", "disk_total",
+            "disk_read", "disk_write", "disk_iops", "disk_latency", "disk_busy", "disk_temp", "psi_io",
+            "ping", "jitter", "packet_loss", "dns_latency", "rx", "tx",
+            "net_rx_total", "net_tx_total", "net_rx_errors", "net_tx_errors",
+            "net_rx_drops", "net_tx_drops", "net_state", "net_speed",
+            "local_ip", "tcp_connections", "wifi_signal", "wifi_ssid", "wifi_freq",
+            "sensor_temp", "fan_rpm", "sensor_power", "sensor_voltage", "sensor_current",
+            "liquid_temp", "pump_rpm", "battery", "battery_runtime", "power_profile",
+            "uptime", "hostname", "kernel", "distro", "process_count",
+            "service_state", "services_failed", "journal_errors", "packages_updates", "containers", "vms"
+        ];
+        JSONObject metricsCap = new JSONObject();
+        int32 activeCount = 0;
+        for (uint64 i = 0; i < allKinds.length; i = i + 1) {
+            String k = allKinds[i];
+            JSONArray arr = mon != None ? mon.optJSONArray(k) : None;
+            if (arr != None and arr.size() > 0) {
+                metricsCap.put(k, "supported");
+                activeCount = activeCount + 1;
+            } else if (k.equals("ping") or k.equals("jitter") or k.equals("packet_loss") or k.equals("dns_latency")) {
+                metricsCap.put(k, "target_required");
+            } else if (platform.equals("linux")) {
+                metricsCap.put(k, "hardware_absent");
+            } else {
+                metricsCap.put(k, "unsupported_os");
+            }
+        }
+        return new JSONObject()
+                .put("ok", true)
+                .put("platform", platform)
+                .put("provider", platform.equals("linux") ? "linux-procfs-sysfs-v2" : (platform + "-stub"))
+                .put("totalKinds", (int32) allKinds.length)
+                .put("activeKinds", activeCount)
+                .put("metrics", metricsCap);
+    }
+}

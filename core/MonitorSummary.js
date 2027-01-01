@@ -10,8 +10,10 @@ function temperatureRows(map) {
  return [metricRow("CPU",first(map,"temp"),100),metricRow("GPU",first(map,"gpu_temp"),100),metricRow("NVMe",nvme,100),metricRow("Carte mère",board,100)];
 }
 function storageRows(map) { return entries(map,"disk").filter(valid).map(r=>metricRow(r.name||r.id,r,100)); }
-function networkSample(map) {
- const r=entries(map,"rx").find(a=>a.id==="default"),t=entries(map,"tx").find(a=>a.id==="default");
+function networkSample(map, sourceId) {
+ const wanted = (typeof sourceId === "string" && sourceId.length > 0) ? sourceId : "default";
+ const r=entries(map,"rx").find(a=>a.id===wanted) || entries(map,"rx").find(a=>a.id==="default");
+ const t=entries(map,"tx").find(a=>a.id===wanted) || entries(map,"tx").find(a=>a.id==="default");
  return {rx:valid(r)?r.value:null,tx:valid(t)?t.value:null,stamp:Math.max(r&&Number.isFinite(r.stamp)?r.stamp:0,t&&Number.isFinite(t.stamp)?t.stamp:0)};
 }
 function pushNetwork(history,sample,seconds) {

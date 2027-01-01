@@ -21,6 +21,7 @@ import tenor.util.List;
  */
 public final class SystemHalModule {
     private final Object metricsLock = new Object();
+    private final LinuxMonitorProvider linuxMonitor = new LinuxMonitorProvider();
     private int64 prevCpuTotal = 0;
     private int64 prevCpuIdle = 0;
     private int64 prevNetRx = 0;
@@ -47,7 +48,27 @@ public final class SystemHalModule {
                         .put("display", platform.equals("linux") ? "drm-sysfs" : (platform.equals("windows") ? "dxgi" : "coregraphics")));
     }
 
-    public JSONObject monitorSample() {
+    public JSONObject monitorSample(JSONObject params) {
+        String platform = MonitorHalTypes.detectOsPlatform();
+        if (platform.equals("linux")) {
+            return this.linuxMonitor.sample(params);
+        }
+        return new JSONObject()
+                .put("ok", true)
+                .put("platform", platform)
+                .put("sampleTime", MonitorHalTypes.nowStamp())
+                .put("monitor", new JSONObject());
+    }
+
+    public JSONObject monitorCapabilities() {
+        String platform = MonitorHalTypes.detectOsPlatform();
+        if (platform.equals("linux")) {
+            return this.linuxMonitor.capabilities();
+        }
+        return MonitorHalTypes.buildCapabilities(platform, new JSONObject());
+    }
+
+    public JSONObject monitorSampleLegacy() {
         JSONObject base = readMetrics();
         JSONObject mon = new JSONObject();
 

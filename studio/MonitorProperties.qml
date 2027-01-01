@@ -23,9 +23,21 @@ ColumnLayout {
     property var selected: null
     property real popupZoom: 1
     spacing: 6
-    readonly property var choices: selected ? (service.metrics.monitor || {})[selected.kind] || [] : []
-    readonly property bool summary: !!(selected && store.spec(selected.kind).summary)
     readonly property var selectedSpec: selected && store ? store.spec(selected.kind) : null
+    readonly property bool summary: !!(selectedSpec && selectedSpec.summary)
+    readonly property bool isNetworkSummary: !!(selected && selected.kind === "monitor_network")
+    readonly property string valueType: CatalogLogic.monitorValueType(selectedSpec)
+    readonly property bool isNumericMetric: valueType === "numeric"
+    readonly property bool isBarsMetric: valueType === "bars"
+    readonly property bool isTableMetric: valueType === "table"
+    readonly property bool canPickGraphicStyle: isNumericMetric || isBarsMetric
+    readonly property bool canSimulateMetric: isNumericMetric || isBarsMetric
+    readonly property bool hasColorZones: isNumericMetric || isBarsMetric
+    readonly property var choices: {
+        if (!selected || !service || !service.metrics || !service.metrics.monitor) return []
+        const key = isNetworkSummary ? "rx" : selected.kind
+        return service.metrics.monitor[key] || []
+    }
     readonly property bool canSwitchMetric: !!(selectedSpec && selectedSpec.monitor === true && !summary)
     readonly property string currentMetricGroup: selectedSpec && selectedSpec.group ? selectedSpec.group : "CPU"
     readonly property var monitorFamilyList: {
@@ -148,19 +160,35 @@ ColumnLayout {
     }
     StudioFold {
         title:panel.tr("studio.monitor.sourceFold", null, "Source et données"); expanded:true
-        LabelText { visible:!panel.summary&&!panel.targetMetric; text:panel.tr("studio.monitor.sourceLabel", null, "Source / périphérique") }
+        LabelText { visible:(!panel.summary || panel.isNetworkSummary)&&!panel.targetMetric; text:panel.tr("studio.monitor.sourceLabel", null, "Source / périphérique") }
         ChoiceField {
-            visible:!panel.summary&&!panel.targetMetric; keyName:"monitorSource"; keys:panel.sourceIds
+            visible:(!panel.summary || panel.isNetworkSummary)&&!panel.targetMetric; keyName:"monitorSource"; keys:panel.sourceIds
             model:panel.sourceNames
         }
         Field { visible:panel.targetMetric; title:panel.tr("studio.monitor.targetIp", null, "Cible IP / DNS"); keyName:"monitorSource"; numeric:false }
         LabelText { visible:panel.targetMetric; text:panel.tr("studio.monitor.targetNote", null, "Aucune sonde sans cible explicite. ICMP / DNS : tentative toutes les 5 s, au plus 8 cibles par protocole.") }
-        LabelText { visible:!panel.summary&&!panel.targetMetric; text:panel.choices.length?panel.tr("studio.monitor.sensorsDetected", null, "Capteurs détectés automatiquement. Une source absente reste sélectionnée."):panel.tr("studio.monitor.noSources", null, "Aucune source disponible pour cette métrique.") }
+        LabelText {
+            visible:(!panel.summary || panel.isNetworkSummary)&&!panel.targetMetric
+            text: panel.choices.length > 0
+                ? panel.tr("studio.monitor.sensorsDetectedCount", { count: panel.choices.length }, panel.choices.length + " source(s) détectée(s). Une source absente reste sélectionnée.")
+                : panel.tr("studio.monitor.noSourcesHardware", null, "Aucune source détectée sur ce matériel (capteur absent ou non exposé par l’OS).")
+        }
     }
     StudioFold {
         title:panel.tr("studio.monitor.styleFold", null, "Style et aperçu"); expanded:true
-        LabelText { visible:!panel.summary; text:panel.tr("studio.monitor.graphicStyle", null, "Style graphique") }
-        ChoiceField { visible:!panel.summary; keyName:"monitorStyle"; keys:["auto","number","ring","bar","line","area","bars","gauge","table","status"]; model:[panel.tr("studio.monitor.styleAuto", null, "Automatique"),panel.tr("studio.monitor.styleNumber", null, "Valeur numérique"),panel.tr("studio.monitor.styleRing", null, "Anneau"),panel.tr("studio.monitor.styleBar", null, "Barre horizontale"),panel.tr("studio.monitor.styleLine", null, "Courbe"),panel.tr("studio.monitor.styleArea", null, "Courbe remplie"),panel.tr("studio.monitor.styleBars", null, "Barres multiples"),panel.tr("studio.monitor.styleGauge", null, "Jauge semi-circulaire"),panel.tr("studio.monitor.styleTable", null, "Tableau"),panel.tr("studio.monitor.styleStatus", null, "État")] }
+        LabelText { visible:panel.canPickGraphicStyle; text:panel.tr("studio.monitor.graphicStyle", null, "Style graphique") }
+        ChoiceField {
+            visible:panel.isNumericMetric
+            keyName:"monitorStyle"
+            keys:["auto","number","ring","bar","line","area","gauge"]
+            model:[panel.tr("studio.monitor.styleAuto", null, "Automatique"),panel.tr("studio.monitor.styleNumber", null, "Valeur numérique"),panel.tr("studio.monitor.styleRing", null, "Anneau"),panel.tr("studio.monitor.styleBar", null, "Barre horizontale"),panel.tr("studio.monitor.styleLine", null, "Courbe"),panel.tr("studio.monitor.styleArea", null, "Courbe remplie"),panel.tr("studio.monitor.styleGauge", null, "Jauge semi-circulaire")]
+        }
+        ChoiceField {
+            visible:panel.isBarsMetric
+            keyName:"monitorStyle"
+            keys:["auto","bars","table"]
+            model:[panel.tr("studio.monitor.styleAuto", null, "Automatique"),panel.tr("studio.monitor.styleBars", null, "Barres multiples"),panel.tr("studio.monitor.styleTable", null, "Tableau")]
+        }
         LabelText { text:panel.simulate?panel.tr("studio.monitor.previewSimulated", null, "APERÇU · DONNÉES SIMULÉES"):panel.tr("studio.monitor.previewReal", null, "APERÇU · MESURES RÉELLES") }
         Item {
             Layout.fillWidth:true; Layout.preferredHeight:155; clip:true
@@ -188,9 +216,9 @@ ColumnLayout {
                 }
             }
         }
-        StudioSwitch { visible:!panel.summary; text:panel.tr("studio.monitor.simulateSwitch", null, "Simuler une valeur (aperçu et Deck)"); checked:panel.simulate; onToggled:panel.simulate=checked }
+        StudioSwitch { visible:panel.canSimulateMetric; text:panel.tr("studio.monitor.simulateSwitch", null, "Simuler une valeur (aperçu et Deck)"); checked:panel.simulate; onToggled:panel.simulate=checked }
         RowLayout {
-            visible:!panel.summary && panel.simulate; Layout.fillWidth:true
+            visible:panel.canSimulateMetric && panel.simulate; Layout.fillWidth:true
             StudioSlider { Layout.fillWidth:true; from:0; to:100; stepSize:1; value:panel.testValue; onMoved:panel.testValue=Math.round(value) }
             LabelText { Layout.fillWidth:false; text:String(panel.testValue) }
         }
@@ -243,16 +271,16 @@ ColumnLayout {
         Field { title: panel.tr("studio.monitor.colorHex", null, "Couleur #RRGGBB"); keyName: zoneEditor.keyName; numeric: false }
     }
     StudioFold {
-        title: panel.summary ? panel.tr("studio.monitor.colorsSummaryFold", null, "Couleur de métrique") : panel.tr("studio.monitor.colorsZonesFold", null, "Couleurs de métrique et zones"); expanded: false
+        title: panel.hasColorZones ? panel.tr("studio.monitor.colorsZonesFold", null, "Couleurs de métrique et zones") : panel.tr("studio.monitor.colorsSummaryFold", null, "Couleur de métrique"); expanded: false
         ZoneColorEditor {
-            title: panel.summary ? panel.tr("studio.monitor.mainColor", null, "Couleur principale") : panel.tr("studio.monitor.zoneNormal", null, "Zone 0 – 70 % (normale)")
+            title: panel.hasColorZones ? panel.tr("studio.monitor.zoneNormal", null, "Zone 0 – 70 % (normale)") : panel.tr("studio.monitor.mainColor", null, "Couleur principale")
             keyName: "monitorColor"
             fallbackColor: panel.store.theme.accent
             resetLabel: panel.tr("studio.monitor.themeReset", null, "Thème")
             swatches: ["#63e6e2","#7de1a2","#b7a0ff","#88c0d0","#ffbc74","#ef7777","#eceff4"]
         }
         ZoneColorEditor {
-            visible: !panel.summary
+            visible: panel.hasColorZones
             title: panel.tr("studio.monitor.zoneWarn", null, "Zone 70 – 90 % (élevée)")
             keyName: "monitorWarnColor"
             fallbackColor: "#e5a34d"
@@ -260,7 +288,7 @@ ColumnLayout {
             swatches: ["#e5a34d","#ffbc74","#f0c674","#ebcb8b","#d08770","#b7a0ff","#eceff4"]
         }
         ZoneColorEditor {
-            visible: !panel.summary
+            visible: panel.hasColorZones
             title: panel.tr("studio.monitor.zoneCritical", null, "Zone 90 – 100 % (critique)")
             keyName: "monitorCriticalColor"
             fallbackColor: "#ef7777"
@@ -268,26 +296,26 @@ ColumnLayout {
             swatches: ["#ef7777","#ff6b6b","#e06c75","#bf616a","#ff85a1","#e5a34d","#eceff4"]
         }
         LabelText {
-            visible: !panel.summary
+            visible: panel.hasColorZones
             text: panel.tr("studio.monitor.zonesNote", null, "Transition progressive appliquée aux styles Anneau, Jauge semi-circulaire, Barre et Courbe (0–70 %, 70–90 %, 90–100 %).")
         }
     }
     StudioFold {
-        title:panel.tr("studio.monitor.historyFold", null, "Historique et seuils"); expanded:false
+        visible: !panel.summary || panel.isNetworkSummary
+        title: panel.isNumericMetric ? panel.tr("studio.monitor.historyFold", null, "Historique et seuils") : panel.tr("studio.monitor.refreshFold", null, "Actualisation et historique"); expanded:false
         LabelText { visible:!panel.summary; text:panel.tr("studio.monitor.refreshRate", null, "Actualisation de l'affichage") }
         ChoiceField { visible:!panel.summary; keyName:"monitorInterval"; keys:[1000,2000,5000,10000]; model:[panel.tr("studio.monitor.sec1", null, "1 seconde"),panel.tr("studio.monitor.sec2", null, "2 secondes"),panel.tr("studio.monitor.sec5", null, "5 secondes"),panel.tr("studio.monitor.sec10", null, "10 secondes")] }
-        LabelText { visible:!panel.summary || (!!panel.selected && panel.selected.kind==="monitor_network"); text:panel.tr("studio.monitor.historyLabel", null, "Historique en mémoire") }
-        ChoiceField { visible:!panel.summary || (!!panel.selected && panel.selected.kind==="monitor_network"); keyName:"monitorHistory"; keys:[30,60,300,900,3600]; model:[panel.tr("studio.monitor.hist30s", null, "30 secondes"),panel.tr("studio.monitor.hist1m", null, "1 minute"),panel.tr("studio.monitor.hist5m", null, "5 minutes"),panel.tr("studio.monitor.hist15m", null, "15 minutes"),panel.tr("studio.monitor.hist1h", null, "1 heure")] }
-        Field { visible:!panel.summary; title:panel.tr("studio.monitor.scaleMin", null, "Échelle min"); keyName:"monitorMin" }
-        Field { visible:!panel.summary; title:panel.tr("studio.monitor.scaleMax", null, "Échelle max (0 = auto)"); keyName:"monitorMax" }
-        Field { visible:!panel.summary; title:panel.tr("studio.monitor.warnThreshold", null, "Avertissement (0 = off)"); keyName:"monitorWarn" }
-        Field { visible:!panel.summary; title:panel.tr("studio.monitor.critThreshold", null, "Critique (0 = off)"); keyName:"monitorCritical" }
-        Field { visible:!panel.summary; title:panel.tr("studio.monitor.unitLabel", null, "Unité (vide = auto)"); keyName:"monitorUnit"; numeric:false }
+        LabelText { visible:panel.isNumericMetric || panel.isNetworkSummary; text:panel.tr("studio.monitor.historyLabel", null, "Historique en mémoire") }
+        ChoiceField { visible:panel.isNumericMetric || panel.isNetworkSummary; keyName:"monitorHistory"; keys:[30,60,300,900,3600]; model:[panel.tr("studio.monitor.hist30s", null, "30 secondes"),panel.tr("studio.monitor.hist1m", null, "1 minute"),panel.tr("studio.monitor.hist5m", null, "5 minutes"),panel.tr("studio.monitor.hist15m", null, "15 minutes"),panel.tr("studio.monitor.hist1h", null, "1 heure")] }
+        Field { visible:panel.isNumericMetric; title:panel.tr("studio.monitor.scaleMin", null, "Échelle min"); keyName:"monitorMin" }
+        Field { visible:panel.isNumericMetric; title:panel.tr("studio.monitor.scaleMax", null, "Échelle max (0 = auto)"); keyName:"monitorMax" }
+        Field { visible:panel.isNumericMetric; title:panel.tr("studio.monitor.warnThreshold", null, "Avertissement (0 = off)"); keyName:"monitorWarn" }
+        Field { visible:panel.isNumericMetric; title:panel.tr("studio.monitor.critThreshold", null, "Critique (0 = off)"); keyName:"monitorCritical" }
+        Field { visible:panel.isNumericMetric; title:panel.tr("studio.monitor.unitLabel", null, "Unité (vide = auto)"); keyName:"monitorUnit"; numeric:false }
     }
     StudioFold {
         objectName: "monitorAppearanceInfoFold"
         title:panel.tr("studio.monitor.appearanceFold", null, "Apparence et informations"); expanded:false
-        Field { title:panel.tr("studio.monitor.colorHex", null, "Couleur #RRGGBB"); keyName:"monitorColor"; numeric:false }
         StudioSwitch { objectName: "monitorInheritGlobalSwitch"; text:panel.tr("studio.monitor.inheritGlobal", null, "Hériter du design global"); checked:panel.value("monitorUseGlobalDesign")===true; onToggled:panel.set("monitorUseGlobalDesign",checked) }
         LabelText { text: panel.tr("studio.monitor.inheritGlobalNote", null, "Le fond, la forme et la bordure globaux remplacent temporairement les réglages ci-dessous. Les couleurs de métrique et les seuils restent locaux."); visible:panel.value("monitorUseGlobalDesign")===true }
         Field { enabled:panel.value("monitorUseGlobalDesign")!==true; title:panel.tr("studio.monitor.bgHex", null, "Fond #RRGGBB"); keyName:"monitorBg"; numeric:false }
@@ -295,9 +323,8 @@ ColumnLayout {
         Field { enabled:panel.value("monitorUseGlobalDesign")!==true; title:panel.tr("studio.monitor.radius", null, "Arrondi"); keyName:"monitorRadius"; low:0;high:40 }
         Field { enabled:panel.value("monitorUseGlobalDesign")!==true; title:panel.tr("studio.monitor.borderWidth", null, "Épaisseur bordure"); keyName:"monitorBorderWidth"; low:0;high:8 }
         StudioSwitch { enabled:panel.value("monitorUseGlobalDesign")!==true; text:panel.tr("studio.monitor.transparentBg", null, "Fond transparent"); checked:panel.value("monitorTransparent")===true; onToggled:panel.set("monitorTransparent",checked) }
-        StudioSwitch { text:panel.tr("studio.monitor.hideTitle", null, "Masquer le titre"); checked:panel.value("monitorHideTitle")===true; onToggled:panel.set("monitorHideTitle",checked) }
-        StudioSwitch { visible:!panel.summary; text:panel.tr("studio.monitor.statsSwitch", null, "Min / moyenne / max"); checked:panel.value("monitorStats")===true; onToggled:panel.set("monitorStats",checked) }
+        StudioSwitch { visible:panel.isNumericMetric; text:panel.tr("studio.monitor.statsSwitch", null, "Min / moyenne / max"); checked:panel.value("monitorStats")===true; onToggled:panel.set("monitorStats",checked) }
         StudioSwitch { visible:!panel.summary; text:panel.tr("studio.monitor.legendSwitch", null, "Légende / source"); checked:panel.value("monitorLegend")!==false; onToggled:panel.set("monitorLegend",checked) }
-        LabelText { visible:!panel.summary; text:panel.tr("studio.monitor.appearanceNote", null, "Les styles graphiques nécessitent des données numériques ; les jauges nécessitent une échelle. Historique collecté pendant l'exécution, sans écriture sur disque.") }
+        LabelText { visible:panel.isNumericMetric; text:panel.tr("studio.monitor.appearanceNote", null, "Les styles graphiques nécessitent des données numériques ; les jauges nécessitent une échelle. Historique collecté pendant l'exécution, sans écriture sur disque.") }
     }
 }

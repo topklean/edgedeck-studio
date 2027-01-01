@@ -647,6 +647,32 @@ ShellRoot {
     readonly property bool obsActive: needsObs || StreamDeckPlugin.StreamDeckRuntime.instance.needsObs || !!(obsAccountService.info && obsAccountService.info.configured === true)
     readonly property bool needsChat: requirements.needsChat
     Timer { interval:1000; repeat:true; running:true; onTriggered:root.now=new Date() }
+    readonly property var _monitorTargetLists: {
+        dashboard.revision
+        secondaryStores.revision
+        const pings = []
+        const dns = []
+        const seenP = {}
+        const seenD = {}
+        const scan = function(st) {
+            if (!st || !st.widgets) return
+            for (let i = 0; i < st.widgets.count; ++i) {
+                const w = st.widgets.get(i)
+                if (!w || !w.monitorSource) continue
+                const tgt = String(w.monitorSource).trim()
+                if (!tgt) continue
+                if ((w.kind === "ping" || w.kind === "jitter" || w.kind === "packet_loss") && !seenP[tgt] && pings.length < 8) {
+                    seenP[tgt] = true; pings.push(tgt)
+                } else if (w.kind === "dns_latency" && !seenD[tgt] && dns.length < 8) {
+                    seenD[tgt] = true; dns.push(tgt)
+                }
+            }
+        }
+        scan(dashboard)
+        const extras = secondaryStores && Array.isArray(secondaryStores.stores) ? secondaryStores.stores : []
+        for (let s = 0; s < extras.length; ++s) scan(extras[s])
+        return { ping: pings, dns: dns }
+    }
     DashboardCollectors {
         id: collectors
         i18n: i18nService
@@ -654,6 +680,8 @@ ShellRoot {
         needsSystem: root.needsSystem
         needsTwitch: root.needsTwitch
         needsObs: root.obsActive
+        pingTargets: root._monitorTargetLists.ping
+        dnsTargets: root._monitorTargetLists.dns
     }
     ObsMacroRunner {
         id: obsMacroRunner

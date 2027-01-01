@@ -164,8 +164,16 @@ for (const spec of catalog) {
 for (const token of [
     'objectName: "monitorFamilyCombo"',
     'objectName: "monitorMetricCombo"',
-    'store.setWidgetKind('
+    'store.setWidgetKind(',
+    'CatalogLogic.monitorValueType'
 ]) ok(monitorPropsQml.includes(token), 'MonitorProperties metric switch wiring: ' + token);
+ok(!monitorPropsQml.includes('keyName:"monitorHideTitle"'), 'MonitorProperties has no duplicate hideTitle switch');
+eq(StudioCatalog.monitorValueType(catalog.find(c => c.kind === 'top_cpu')), 'table', 'top_cpu is table');
+eq(StudioCatalog.monitorValueType(catalog.find(c => c.kind === 'cpu_cores')), 'bars', 'cpu_cores is bars');
+eq(StudioCatalog.monitorValueType(catalog.find(c => c.kind === 'hostname')), 'text', 'hostname is text');
+eq(StudioCatalog.monitorValueType(catalog.find(c => c.kind === 'net_state')), 'status', 'net_state is status');
+eq(StudioCatalog.monitorValueType(catalog.find(c => c.kind === 'cpu')), 'numeric', 'cpu is numeric');
+eq(StudioCatalog.monitorValueType(catalog.find(c => c.kind === 'monitor_network')), 'summary', 'monitor_network is summary');
 ok(storeQml.includes('function setWidgetKind('), 'DashboardStore exposes setWidgetKind');
 
 // Gallery consolidation assertions: 6 clean categories, 7 monitoring sensors, full search across all 94 probes.

@@ -454,25 +454,35 @@ QtObject {
             if (needsObs) _connectCoreObs()
         }
     }
+    property var monitorCapabilities: ({})
+    property var pingTargets: []
+    property var dnsTargets: []
     readonly property Timer coreHalTimer: Timer {
-        interval: 2000
+        interval: 1000
         repeat: true
         triggeredOnStart: true
         running: collectors.needsSystem && collectors.useCoreHal
         onTriggered: {
             if (!collectors.coreDaemon || !collectors.coreDaemon.ready) return
-            collectors.coreDaemon.rpcCall("hal.monitor.sample", {}, function(resp) {
+            const rpcParams = {}
+            if (Array.isArray(collectors.pingTargets) && collectors.pingTargets.length > 0)
+                rpcParams.pingTargets = collectors.pingTargets
+            if (Array.isArray(collectors.dnsTargets) && collectors.dnsTargets.length > 0)
+                rpcParams.dnsTargets = collectors.dnsTargets
+            collectors.coreDaemon.rpcCall("hal.monitor.sample", rpcParams, function(resp) {
                 if (!resp || !resp.ok || !resp.result) return
                 const r = resp.result
                 const prev = collectors.metrics && typeof collectors.metrics === "object" ? collectors.metrics : ({})
                 const prevMon = (prev.monitor && typeof prev.monitor === "object") ? Object.assign({}, prev.monitor) : ({})
                 const incomingMon = (r.monitor && typeof r.monitor === "object") ? r.monitor : ({})
+                // Always overwrite with fresh live samples (never freeze on first sample!)
                 for (const k of Object.keys(incomingMon)) {
-                    if (!Array.isArray(prevMon[k]) || prevMon[k].length === 0) {
+                    if (Array.isArray(incomingMon[k])) {
                         prevMon[k] = incomingMon[k]
                     }
                 }
                 const merged = Object.assign({}, prev, {
+                    sampleTime: typeof r.sampleTime === "number" ? r.sampleTime : (Date.now() / 1000),
                     cpu: typeof r.cpu === "number" ? Math.round(r.cpu * 10) / 10 : prev.cpu,
                     ram: typeof r.ram === "number" ? Math.round(r.ram * 10) / 10 : prev.ram,
                     ram_pct: typeof r.ram === "number" ? Math.round(r.ram * 10) / 10 : prev.ram_pct,
@@ -481,14 +491,22 @@ QtObject {
                     uptime: typeof r.uptime === "number" ? r.uptime : prev.uptime,
                     monitor: prevMon
                 })
-                if (typeof r.cpuTempC === "number" && r.cpuTempC > 0) merged.cpu_temp = Math.round(r.cpuTempC * 10) / 10
-                if (typeof r.netRxKbps === "number" && r.netRxKbps >= 0) merged.net_down_kbps = Math.round(r.netRxKbps * 10) / 10
-                if (typeof r.netTxKbps === "number" && r.netTxKbps >= 0) merged.net_up_kbps = Math.round(r.netTxKbps * 10) / 10
-                if (typeof r.gpuPercent === "number" && r.gpuPercent >= 0) merged.gpu = Math.round(r.gpuPercent * 10) / 10
-                if (typeof r.gpuTempC === "number" && r.gpuTempC > 0) merged.gpu_temp = Math.round(r.gpuTempC * 10) / 10
-                if (typeof r.diskPercent === "number" && r.diskPercent >= 0) merged.disk_pct = Math.round(r.diskPercent * 10) / 10
-                if (typeof r.diskUsedGb === "number" && r.diskUsedGb >= 0) merged.disk_used_gb = Math.round(r.diskUsedGb * 10) / 10
-                if (typeof r.diskTotalGb === "number" && r.diskTotalGb > 0) merged.disk_total_gb = Math.round(r.diskTotalGb * 10) / 10
+                if (typeof r.temp === "number" && r.temp > 0) {
+                    merged.temp = Math.round(r.temp * 10) / 10
+                    merged.cpu_temp = merged.temp
+                }
+                if (typeof r.gpu === "number" && r.gpu >= 0) merged.gpu = Math.round(r.gpu * 10) / 10
+                if (typeof r.gpu_temp === "number" && r.gpu_temp > 0) merged.gpu_temp = Math.round(r.gpu_temp * 10) / 10
+                if (typeof r.gpu_name === "string" && r.gpu_name.length > 0) merged.gpu_name = r.gpu_name
+                if (typeof r.vram === "number" && r.vram >= 0) merged.vram = Math.round(r.vram * 10) / 10
+                if (typeof r.vram_total === "number" && r.vram_total > 0) merged.vram_total = Math.round(r.vram_total * 10) / 10
+                if (typeof r.rx === "number" && r.rx >= 0) merged.rx = Math.round(r.rx * 100) / 100
+                if (typeof r.tx === "number" && r.tx >= 0) merged.tx = Math.round(r.tx * 100) / 100
+                if (typeof r.disk === "number" && r.disk >= 0) {
+                    merged.disk = Math.round(r.disk * 10) / 10
+                    merged.disk_pct = merged.disk
+                }
+                if (typeof r.disk_free === "number" && r.disk_free >= 0) merged.disk_free = Math.round(r.disk_free * 10) / 10
                 collectors.metrics = merged
                 if (typeof merged.cpu === "number")
                     collectors.cpuHistory = collectors.cpuHistory.concat([merged.cpu]).slice(-60)
