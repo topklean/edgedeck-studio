@@ -18,6 +18,10 @@ Rectangle {
         : isSelected ? colors.selected
         : hovered ? colors.hover
         : colors.surface
+    readonly property color subtleBorder: (typeof colors.border === "string" && colors.border.length === 7 && typeof colors.text === "string" && colors.text.length === 7)
+        ? StudioPalette.mix(colors.border, colors.text, 0.22)
+        : colors.border
+
     border.width: isSelected ? 2 : 1
-    border.color: isSelected ? colors.accent : colors.border
+    border.color: isSelected ? colors.accent : subtleBorder
 }
