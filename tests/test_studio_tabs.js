@@ -26,7 +26,7 @@ assert.equal(resolve({...sample,id:'alpha',order:11})[0].id,'sample');
 assert.equal(resolve({...sample,id:'alpha'},['audio'])[0].path,'');
 assert.equal(tabs({...registry,apiVersion:2}).length,0);
 const header=read('StudioHeader.qml'), win=read('StudioWindow.qml');
-assert.deepEqual(Array.from(header.matchAll(/tabId: "([^"]+)"/g),m=>m[1]),['global','pages','drawer','accounts']);
+assert.deepEqual(Array.from(header.matchAll(/tabId: "([^"]+)"/g),m=>m[1]),['global','pages','macros','drawer','accounts']);
 assert.match(header,/tabId: modelData.id/);
 assert.match(win,/selected: studioHeader.currentId === modelData.id/);
 assert.match(win,/contributions = Tabs.contributions\(data\)/);

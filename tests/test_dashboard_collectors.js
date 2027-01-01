@@ -5,8 +5,8 @@ const {read} = require('./helpers/module_sources');
 const src = read('core/DashboardCollectors.qml');
 const warnings = [];
 const commandEvents = [];
-const ctx = vm.createContext({needsSystem:false, needsTwitch:false, needsObs:false, obsBusy:false, obsCommandError:"", obsCommandFinished:(ok, message) => commandEvents.push({ok, message}), console:{warn: s => warnings.push(s)}});
-for (const [fn] of src.matchAll(/function \w+\(.*?\) \{[\s\S]*?\n    \}/g))
+const ctx = vm.createContext({needsSystem:false, needsTwitch:false, needsObs:false, useCoreObs:false, useCoreMonitor:false, coreDaemon:null, obsBusy:false, obsCommandError:"", obsCommandFinished:(ok, message) => commandEvents.push({ok, message}), console:{warn: s => warnings.push(s)}});
+for (const [fn] of src.matchAll(/^    function \w+\([^)]*\) \{[\s\S]*?\n    \}/gm))
     vm.runInContext(fn, ctx);
 for (const [,name,value] of src.matchAll(/property var (\w+): (.+)/g))
     ctx[name] = vm.runInContext(value, ctx);
@@ -121,7 +121,7 @@ function worker() {
 const sys = ctx.sysProc = worker(), twitch = ctx.twitchProc = worker(), obs = ctx.obsProc = worker();
 function change(name, value) {
     ctx['needs'+name] = value;
-    vm.runInContext(src.match(new RegExp('onNeeds'+name+'Changed: (.+)'))[1],ctx);
+    vm.runInContext(src.match(new RegExp('onNeeds'+name+'Changed: (\\{[\\s\\S]*?\\n    \\}|.+)'))[1],ctx);
 }
 ctx.checkCollectors();
 assert.equal(sys.writes+twitch.writes+obs.writes,0);

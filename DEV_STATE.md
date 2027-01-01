@@ -72,6 +72,6 @@
 
 ## Dettes & points ouverts
 1. **Qualification machine cible complète** : `python3 scripts/test-qml.py components|smoke` (`QtMultimedia` + Wayland) et `./scripts/test-release.sh`.
-2. **Suite `./scripts/test.sh` préexistante** : `test_shell_contracts.py` (`streamDeckRuntime` dans `test_facade`), `test_audio_routing.js` (`5 !== 4`) et `test_store_settings.js` (`EACCES` `/tmp` en sandbox).
+2. **Suite `./scripts/test.sh`** : **100 % PASS** (`326` tests Python + toutes les suites JS + Bash + AST/JSON/254 SVG) sur la branche `chore/qa-cleanup-roadmap`.
 3. **Curseur `SplitView` sous Wayland** : limitation `QQuickSplitView` (branche exploratoire `fix/splitview-drag-cursor-lock` supprimée).
-4. **Backlog cadré non engagé** : widget quota Google Cloud / Gemini API (Option A, ADC) ; pistes exploratoires [docs/IDEAS.md](docs/IDEAS.md) (Android Deck — Lot 17).
+4. **Backlog cadré non engagé** : éclairages Wi-Fi (Key Light / Hue), Web Deck PWA v2 / Android Deck (Lot 17), widget quota Google Cloud / Gemini API (Option A, ADC), Canon EOS R6 Mark II — voir [docs/IDEAS.md](docs/IDEAS.md).

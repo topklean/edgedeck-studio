@@ -12,9 +12,12 @@ class ShellContracts(unittest.TestCase):
     def test_facade(self):
         names = re.findall(r'^    (?:readonly )?property \w+ (\w+):', SHELL, re.M)
         self.assertCountEqual(names, """outputName studioOutput videosDir configDir i18n overviewOpen
-            studioOpen metrics stream obs obsBusy obsCommandError obsMacro cpuHistory now chatStatus chatChannel chatModel
-            twitchAccount obsAccount twitchFavorites targets editorScreen audioNodes audioPeakBroker audioRouting profiles needsSystem
-            needsMedia mediaService musicService needsTwitch needsObs obsActive needsChat""".split())
+            studioOpen metrics monitorCapabilities stream obs obsBusy obsCommandError obsMacro
+            obsScreenshotSource obsScreenshotData obsScreenshotRevision cpuHistory now chatStatus chatChannel chatModel
+            twitchAccount obsAccount youtubeAccount twitchFavorites streamDeckRuntime cameraService globalDashboard
+            targets editorScreen audioNodes audioPeakBroker audioRouting profiles needsSystem
+            needsMedia mediaService weatherService fileBrowser coreDaemon musicService needsTwitch needsObs obsActive
+            needsChat _monitorTargetLists""".split())
         for name in ('metrics', 'stream', 'obs', 'obsBusy', 'obsCommandError', 'cpuHistory'):
             self.assertIn(f'property alias {name}: collectors.{name}', SHELL)
         self.assertIn('property alias obsMacro: obsMacroRunner.state', SHELL)
@@ -32,7 +35,7 @@ class ShellContracts(unittest.TestCase):
             self.assertEqual(SHELL.count(kind + ' {'), 1)
             self.assertLess(SHELL.index(kind + ' {'), SHELL.index('Variants {'))
         self.assertEqual(COL.count('Process {'), 3)
-        self.assertEqual(COL.count('Timer {'), 1)
+        self.assertEqual(COL.count('Timer {'), 2)
         self.assertIn('interval: 5000', COL)
         self.assertIn('onTriggered: collectors.checkCollectors()', COL)
         self.assertIn('collectors.checkCollectors()', SHELL)

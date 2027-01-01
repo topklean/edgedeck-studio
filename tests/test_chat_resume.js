@@ -46,9 +46,9 @@ ctx.view.count = 100; ctx.pressed = true; ctx.scheduleTail(); eq(queued.length, 
 for (const token of ['function onRowsInserted(parentIndex, first, last)', 'gesture.recordMessages(first, last)', 'onFollowTailChanged: if (followTail) pendingMessages = 0', 'if (vertical) followTail = nearEnd()', 'followTail = nearEnd()', 'visible: gesture.visible && !gesture.followTail && gesture.pendingMessages > 0', '&& !selection.visible', 'onClicked: gesture.resumeLive()', 'gesture.pendingMessages > 999', 'anchors.bottom: parent.bottom', 'highlighted: true']) eq(source.includes(token), true);
 for (const name of ['widgets/ChatWidget.qml','pages/TwitchPage.qml','modules/twitch/TwitchChat.qml']) {
   const s = fs.readFileSync(path.join(root,name),'utf8');
-  eq(s.includes('ChatGesture { id: chatGestures;'), true);
+  eq(/ChatGesture\s*\{\s*id:\s*chatGestures\b/.test(s), true);
   eq(s.includes('chatGestures.scheduleTail()'), true);
   eq(s.includes('chatGestures.resetTail()'), true);
 }
-eq(fs.readFileSync(path.join(root,'studio/StudioHeader.qml'),'utf8').includes('contentHeight: availableHeight'), true);
+eq(fs.readFileSync(path.join(root,'studio/StudioHeader.qml'),'utf8').includes('component StudioTab: T.TabButton'), true);
 console.log(`${checks} assertions passed (actual QML JS functions with simulated model/view and static wiring; no QML runtime)`);

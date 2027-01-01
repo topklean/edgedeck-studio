@@ -48,7 +48,7 @@ class StudioPageReorderTest(unittest.TestCase):
             'objectName: "pageRowVisual_" + pageRow.pid',
             'win.pageHoverActionsDelayMs',
             'PageReorder.targetVisualSlot(',
-            'PageReorder.targetIndexForTopY(ghostTopContentY, count, listPanel.rowStride, dragFromIndex)',
+            'listPanel.targetIndexForTopYVariable(ghostTopContentY, dragFromIndex)',
             'PageReorder.rowShiftY(',
             'readonly property int dragTargetVisualSlot:',
             'footer: Item {',
@@ -338,7 +338,7 @@ class StudioPageReorderTest(unittest.TestCase):
 
         canvas = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
         self.assertIn('function addCatalogWidget(kind)', canvas)
-        self.assertIn('onClicked:canvasPanel.addCatalogWidget(modelData.kind)', canvas)
+        self.assertIn('canvasPanel.addCatalogWidget(kind)', canvas)
         add_body = canvas[canvas.index('function addCatalogWidget(kind)'):canvas.index('onVisibleChanged: if (!visible)')]
         self.assertIn('win.store.addWidget(kind)', add_body)
         self.assertIn('win.restoreSelectionFocus()', add_body)

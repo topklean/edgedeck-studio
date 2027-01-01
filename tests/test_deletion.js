@@ -111,5 +111,5 @@ assert.match(read('modules/twitch/TwitchSettings.qml'),/!page.chatKeyboardVisibl
 assert.match(read('modules/twitch/TwitchFavoritesController.qml'),/updateState\("remove", channel\)/);
 assert.match(read('pages/FavoritesPage.qml'),/favorites[.]removeFavorite[(]channel, remember[)]/);
 assert.match(read('studio/AccountSettings.qml'),/disconnectDialog.open\(\)/);
-assert.match(read('studio/StudioWindow.qml'),/onAccepted:win.store.resetBroken\(\)/);
+assert.match(read('studio/StudioWindow.qml'),/onAccepted:\s*win\.store\.resetBroken\(\)/);
 console.log('Deletion: stored settings, guarded targets, shortcuts, protected actions PASS');

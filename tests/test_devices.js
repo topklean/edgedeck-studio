@@ -555,7 +555,7 @@ assert.match(widgetHostSrc, /SystemPage\s*\{[^}]*anchors\.fill:parent/);
 assert.ok(shellSrc.indexOf('DeckSecondaryStore {') < shellSrc.indexOf('Variants {'), 'Secondary store pool lives at ShellRoot level before Variants');
 assert.match(shellSrc, /Audio\.AudioRoutingService\s*\{[\s\S]*?extraStores:\s*secondaryStores\.stores[\s\S]*?extraRevision:\s*secondaryStores\.revision/);
 assert.match(shellSrc, /DashboardRequirements\s*\{[\s\S]*?extraStores:\s*secondaryStores\.stores[\s\S]*?extraRevision:\s*secondaryStores\.revision/);
-assert.match(shellSrc, /StudioWindow\s*\{\s*store:root\.studioStore\(\)/);
+assert.match(shellSrc, /StudioWindow\s*\{[\s\S]{0,120}?store:\s*root\.studioStore\(\)/);
 assert.match(shellSrc, /readonly property var deckStore:\s*isPrimary \? dashboard : secondaryStores\.storeFor\(deckOutputName\)/);
 assert.match(shellSrc, /Loader\s*\{[\s\S]*?active:\s*!!panel\.deckStore[\s\S]*?sourceComponent:\s*DeckCanvas\s*\{/);
 assert.match(shellSrc, /Loader\s*\{[\s\S]*?active:\s*!!windowedDeck\.deckStore[\s\S]*?sourceComponent:\s*DeckCanvas\s*\{/);

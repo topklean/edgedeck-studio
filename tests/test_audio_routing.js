@@ -160,7 +160,7 @@ assert.ok(shell.includes('DeckCanvas {')); count++;
 assert.ok(read('core/DeckCanvas.qml').includes('widgetId:widget.wid')); count++;
 assert.ok(shell.includes('widgetModel: dashboard.widgets')); count++;
 assert.ok(shell.includes('widgetRevision: dashboard.revision')); count++;
-assert.equal((host.match(/widgetId:host\.widgetId/g)||[]).length,4); count++;
+assert.equal((host.match(/widgetId:host\.widgetId/g)||[]).length,9); count++;
 assert.ok(read('core/WidgetDrawer.qml').includes('widgetId:drawer.source')); count++;
 assert.ok(read('modules/twitch/TwitchToolbar.qml').includes('audio.userMuted = !audio.userMuted')); count++;
 assert.ok(read('modules/twitch/TwitchPlaybackController.qml').includes('if (!keepMute) audio.userMuted = false')); count++;

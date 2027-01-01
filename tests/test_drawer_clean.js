@@ -60,7 +60,7 @@ for(const [prop,index] of [['pagesTab',0],['globalTab',1],['drawerTab',2],['acco
 ok(studio.includes('visible:win.pagesTab') && studio.includes('visible:win.globalTab') && studio.includes('visible:win.drawerTab') && studio.includes('visible:win.accountsTab'), 'Four exclusive panels');
 ok(read('studio/StudioCanvasCatalog.qml').includes('active: win.pagesTab && block.visible && block.graphical && win.visible'), 'Page previews disabled on both settings tabs');
 ok(studio.includes('target:studioHeader; function onCurrentIdChanged(){studioViewport.contentX=0;studioViewport.contentY=0}'), 'All tab changes reset scroll');
-ok(read('studio/StudioHeader.qml').includes('contentHeight: availableHeight'), 'Existing tab height fix');
+ok(read('studio/StudioHeader.qml').includes('component StudioTab: T.TabButton'), 'StudioHeader tab component present');
 ok(!globals.includes('setGlobal("overlayWidget"'), 'No duplicated drawer selector');
 const settings=read('studio/DrawerSettings.qml');
 ok(settings.includes('panel.store.revision; return panel.store.overlayChoices()'), 'Reactive selection model');

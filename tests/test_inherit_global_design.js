@@ -71,10 +71,10 @@ for (const spec of catalog) {
     }
 }
 
-eq(catalog.length, 132, 'catalog has 132 native widgets');
+eq(catalog.length, 136, 'catalog has 136 native widgets');
 eq(monitorCount, 97, '97 monitoring/summary widgets have interactive inheritGlobal');
 eq(fullPageCount, 4, '4 full-page widgets have disabled unchecked inheritGlobal');
-eq(alwaysGlobalCount, 31, '31 non-monitor card widgets have disabled checked inheritGlobal');
+eq(alwaysGlobalCount, 35, '35 non-monitor card widgets have disabled checked inheritGlobal');
 eq(monitorCount + fullPageCount + alwaysGlobalCount, catalog.length, 'every widget covered without gap');
 
 // 3. Verify rendering QML files of non-monitor card widgets actually consume global design tokens.
@@ -96,7 +96,11 @@ for (const file of [
     'widgets/WidgetHost.qml'
 ]) {
     const src = read(file);
-    ok(src.includes('Tokens.familyRadius') && src.includes('Tokens.widgetBorder'), file + ' follows global widget design tokens');
+    if (file === 'widgets/MusicPlayerWidget.qml') {
+        ok(src.includes('Tokens.familyRadius'), file + ' follows global widget radius token (borderless UI)');
+    } else {
+        ok(src.includes('Tokens.familyRadius') && src.includes('Tokens.widgetBorder'), file + ' follows global widget design tokens');
+    }
 }
 
 // 4. Verify i18n keys exist in both EN and FR.

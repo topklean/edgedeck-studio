@@ -34,7 +34,7 @@ for(const file of ['modules/twitch/DeckButton.qml','modules/twitch/DeckIconButto
 has('core/WidgetDrawer.qml','appearance: drawer.store.theme');
 has('widgets/MediaButton.qml','control.hasPicture || control.frameless ? Tokens.buttonRadius : Tokens.buttonRadiusFor');
 has('widgets/MediaButton.qml','border.width: frameless ? 0 : 1');
-has('core/DashboardStore.qml','Object.assign({}, themes[themeIndex], {buttonShape:buttonShape, buttonStyle:buttonStyle,');
+has('core/DashboardStore.qml','Object.assign({}, themes[effectiveThemeIndex] || themes[0], {buttonShape:buttonShape, buttonStyle:buttonStyle,');
 has('studio/GlobalSettings.qml','AppearanceSettings { store:panel.store; category:panel.category; visible:panel.appearanceCategory');
 for(const k of ['buttonShape','buttonStyle'])has('studio/AppearanceSettings.qml','setGlobal("'+k+'", "original")');
 has('studio/AppearanceSettings.qml','onClicked: settings.store.setGlobal("buttonShape", modelData.value)');

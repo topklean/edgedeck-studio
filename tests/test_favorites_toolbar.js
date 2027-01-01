@@ -177,11 +177,11 @@ for (const maxY of [0,.5,1,5,50]) for (const strip of [-10,0,18,40]) for (const 
     const y=Tokens.twitchToolbarDockY(strip,pad,maxY); ok(y>=0&&y<=maxY);
 }
 const chat=read('modules/twitch/TwitchChat.qml');
-const clearance=Function('page','toolbar','chatPane','parent','return '+chat.match(/readonly property real toolbarClearance: (.*)/)[1]);
+const clearance=Function('page','toolbar','chatPane','y','return '+chat.match(/readonly property real toolbarClearance: (.*)/)[1]);
 for(const shown of [false,true])for(const pinned of [false,true])for(const overlaps of [false,true]){
     const page={toolbarShown:shown,toolbarPinned:pinned};
     const toolbar={y:pinned?0:22,minY:22,x:overlaps?100:0,width:60,height:48};
-    eq(clearance(page,toolbar,{x:100},{y:8}),shown&&overlaps?toolbar.y+48+(pinned?1:4)-8:0);
+    eq(clearance(page,toolbar,{x:100},8),shown&&overlaps?toolbar.y+48+(pinned?1:4)-8:0);
 }
 has(bar,'border.width: Tokens.twitchToolbarBorderWidth(page)');
 // The outside dismissal layer sits above the toolbar but below both menus.

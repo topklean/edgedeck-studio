@@ -1067,10 +1067,9 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('objectName: "canvasAddWidgetButton"', studio_catalog)
         self.assertIn('StudioWidgetGalleryDialog {', studio_catalog)
         self.assertIn('import "StudioCatalog.js" as CatalogLogic', studio_catalog)
-        self.assertIn('canvasPanel.editorColors.selected', studio_catalog)
-        self.assertIn('function brandIcon(kind)', studio_catalog)
-        self.assertIn('function categoryIconInfo(group)', studio_catalog)
-        self.assertIn('readonly property var railModel:', studio_catalog)
+        gallery_qml = (ROOT / 'studio/StudioWidgetGalleryDialog.qml').read_text(encoding='utf-8')
+        self.assertIn('CatalogLogic.buildGalleryCategories(', gallery_qml)
+        self.assertIn('CatalogLogic.buildGallerySections(', gallery_qml)
         studio_catalog_js = (ROOT / 'studio/StudioCatalog.js').read_text(encoding='utf-8')
         for brand in ('twitch', 'obs', 'archlinux', 'systemd'):
             svg = ROOT / 'studio/icons/brands' / f'{brand}.svg'

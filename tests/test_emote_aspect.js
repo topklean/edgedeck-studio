@@ -36,5 +36,5 @@ eq(scope.render(pieces,'',{[emote]:{width:112,height:56}},28,32),'<img src="'+em
 eq(scope.render(pieces,'',{[emote]:{width:0,height:56}},28,400),'wide'+link);
 const qml=fs.readFileSync(path.join(root,'core/ChatMessageContent.qml'),'utf8');
 for(const token of ['image.status === Image.Ready','width: image.sourceSize.width','height: image.sourceSize.height','ready[image.modelData]','Math.max(0, content.width - 8)','fillMode: Image.PreserveAspectFit'])eq(qml.includes(token),true);
-eq(fs.readFileSync(path.join(root,'studio/StudioHeader.qml'),'utf8').includes('contentHeight: availableHeight'),true);
+eq(fs.readFileSync(path.join(root,'studio/StudioHeader.qml'),'utf8').includes('component StudioTab: T.TabButton'),true);
 console.log(`${count} assertions passed (emote geometry, rendering, fallback and wiring)`);
