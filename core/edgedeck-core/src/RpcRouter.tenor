@@ -465,6 +465,11 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         if (method.equals("music.library.search")) {
             return okResp(id, this.musicLib.search(params.optString("query", ""), readInt32(params, "limit", 100)));
         }
+        if (method.equals("music.state.save")) {
+            return okResp(id, this.musicLib.saveSessionState(
+                    this.profiles.activeProfileDirString(),
+                    params.optJSONObject("state")));
+        }
         if (method.equals("sd.sys.info")) {
             return okResp(id, this.streamDeck.osActionsInfo());
         }

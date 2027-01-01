@@ -15,13 +15,43 @@ import tenor.util.List;
  */
 public final class MusicLibraryModule {
     private final Object lock = new Object();
+    private final Path configDir;
     private final Path indexPath;
     private JSONArray tracks = new JSONArray();
     private int64 lastScanMs = 0;
 
     public MusicLibraryModule(Path configDir) {
+        this.configDir = configDir;
         this.indexPath = configDir != None ? configDir.resolve("music-index-core.json") : None;
         loadCache();
+    }
+
+    public JSONObject saveSessionState(String activeProfileDir, JSONObject state) {
+        if (state == None) {
+            return new JSONObject().put("ok", false).put("error", "invalid_state");
+        }
+        try {
+            Path target = None;
+            if (activeProfileDir != None and (not activeProfileDir.trim().isEmpty())) {
+                Path plDir = Path.of(activeProfileDir.trim()).resolve("music-playlists");
+                if (Files.exists(plDir) and Files.isDirectory(plDir)) {
+                    target = plDir.resolve(".music-state.json");
+                }
+            }
+            if (target == None and this.configDir != None) {
+                Files.createDirectories(this.configDir);
+                target = this.configDir.resolve("music-state.json");
+            }
+            if (target == None) {
+                return new JSONObject().put("ok", false).put("error", "missing_config_dir");
+            }
+            Path tmp = Path.of(target.toString() + ".tmp");
+            Files.writeString(tmp, state.toString(), StandardCharsets.UTF_8);
+            Files.move(tmp, target, new StandardCopyOption[] [StandardCopyOption.REPLACE_EXISTING]);
+            return new JSONObject().put("ok", true).put("path", target.toString());
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", "save_state_failed");
+        }
     }
 
     public JSONObject stats() {

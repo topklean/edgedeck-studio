@@ -545,6 +545,7 @@ ShellRoot {
     property alias musicService: musicPlayerService
     MusicService {
         id: musicPlayerService
+        coreDaemon: coreDaemon
         i18n: i18nService
         fileBrowser: fileBrowserService
         readonly property var _activeMeta: {

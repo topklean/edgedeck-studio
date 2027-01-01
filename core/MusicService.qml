@@ -10,6 +10,7 @@ Item {
     id: svc
     visible: false
 
+    property var coreDaemon: null
     property var audioRouting: null
     property var fileBrowser: null
     property var i18n: null
@@ -422,7 +423,8 @@ Item {
     // Streaming long jobs (scan-index / enrich-batch) keep dedicated Processes below.
     MusicMod.MusicBackendClient {
         id: backendClient
-        autoStart: svc.enabled
+        coreDaemon: svc.coreDaemon
+        autoStart: svc.enabled && !(svc.coreDaemon && Quickshell.env("EDGE_LEGACY_MUSIC") !== "1")
     }
 
     function callBackend(cmd, args, payload, callback) {

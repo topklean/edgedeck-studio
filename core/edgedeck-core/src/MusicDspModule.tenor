@@ -210,11 +210,15 @@ public final class MusicDspModule {
             int64 elapsedUs = (System.nanoTime() - t0) / 1000;
             return new JSONObject()
                     .put("ok", true)
+                    .put("path", pStr)
                     .put("samples", (int64) sampleCount)
                     .put("rmsDb", st.rmsDb)
                     .put("lufsApprox", st.lufsApprox)
+                    .put("lufsIntegrated", st.lufsApprox)
                     .put("peakDb", st.peakDb)
+                    .put("lufsTruePeak", st.peakDb)
                     .put("bins", binsArr)
+                    .put("bars", binsArr)
                     .put("elapsedUs", elapsedUs)
                     .put("simd", true);
         } catch (Exception e) {
