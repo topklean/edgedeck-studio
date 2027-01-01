@@ -20,8 +20,9 @@ Dialog {
     property var pageKindCounts: ({})
     property var i18n: null
     property real popupZoom: 1.0
+    property var themePalette: null
 
-    readonly property var colors: StudioPalette.forItem(dlg)
+    readonly property var colors: themePalette ? themePalette : StudioPalette.forItem(dlg)
     readonly property real uiZoom: Math.max(0.75, Math.min(2.0, Number.isFinite(popupZoom) ? popupZoom : 1.0))
     readonly property string localeTag: i18n ? i18n.effectiveLocale : ""
 

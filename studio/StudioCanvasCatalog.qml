@@ -1935,6 +1935,7 @@ ColumnLayout {
         pageKindCounts: canvasPanel.pageKindCounts
         i18n: canvasPanel.i18n
         popupZoom: canvasPanel.win && canvasPanel.win.uiScale ? canvasPanel.win.uiScale : 1.0
+        themePalette: canvasPanel.editorColors
         onWidgetChosen: function(kind, keepOpen) {
             canvasPanel.addCatalogWidget(kind)
         }
