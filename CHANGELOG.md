@@ -2,6 +2,19 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.40` (2027-01-01)
+
+### Catalogue de 16 thèmes intégrés, détection clair/sombre par luminance & thèmes personnalisés JSON
+- **8 nouveaux thèmes populaires intégrés (`core/LayoutCatalog.js`, `studio/StudioPalette.js`)** :
+  - Ajout en fin de catalogue (indices historiques `0..7` strictement préservés) de **Dracula**, **Tokyo Night**, **One Dark Pro**, **Rosé Pine**, **Kanagawa** *(sombres)* et **Catppuccin Latte**, **Rosé Pine Dawn**, **GitHub Light** *(clairs)* — soit **16 thèmes Deck intégrés** et **17 choix Studio** (avec *Studio Minimal*), tous vérifiés WCAG (`≥ 4.5:1` texte/accent, `≥ 3.0:1` focus).
+- **Détection automatique clair/sombre par luminance (`design/Tokens.js`, `core/ThemeSchema.js`)** :
+  - Remplacement du test en dur `theme.name === "Arctic Light"` par `Tokens.isLightTheme()` (mode explicite ou luminance sRGB `> 0.45`), permettant la bascule automatique sur les icônes sombres pour tous les thèmes clairs intégrés et personnalisés.
+- **Thèmes personnalisés JSON zéro-Python (`core/ThemeSchema.js`, `core/CustomThemesStore.qml`, `core/LayoutOptions.js`, `core/DashboardStore.qml`, `core/DeckSecondaryStore.qml`)** :
+  - Stockage atomique dans `<configRoot>/themes.json` via `FileView`, format déclaratif JSON (`schemaVersion: 1`) validé et protégé contre l’écrasement des IDs intégrés, rétro-compatibilité schéma 1 (`themeIndex` + `globalSettings.themeId`) et propagation multi-écran.
+- **Gestion & éditeur visuel dans Studio (`studio/StudioThemeSettings.qml`, `studio/StudioThemeEditorDialog.qml`, `studio/StudioTheme.qml`, `i18n/{en,fr}.js`)** :
+  - Création/duplication, édition des 9 rôles de couleur avec aperçu temps réel et ratios de contraste WCAG, import/export `.json` via `FileBrowserService`, suppression confirmée (`confirmDeletion`) et localisation intégrale EN/FR (+50 clés).
+- **Validation** : `tests/test_themes.js` (`81`), `tests/test_studio_theme.js` (`544` états / `17` palettes), `tests/test_layout.js` (mis à niveau `136` widgets natifs), `tests/test_design_system.js` (`7 665`), `tests/test_extended_appearance.js` (`18 606`), `tests/test_studio_minimal.js` (`3 340`), `tests/test_profiles_ui.js` (`104`), `tests/test_i18n.js`, `qmllint` et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP, `1 440` combinaisons dans `tst_StudioTheme.qml`) **PASS** ; recette visuelle sur machine cible validée par l’utilisateur.
+
 ## `0.8.39` (2027-01-01)
 
 ### Focus clavier Wayland `OnDemand` sur le Deck, reprise de session musicale & rigueur d'analyse

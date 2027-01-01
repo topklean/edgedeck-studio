@@ -1,25 +1,21 @@
-# État de développement — v0.8.39
+# État de développement — v0.8.40
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.39` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.39` — **focus clavier Wayland `OnDemand` sur le Deck plein écran, reprise de session musicale au démarrage & directive permanente d'analyse vérifiée (`0.0–1.0` + effets de bord)**.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.40` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.40` — **16 thèmes intégrés (dont 8 thèmes populaires), détection clair/sombre par luminance & thèmes personnalisés JSON (éditeur visuel WCAG + import/export Studio)**.
 
-## Travail en cours — Branche `feat/themes-catalog-json` (worktree `.worktrees/themes-catalog-json`)
-- **Propositions A + B (Thèmes populaires + Thèmes personnalisés JSON)** :
-  - **Catalogue enrichi (`core/LayoutCatalog.js`)** : +8 thèmes populaires en fin de liste (indices `0..7` historiques préservés) : *Dracula*, *Tokyo Night*, *One Dark Pro*, *Rosé Pine*, *Kanagawa*, *Catppuccin Latte*, *Rosé Pine Dawn*, *GitHub Light* (`16` thèmes Deck intégrés + *Studio Minimal* = `17` choix Studio).
+## Dernier lot livré — Catalogue de 16 thèmes & thèmes personnalisés JSON (`0.8.40`)
+- **`feat/themes-catalog-json` → `main`** :
+  - **Catalogue enrichi (`core/LayoutCatalog.js`, `studio/StudioPalette.js`)** : +8 thèmes populaires en fin de liste (indices `0..7` historiques préservés) : *Dracula*, *Tokyo Night*, *One Dark Pro*, *Rosé Pine*, *Kanagawa*, *Catppuccin Latte*, *Rosé Pine Dawn*, *GitHub Light* (`16` thèmes Deck intégrés + *Studio Minimal* = `17` choix Studio).
   - **Détection clair/sombre par luminance (`design/Tokens.js`, `core/ThemeSchema.js`)** : `Tokens.isLightTheme()` remplace le test en dur `Arctic Light` pour sélectionner automatiquement les icônes sombres sur tous les thèmes clairs (intégrés et personnalisés).
-  - **Thèmes personnalisés JSON zéro-Python (`core/ThemeSchema.js`, `core/CustomThemesStore.qml`, `core/LayoutOptions.js`, `core/DashboardStore.qml`, `core/DeckSecondaryStore.qml`)** : stockage dans `<configRoot>/themes.json` via `FileView`, rétro-compatibilité schéma 1 (`themeIndex` + `globalSettings.themeId`), propagation multi-écran et suivi Studio (`studio/StudioTheme.qml`, `studio/StudioPalette.js`).
+  - **Thèmes personnalisés JSON zéro-Python (`core/ThemeSchema.js`, `core/CustomThemesStore.qml`, `core/LayoutOptions.js`, `core/DashboardStore.qml`, `core/DeckSecondaryStore.qml`)** : stockage atomique dans `<configRoot>/themes.json` via `FileView`, rétro-compatibilité schéma 1 (`themeIndex` + `globalSettings.themeId`), propagation multi-écran et suivi Studio (`studio/StudioTheme.qml`).
   - **UI Studio (`studio/StudioThemeSettings.qml`, `studio/StudioThemeEditorDialog.qml`)** : création/duplication, édition visuelle des 9 rôles avec aperçu live et ratio de contraste WCAG, import/export `.json` via `FileBrowserService`, suppression confirmée, localisation EN/FR complète (`i18n/en.js`, `i18n/fr.js`).
-  - **Validation** : `test_themes.js` (`81`), `test_studio_theme.js` (`544` états / `17` palettes WCAG), `test_design_system.js` (`7 665`), `test_extended_appearance.js` (`18 606`), `test_studio_minimal.js` (`3 340`), `test_profiles_ui.js` (`104`), `test_i18n.js`, `qmllint` (`0` erreur) et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP, `1 440` combinaisons dans `tst_StudioTheme.qml`) **PASS**.
+  - **Validation** : `test_themes.js` (`81`), `test_studio_theme.js` (`544` états / `17` palettes WCAG), `test_layout.js` (`136` kinds), `test_design_system.js` (`7 665`), `test_extended_appearance.js` (`18 606`), `test_studio_minimal.js` (`3 340`), `test_profiles_ui.js` (`104`), `test_i18n.js`, `qmllint` (`0` erreur) et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP, `1 440` combinaisons dans `tst_StudioTheme.qml`) **PASS** ; recette sur machine cible validée par l’utilisateur.
 
-## Dernier lot livré — Focus clavier Deck & reprise session musicale (`0.8.39`)
-- **`fix/deck-keyboard-music-resume` → `main`** :
-  - `desktop/NativeLayerShell.cpp`, `shell.qml`, `core/MusicService.qml`, `core/edgedeck-core/src/MusicLibraryModule.tenor`, `desktop/NativeMusicLibrary.cpp`, `AGENTS.md`, `tests/test_music_player.js`.
-  - Validation : compilations `edgedeck-desktop` et `edgedeck-core`, `test_music_player.js` (`401` assertions), `test_i18n.js`, `qmllint` et `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP) **PASS** ; `smoke` **SKIP** (`sway`/`swaymsg` absents).
-
-## Lots précédents — `0.8.38` à `0.8.2`
+## Lots précédents — `0.8.39` à `0.8.2`
+- **`0.8.39`** : focus clavier Wayland `OnDemand` sur le Deck plein écran (`NativeLayerShell.cpp`, `shell.qml`), reprise de session musicale au démarrage (`updatedAt`) & directive permanente d’analyse vérifiée (`0.0–1.0` + effets de bord).
 - **`0.8.38`** : framework HAL Monitoring multiplateforme (5 providers OS natifs Tenor : Linux, Windows, macOS, BSD, Android) & filtrage automatique par OS dans la galerie et l'inspecteur (`hal.monitor.capabilities`).
 - **`0.8.37`** : Monitoring HAL v2 (94 sondes Linux multi-sources, processus temps réel `top_cpu`/`top_ram`, courbes vivantes `stamp`, dédoublonnage multi-NVMe `hwmonN`) & inspecteur de Monitoring homogène.
 - **`0.8.36`** : galerie de widgets modale (~88 %, zoomée, déplaçable, 59 vignettes PNG), sondes Monitoring consolidées en 7 capteurs configurables, colonne Pages & inspecteur rétractable à modales par catégorie, et padding intérieur transparent sur les boutons Deck.
