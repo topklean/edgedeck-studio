@@ -16,6 +16,13 @@ QtObject {
     property string ownChatAccountId: ""
     property var coreDaemon: null
     readonly property bool useCoreChat: !!(coreDaemon && coreDaemon.ready && Quickshell.env("EDGE_LEGACY_CHAT") !== "1")
+    onUseCoreChatChanged: {
+        if (useCoreChat) {
+            if (chatProc.running) chatProc.running = false
+            chatForKey = ""
+            chatSync.restart()
+        }
+    }
     property var i18n: null
     function tr(key, fallbackText) {
         if (typeof i18n !== "undefined" && i18n && typeof i18n.t === "function") return i18n.t(key, null, fallbackText)

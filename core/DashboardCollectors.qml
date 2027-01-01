@@ -174,6 +174,13 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true)
             return false
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            const list = (obs.scene_items && Array.isArray(obs.scene_items[sceneName])) ? obs.scene_items[sceneName] : []
+            const found = list.find(it => it && it.name === sourceName)
+            if (!found) return false
+            coreDaemon.rpcCall("obs.setSceneItem", { sceneName: sceneName, itemId: Number(found.id), enabled: enabled }, function() {})
+            return true
+        }
         if (!obsProc || !obsProc.running)
             return false
         obsBusy = true
@@ -189,6 +196,12 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true)
             return false
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            const list = (obs.scene_items && Array.isArray(obs.scene_items[sceneName])) ? obs.scene_items[sceneName] : []
+            const found = list.find(it => it && it.name === sourceName)
+            if (!found) return false
+            return setObsSceneItem(sceneName, sourceName, !found.enabled)
+        }
         if (!obsProc || !obsProc.running)
             return false
         obsBusy = true
@@ -206,6 +219,10 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true)
             return false
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            coreDaemon.rpcCall("obs.setSourceFilter", { sourceName: sourceName, filterName: filterName, enabled: enabled }, function() {})
+            return true
+        }
         if (!obsProc || !obsProc.running)
             return false
         obsBusy = true
@@ -317,12 +334,23 @@ QtObject {
         if (!useCoreObs || !needsObs || _obsCoreConnected || !coreDaemon) return
         _obsCoreConnected = true
         coreDaemon.rpcCall("obs.config.load", {}, function(resp) {
-            if (!resp || !resp.ok || !resp.result || !resp.result.exists || !resp.result.config) return
+            if (!resp || !resp.ok || !resp.result || !resp.result.exists || !resp.result.config) {
+                console.warn("[EdgeDeck OBS Core] obs.json introuvable, fallback obs_stream.py")
+                _obsCoreConnected = false
+                if (obsProc && !obsProc.running) obsProc.running = true
+                return
+            }
             const cfg = resp.result.config
             const host = String(cfg.host || "127.0.0.1")
             const port = Number(cfg.port) || 4455
             const pw = String(cfg.password || "")
-            coreDaemon.rpcCall("obs.connect", { host: host, port: port, password: pw }, function() {})
+            console.log("[EdgeDeck OBS Core] connexion ws://" + host + ":" + port + " (" + (resp.result.path || "") + ")")
+            coreDaemon.rpcCall("obs.connect", { host: host, port: port, password: pw }, function(cr) {
+                if (!cr || !cr.ok) {
+                    console.warn("[EdgeDeck OBS Core] échec obs.connect:", JSON.stringify(cr))
+                    _obsCoreConnected = false
+                }
+            })
         })
     }
 
@@ -342,6 +370,7 @@ QtObject {
                 inputs: Array.isArray(st.inputs) ? st.inputs : (prev.inputs || []),
                 collections: Array.isArray(st.collections) ? st.collections : (prev.collections || []),
                 profiles: Array.isArray(st.profiles) ? st.profiles : (prev.profiles || []),
+                scene_items: (st.sceneItems && typeof st.sceneItems === "object") ? st.sceneItems : (prev.scene_items || ({})),
                 current_scene: typeof st.currentScene === "string" ? st.currentScene : (prev.current_scene || ""),
                 preview_scene: typeof st.previewScene === "string" ? st.previewScene : (prev.preview_scene || ""),
                 message: st.connected ? "" : (st.lastError || tr("collectors.obsDisconnected", "OBS Studio déconnecté."))

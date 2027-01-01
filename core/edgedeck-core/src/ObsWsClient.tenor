@@ -46,6 +46,7 @@ public final class ObsWsClient {
     private JSONArray inputs = new JSONArray();
     private JSONArray collections = new JSONArray();
     private JSONArray profiles = new JSONArray();
+    private JSONObject sceneItems = new JSONObject();
     private int64 nextReqSeq = 1;
 
     public ObsWsClient(ObsEventSink sink) {
@@ -72,6 +73,7 @@ public final class ObsWsClient {
                     .put("inputs", cloneArray(this.inputs))
                     .put("collections", cloneArray(this.collections))
                     .put("profiles", cloneArray(this.profiles))
+                    .put("sceneItems", this.sceneItems)
                     .put("lastError", this.lastError);
         }
     }
@@ -147,6 +149,12 @@ public final class ObsWsClient {
             }
             ws = this.socket;
             reqId = "obs-" + this.nextReqSeq;
+            if (requestType.trim().equals("GetSceneItemList") and requestData != None) {
+                String sc = requestData.optString("sceneName", "");
+                if (not sc.isEmpty()) {
+                    reqId = reqId + ":scene:" + sc;
+                }
+            }
             this.nextReqSeq = this.nextReqSeq + 1;
         }
         JSONObject d = new JSONObject()
@@ -299,6 +307,12 @@ public final class ObsWsClient {
             } else if (evType.equals("SceneListChanged")) {
                 updateScenesFromPayload(evData);
                 emitState();
+            } else if (evType.equals("SceneItemEnableStateChanged")) {
+                String sc = evData.optString("sceneName", "");
+                int32 itemId = evData.optInt32("sceneItemId", -1);
+                boolean en = evData.optBoolean("sceneItemEnabled", true);
+                updateSceneItemEnabled(sc, itemId, en);
+                emitState();
             }
             if (this.sink != None) {
                 this.sink.onObsEvent("obs.event", new JSONObject()
@@ -320,6 +334,41 @@ public final class ObsWsClient {
                     }
                     updateScenesFromPayload(respData);
                     emitState();
+                    JSONArray scList;
+                    synchronized (this.lock) {
+                        scList = cloneArray(this.scenes);
+                    }
+                    for (uint64 i = 0; i < scList.size(); i = i + 1) {
+                        String scName = scList.optString(i, "");
+                        if (not scName.isEmpty()) {
+                            sendRequest("GetSceneItemList", new JSONObject().put("sceneName", scName));
+                        }
+                    }
+                } else if (rType.equals("GetSceneItemList")) {
+                    String reqId = d.optString("requestId", "");
+                    JSONArray rawItems = respData.optJSONArray("sceneItems");
+                    if (rawItems != None) {
+                        String targetScene = extractSceneNameFromReqId(reqId);
+                        if (targetScene.isEmpty()) {
+                            synchronized (this.lock) {
+                                targetScene = this.currentScene;
+                            }
+                        }
+                        JSONArray mapped = new JSONArray();
+                        for (uint64 i = 0; i < rawItems.size(); i = i + 1) {
+                            JSONObject it = rawItems.optJSONObject(i);
+                            if (it != None) {
+                                mapped.add(new JSONObject()
+                                        .put("id", it.optInt32("sceneItemId", 0))
+                                        .put("name", it.optString("sourceName", ""))
+                                        .put("enabled", it.optBoolean("sceneItemEnabled", true)));
+                            }
+                        }
+                        synchronized (this.lock) {
+                            this.sceneItems.put(targetScene, mapped);
+                        }
+                        emitState();
+                    }
                 } else if (rType.equals("GetInputList")) {
                     JSONArray rawIn = respData.optJSONArray("inputs");
                     JSONArray names = new JSONArray();
@@ -570,6 +619,32 @@ public final class ObsWsClient {
         synchronized (this.lock) {
             this.scenes = names;
         }
+    }
+
+    private void updateSceneItemEnabled(String sceneName, int32 itemId, boolean enabled) {
+        if (sceneName.isEmpty() or itemId < 0) {
+            return;
+        }
+        synchronized (this.lock) {
+            JSONArray arr = this.sceneItems.optJSONArray(sceneName);
+            if (arr == None) {
+                return;
+            }
+            for (uint64 i = 0; i < arr.size(); i = i + 1) {
+                JSONObject it = arr.optJSONObject(i);
+                if (it != None and it.optInt32("id", -1) == itemId) {
+                    it.put("enabled", enabled);
+                }
+            }
+        }
+    }
+
+    private static String extractSceneNameFromReqId(String reqId) {
+        if (reqId == None) {
+            return "";
+        }
+        (boolean found, uint64 idx) = reqId.indexOf(":scene:");
+        return found ? reqId.substring(idx + 7, reqId.length()) : "";
     }
 
     private void emitState() {
