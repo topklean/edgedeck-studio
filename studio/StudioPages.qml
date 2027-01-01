@@ -15,12 +15,15 @@ ColumnLayout {
     readonly property int collapsedPagesWidth: 48
     property real expandedPagesWidth: 224
     property real animatedPagesWidth: 224
-    property bool pagesCollapsed: !!(win && win.pageListCollapsed)
+    property bool _localPagesCollapsed: false
+    readonly property bool pagesCollapsed: (win && typeof win.pageListCollapsed === "boolean") ? win.pageListCollapsed : _localPagesCollapsed
     readonly property int collapsedInspectorWidth: 48
     property real expandedInspectorWidth: 332
     property real animatedInspectorWidth: 332
-    property bool inspectorCollapsed: !!(win && win.inspectorCollapsed)
-    property bool inspectorOnLeft: !!(win && win.inspectorOnLeft)
+    property bool _localInspectorCollapsed: false
+    readonly property bool inspectorCollapsed: (win && typeof win.inspectorCollapsed === "boolean") ? win.inspectorCollapsed : _localInspectorCollapsed
+    property bool _localInspectorOnLeft: false
+    readonly property bool inspectorOnLeft: (win && typeof win.inspectorOnLeft === "boolean") ? win.inspectorOnLeft : _localInspectorOnLeft
     readonly property bool canvasMaximized: !!(win && win.canvasMaximized)
     readonly property var sdRuntime: win && win.service ? win.service.streamDeckRuntime : null
     readonly property string editingStreamDeckSerial: {
@@ -101,13 +104,31 @@ ColumnLayout {
         return unifiedDeckDisplays.length > 0 ? String(unifiedDeckDisplays[0].name || "") : ""
     }
 
-    Component.onCompleted: {
-        animatedPagesWidth = pagesCollapsed ? collapsedPagesWidth : expandedPagesWidth
-        animatedInspectorWidth = inspectorCollapsed ? collapsedInspectorWidth : expandedInspectorWidth
+    function syncInspectorSide() {
+        if (typeof pagesSplit === "undefined" || !pagesSplit) return
         if (inspectorOnLeft && !inspectorMovedToLeft) {
             pagesSplit.moveItem(2, 1)
             inspectorMovedToLeft = true
+        } else if (!inspectorOnLeft && inspectorMovedToLeft) {
+            pagesSplit.moveItem(1, 2)
+            inspectorMovedToLeft = false
         }
+    }
+
+    onInspectorOnLeftChanged: syncInspectorSide()
+    onInspectorCollapsedChanged: {
+        if (!inspectorAnimating)
+            animatedInspectorWidth = inspectorCollapsed ? collapsedInspectorWidth : expandedInspectorWidth
+    }
+    onPagesCollapsedChanged: {
+        if (!pagesAnimating)
+            animatedPagesWidth = pagesCollapsed ? collapsedPagesWidth : expandedPagesWidth
+    }
+
+    Component.onCompleted: {
+        animatedPagesWidth = pagesCollapsed ? collapsedPagesWidth : expandedPagesWidth
+        animatedInspectorWidth = inspectorCollapsed ? collapsedInspectorWidth : expandedInspectorWidth
+        syncInspectorSide()
     }
 
     function toggleInspectorCollapsed() {
@@ -116,9 +137,10 @@ ColumnLayout {
             expandedInspectorWidth = Math.max(292, Math.min(462, Math.round(inspectorPane.width)))
         inspectorWidthAnim.stop()
         inspectorAnimating = true
-        inspectorCollapsed = nextCollapsed
         if (win && typeof win.inspectorCollapsed === "boolean")
             win.inspectorCollapsed = nextCollapsed
+        else
+            _localInspectorCollapsed = nextCollapsed
         inspectorWidthAnim.from = inspectorPane.width > 0 ? inspectorPane.width : animatedInspectorWidth
         inspectorWidthAnim.to = nextCollapsed ? collapsedInspectorWidth : expandedInspectorWidth
         inspectorWidthAnim.restart()
@@ -130,9 +152,10 @@ ColumnLayout {
             expandedPagesWidth = Math.max(224, Math.min(310, Math.round(pagesPane.width)))
         pagesWidthAnim.stop()
         pagesAnimating = true
-        pagesCollapsed = nextCollapsed
         if (win && typeof win.pageListCollapsed === "boolean")
             win.pageListCollapsed = nextCollapsed
+        else
+            _localPagesCollapsed = nextCollapsed
         pagesWidthAnim.from = pagesPane.width > 0 ? pagesPane.width : animatedPagesWidth
         pagesWidthAnim.to = nextCollapsed ? collapsedPagesWidth : expandedPagesWidth
         pagesWidthAnim.restart()
@@ -146,16 +169,11 @@ ColumnLayout {
         inspectorShift.x = 0
         canvasShift.x = 0
 
-        if (nextLeft && !inspectorMovedToLeft) {
-            pagesSplit.moveItem(2, 1)
-            inspectorMovedToLeft = true
-        } else if (!nextLeft && inspectorMovedToLeft) {
-            pagesSplit.moveItem(1, 2)
-            inspectorMovedToLeft = false
-        }
-        inspectorOnLeft = nextLeft
         if (win && typeof win.inspectorOnLeft === "boolean")
             win.inspectorOnLeft = nextLeft
+        else
+            _localInspectorOnLeft = nextLeft
+        syncInspectorSide()
 
         Qt.callLater(function() {
             const dxInspector = oldInspectorX - inspectorPane.x
@@ -287,7 +305,7 @@ ColumnLayout {
                 visible: !editorPage.canvasMaximized
                 collapsed: editorPage.inspectorCollapsed
                 onCollapseToggled: editorPage.toggleInspectorCollapsed()
-                inspectorOnLeft: editorPage.inspectorOnLeft
+                inspectorOnLeft: editorPage.inspectorMovedToLeft
                 onToggleSideRequested: editorPage.toggleInspectorSide()
                 SplitView.preferredWidth: editorPage.animatedInspectorWidth
                 SplitView.minimumWidth: (editorPage.inspectorCollapsed || editorPage.inspectorAnimating) ? editorPage.collapsedInspectorWidth : 292
