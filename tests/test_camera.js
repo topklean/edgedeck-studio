@@ -71,4 +71,55 @@ test("directionSpec resolves PTZ directions", () => {
     assert.strictEqual(Cam.directionSpec("unknown"), null)
 })
 
+test("isInsta360CoreEntry detects by label, name or vendorId 2e1a", () => {
+    assert.strictEqual(Cam.isInsta360CoreEntry({ id: "/dev/video0", label: "Insta360 Link 2: Insta360 Link" }), true)
+    assert.strictEqual(Cam.isInsta360CoreEntry({ id: "/dev/video0", name: "Link 2C" }), true)
+    assert.strictEqual(Cam.isInsta360CoreEntry({ id: "/dev/video2", label: "USB Camera", vendorId: "2e1a" }), true)
+    assert.strictEqual(Cam.isInsta360CoreEntry({ id: "/dev/video2", label: "USB Camera", vendorId: "0x2E1A" }), true)
+    assert.strictEqual(Cam.isInsta360CoreEntry({ id: "/dev/video0", label: "Elgato HD60 X", vendorId: "0fd9" }), false)
+    assert.strictEqual(Cam.hasInsta360InCoreList([
+        { id: "/dev/video0", label: "Elgato HD60 X", vendorId: "0fd9" },
+        { id: "/dev/video2", label: "Insta360 Link 2" }
+    ]), true)
+    assert.strictEqual(Cam.hasInsta360InCoreList([
+        { id: "/dev/video0", label: "Elgato HD60 X", vendorId: "0fd9" }
+    ]), false)
+})
+
+test("summarizeDiagnostic reports online, sleeping and offline states", () => {
+    const offline = Cam.summarizeDiagnostic({ id: "c1", online: false })
+    assert.strictEqual(offline.ok, false)
+    assert.strictEqual(offline.v4l2Ok, false)
+
+    const awake = Cam.summarizeDiagnostic({
+        id: "c1",
+        online: true,
+        devicePath: "/dev/video2",
+        status: "free",
+        xuUnitId: 6,
+        capabilities: { xuAvailable: true },
+        controls: { pan: {}, tilt: {}, zoom: {} },
+        state: { privacy: false }
+    })
+    assert.strictEqual(awake.ok, true)
+    assert.strictEqual(awake.v4l2Ok, true)
+    assert.strictEqual(awake.xuOk, true)
+    assert.ok(awake.summary.includes("3"))
+    assert.ok(awake.summary.includes("6"))
+    assert.ok(awake.summary.includes("Allumée"))
+
+    const asleep = Cam.summarizeDiagnostic({
+        id: "c1",
+        online: true,
+        devicePath: "/dev/video2",
+        status: "free",
+        xuUnitId: 6,
+        capabilities: { xuAvailable: true },
+        controls: { pan: {} },
+        state: { privacy: true }
+    })
+    assert.strictEqual(asleep.ok, true)
+    assert.ok(asleep.summary.includes("En veille"))
+})
+
 console.log(`test_camera.js: ${passed}/${passed} PASS`)

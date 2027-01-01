@@ -39,8 +39,18 @@ Item {
     property var cameraWorkerStatus: ({ available: false, ready: false, error: "" })
     property string cameraLastError: ""
     property var cameraObsSources: []
+    property string cameraPreviewCameraId: ""
+    property string cameraPreviewOwnerId: ""
+    property string cameraPreviewMode: "none"
+    property int cameraPreviewRemainingSec: 0
+    property string cameraObsPreviewImageData: ""
+    property bool cameraObsConnected: false
     property string selectedCameraId: ""
     property var camRescanReal: null
+    property var camAcquirePreviewReal: null
+    property var camReleasePreviewReal: null
+    property var camSetPowerReal: null
+    property var camQuickDiagnosticReal: null
     property var camRenameReal: null
     property var camSetObsSourceReal: null
     property var camSetAutoReleaseReal: null
@@ -1037,6 +1047,9 @@ Item {
                                 page.selectedCameraId = cid
                             }
                             onRescanRequested: if (typeof page.camRescanReal === "function") page.camRescanReal()
+                            onPowerToggled: (cid, powerOn) => {
+                                if (typeof page.camSetPowerReal === "function") page.camSetPowerReal(cid, powerOn)
+                            }
                         }
                     }
                 }
@@ -1135,12 +1148,22 @@ Item {
             camera: page.selectedCameraDevice
             obsSources: page.cameraObsSources
             lastError: page.cameraLastError
+            previewCameraId: page.cameraPreviewCameraId
+            previewOwnerId: page.cameraPreviewOwnerId
+            previewMode: page.cameraPreviewMode
+            previewRemainingSec: page.cameraPreviewRemainingSec
+            obsPreviewImageData: page.cameraObsPreviewImageData
+            obsConnected: page.cameraObsConnected
             onRenameRequested: (cid, lbl) => { if (typeof page.camRenameReal === "function") page.camRenameReal(cid, lbl) }
             onObsSourceChanged: (cid, src) => { if (typeof page.camSetObsSourceReal === "function") page.camSetObsSourceReal(cid, src) }
             onAutoReleaseChanged: (cid, sec) => { if (typeof page.camSetAutoReleaseReal === "function") page.camSetAutoReleaseReal(cid, sec) }
             onPtzTapStepChanged: (cid, pct) => { if (typeof page.camSetPtzTapStepReal === "function") page.camSetPtzTapStepReal(cid, pct) }
             onPtzHoldStepChanged: (cid, pct) => { if (typeof page.camSetPtzHoldStepReal === "function") page.camSetPtzHoldStepReal(cid, pct) }
             onRescanRequested: if (typeof page.camRescanReal === "function") page.camRescanReal()
+            onAcquirePreviewRequested: (cid, owner, mode) => { if (typeof page.camAcquirePreviewReal === "function") page.camAcquirePreviewReal(cid, owner, mode) }
+            onReleasePreviewRequested: cid => { if (typeof page.camReleasePreviewReal === "function") page.camReleasePreviewReal(cid) }
+            onPowerToggled: (cid, powerOn) => { if (typeof page.camSetPowerReal === "function") page.camSetPowerReal(cid, powerOn) }
+            onQuickDiagnosticRequested: cid => { if (typeof page.camQuickDiagnosticReal === "function") page.camQuickDiagnosticReal(cid) }
             onToggleTrackingRequested: cid => { if (typeof page.camToggleTrackingReal === "function") page.camToggleTrackingReal(cid) }
             onFramingChanged: (cid, fr) => { if (typeof page.camSetFramingReal === "function") page.camSetFramingReal(cid, fr) }
             onTrackingSpeedChanged: (cid, spd) => { if (typeof page.camSetTrackingSpeedReal === "function") page.camSetTrackingSpeedReal(cid, spd) }

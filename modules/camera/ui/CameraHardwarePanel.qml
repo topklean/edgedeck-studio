@@ -22,6 +22,19 @@ Flickable {
     property var camera: null
     property var obsSources: []
     property string lastError: ""
+    property string previewCameraId: ""
+    property string previewOwnerId: ""
+    property string previewMode: "none"
+    property int previewRemainingSec: 0
+    property string obsPreviewImageData: ""
+    property bool obsConnected: false
+
+    readonly property string studioTestOwnerId: "studio_device_test"
+    readonly property bool isPreviewOwner: !!(camera && previewCameraId === camera.id && previewOwnerId === studioTestOwnerId && previewMode !== "none")
+    readonly property bool directPreviewActive: visible && isPreviewOwner && previewMode === "direct"
+    readonly property bool obsPreviewActive: visible && isPreviewOwner && previewMode === "obs"
+    property string _streamTestErr: ""
+    property bool _diagRequested: false
 
     signal renameRequested(string cameraId, string label)
     signal obsSourceChanged(string cameraId, string sourceName)
@@ -29,6 +42,28 @@ Flickable {
     signal ptzTapStepChanged(string cameraId, real pct)
     signal ptzHoldStepChanged(string cameraId, real pct)
     signal rescanRequested()
+    signal acquirePreviewRequested(string cameraId, string ownerId, string mode)
+    signal releasePreviewRequested(string cameraId)
+    signal powerToggled(string cameraId, bool powerOn)
+    signal quickDiagnosticRequested(string cameraId)
+
+    onVisibleChanged: {
+        if (!visible && previewOwnerId === studioTestOwnerId && previewCameraId) {
+            releasePreviewRequested(previewCameraId)
+        }
+    }
+    onCameraChanged: {
+        _streamTestErr = ""
+        _diagRequested = false
+        if (previewOwnerId === studioTestOwnerId && previewCameraId && (!camera || camera.id !== previewCameraId)) {
+            releasePreviewRequested(previewCameraId)
+        }
+    }
+    Component.onDestruction: {
+        if (previewOwnerId === studioTestOwnerId && previewCameraId) {
+            releasePreviewRequested(previewCameraId)
+        }
+    }
     signal toggleTrackingRequested(string cameraId)
     signal framingChanged(string cameraId, string framing)
     signal trackingSpeedChanged(string cameraId, string speed)
@@ -141,8 +176,185 @@ Flickable {
                 }
 
                 Studio.StudioButton {
+                    objectName: "cameraPowerToggleBtn"
+                    visible: panel.isOnline && !!panel.caps.xuAvailable
+                    text: panel.st.privacy
+                        ? scroller.tr("camera.power.turnOn", null, "Allumer")
+                        : scroller.tr("camera.power.sleep", null, "Mettre en veille")
+                    highlighted: !panel.st.privacy
+                    onClicked: if (panel.cam) scroller.powerToggled(panel.cam.id, !!panel.st.privacy)
+                }
+
+                Studio.StudioButton {
                     text: scroller.tr("camera.rescan", null, "Scanner")
                     onClicked: scroller.rescanRequested()
+                }
+            }
+        }
+
+        // 1 bis. Live video test & quick hardware diagnostic
+        Design.EdgeSurface {
+            Layout.fillWidth: true
+            visible: panel.isOnline
+            implicitHeight: testCol.implicitHeight + 24
+            radius: Tokens.cardRadius
+            color: scroller.colors.panel
+            border.color: scroller.colors.border
+
+            ColumnLayout {
+                id: testCol
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 10
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: scroller.tr("camera.test.title", null, "Test vidéo & diagnostic rapide")
+                        font.pixelSize: 14
+                        font.bold: true
+                        color: scroller.colors.text
+                        textFormat: Text.PlainText
+                    }
+
+                    Studio.StudioButton {
+                        objectName: "cameraQuickDiagBtn"
+                        text: scroller.tr("camera.test.runDiag", null, "Test matériel")
+                        onClicked: {
+                            if (!panel.cam) return
+                            scroller._diagRequested = true
+                            scroller.quickDiagnosticRequested(panel.cam.id)
+                        }
+                    }
+
+                    Studio.StudioButton {
+                        objectName: "cameraTestPreviewBtn"
+                        text: scroller.isPreviewOwner
+                            ? scroller.tr("camera.test.stopPreview", null, "Arrêter le test")
+                            : scroller.tr("camera.test.startPreview", null, "Tester le flux vidéo")
+                        highlighted: scroller.isPreviewOwner
+                        onClicked: {
+                            if (!panel.cam) return
+                            scroller._streamTestErr = ""
+                            if (scroller.isPreviewOwner) {
+                                scroller.releasePreviewRequested(panel.cam.id)
+                            } else {
+                                scroller.acquirePreviewRequested(panel.cam.id, scroller.studioTestOwnerId, "auto")
+                            }
+                        }
+                    }
+                }
+
+                // Quick diagnostic summary banner
+                Rectangle {
+                    Layout.fillWidth: true
+                    visible: scroller._diagRequested
+                    implicitHeight: diagSummaryTxt.implicitHeight + 14
+                    radius: 8
+                    readonly property var diagInfo: Cam.summarizeDiagnostic(panel.cam, (k, p, fb) => scroller.tr(k, p, fb))
+                    color: diagInfo.ok ? "#173324" : "#3d2222"
+                    border.width: 1
+                    border.color: diagInfo.ok ? "#34d399" : "#f87171"
+
+                    Text {
+                        id: diagSummaryTxt
+                        objectName: "cameraQuickDiagSummary"
+                        anchors.fill: parent
+                        anchors.margins: 7
+                        text: parent.diagInfo.summary
+                        font.pixelSize: 12
+                        color: parent.diagInfo.ok ? "#a7f3d0" : "#fecaca"
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                // Live preview viewport (lazy-loaded, single-consumer lock)
+                Rectangle {
+                    Layout.fillWidth: true
+                    visible: scroller.isPreviewOwner
+                    implicitHeight: 220
+                    radius: 8
+                    color: "#090b10"
+                    border.width: 1
+                    border.color: scroller.colors.border
+                    clip: true
+
+                    Loader {
+                        id: directTestLoader
+                        anchors.fill: parent
+                        active: scroller.directPreviewActive
+                        source: "CameraDirectPreview.qml"
+                        onLoaded: {
+                            if (!item || !panel.cam) return
+                            item.devicePath = String(panel.cam.devicePath || "")
+                            item.productName = String(panel.cam.productName || panel.cam.modelName || "")
+                        }
+                    }
+
+                    Connections {
+                        target: directTestLoader.item
+                        ignoreUnknownSignals: true
+                        function onStreamError(msg) {
+                            scroller._streamTestErr = String(msg || "camera_error")
+                        }
+                    }
+
+                    Image {
+                        anchors.fill: parent
+                        visible: scroller.obsPreviewActive && !!scroller.obsPreviewImageData
+                        source: scroller.obsPreviewActive ? scroller.obsPreviewImageData : ""
+                        fillMode: Image.PreserveAspectFit
+                        cache: false
+                    }
+
+                    // Overlay status pill (mode + auto-release countdown)
+                    Rectangle {
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        anchors.margins: 8
+                        radius: 6
+                        implicitHeight: 22
+                        implicitWidth: previewModeTxt.implicitWidth + 14
+                        color: "#cc111827"
+                        border.width: 1
+                        border.color: scroller.colors.accent
+
+                        Text {
+                            id: previewModeTxt
+                            anchors.centerIn: parent
+                            text: scroller.obsPreviewActive
+                                ? scroller.tr("camera.test.modeObs", null, "Miroir OBS")
+                                : scroller.tr("camera.test.modeDirect", { sec: scroller.previewRemainingSec }, "Flux direct · " + scroller.previewRemainingSec + " s")
+                            font.pixelSize: 11
+                            font.bold: true
+                            color: "#f8fafc"
+                            textFormat: Text.PlainText
+                        }
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: !!scroller._streamTestErr
+                    text: scroller.tr("camera.test.streamError", { error: scroller._streamTestErr }, "Erreur flux vidéo : " + scroller._streamTestErr)
+                    font.pixelSize: 11
+                    color: "#f87171"
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: !scroller.isPreviewOwner
+                    text: scroller.tr("camera.test.hint", null, "L’aperçu ouvre temporairement le flux vidéo (libéré automatiquement à la fermeture ou après le délai configuré) et bascule en miroir OBS si OBS utilise déjà la caméra.")
+                    font.pixelSize: 11
+                    color: scroller.colors.muted
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
                 }
             }
         }

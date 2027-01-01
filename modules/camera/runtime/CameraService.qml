@@ -54,11 +54,7 @@ QtObject {
                 return
             }
             const raw = Array.isArray(resp.result.cameras) ? resp.result.cameras : []
-            const hasInsta360 = raw.some(c => {
-                const nm = String((c && c.name) || "").toLowerCase()
-                return nm.indexOf("insta360") >= 0 || nm.indexOf("link 2") >= 0 || nm.indexOf("link2") >= 0
-            })
-            if (hasInsta360) {
+            if (Cam.hasInsta360InCoreList(raw)) {
                 startWorker()
                 return
             }
@@ -405,6 +401,25 @@ QtObject {
         const cid = cameraId || defaultCameraId()
         if (!cid) return false
         return _sendWorker({ type: "toggle_privacy", cameraId: cid })
+    }
+
+    function setCameraPower(cameraId, powerOn) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid) return false
+        if (!powerOn && previewCameraId === cid) {
+            releasePreview(cid)
+        }
+        return setPrivacy(cid, !powerOn)
+    }
+
+    function runQuickDiagnostic(cameraId) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid) return false
+        if (!worker.running) {
+            return rescan()
+        }
+        _sendWorker({ type: "poll_state" })
+        return _sendWorker({ type: "check_busy" })
     }
 
     function setGestureMask(cameraId, mask) {

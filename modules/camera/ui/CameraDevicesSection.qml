@@ -18,6 +18,7 @@ ColumnLayout {
 
     signal cameraSelected(string cameraId)
     signal rescanRequested()
+    signal powerToggled(string cameraId, bool powerOn)
 
     readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallback) {
@@ -139,22 +140,34 @@ ColumnLayout {
                     textFormat: Text.PlainText
                 }
 
-                Text {
+                RowLayout {
                     Layout.fillWidth: true
                     visible: camCard.modelData.online
-                    text: {
-                        const s = camCard.modelData.state || {}
-                        const parts = []
-                        if (s.tracking) parts.push(section.tr("camera.badge.trackingOn", null, "Suivi IA actif"))
-                        if (s.privacy) parts.push(section.tr("camera.badge.privacyOn", null, "Privacy"))
-                        const ps = Array.isArray(camCard.modelData.presets) ? camCard.modelData.presets.length : 0
-                        if (ps > 0) parts.push(section.tr("camera.presetsCount", { count: ps }, ps + " preset(s)"))
-                        return parts.length > 0 ? parts.join(" · ") : section.tr("camera.readyHint", null, "Prête (V4L2 + UVC XU)")
+                    spacing: 6
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: {
+                            const s = camCard.modelData.state || {}
+                            const parts = []
+                            if (s.privacy) parts.push(section.tr("camera.power.asleep", null, "En veille"))
+                            else if (s.tracking) parts.push(section.tr("camera.badge.trackingOn", null, "Suivi IA actif"))
+                            const ps = Array.isArray(camCard.modelData.presets) ? camCard.modelData.presets.length : 0
+                            if (ps > 0) parts.push(section.tr("camera.presetsCount", { count: ps }, ps + " preset(s)"))
+                            return parts.length > 0 ? parts.join(" · ") : section.tr("camera.readyHint", null, "Prête (V4L2 + UVC XU)")
+                        }
+                        font.pixelSize: 11
+                        color: section.colors.muted
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
                     }
-                    font.pixelSize: 11
-                    color: section.colors.muted
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
+
+                    Studio.StudioSwitch {
+                        objectName: "cameraCardPowerSwitch_" + camCard.modelData.id
+                        visible: !!(camCard.modelData.capabilities && camCard.modelData.capabilities.xuAvailable)
+                        checked: !(camCard.modelData.state && camCard.modelData.state.privacy)
+                        onToggled: section.powerToggled(camCard.modelData.id, checked)
+                    }
                 }
             }
         }

@@ -11,7 +11,7 @@
 - **Service unique M05 (`runtime/CameraService.qml`)** :
   - Singleton démarré dans `shell.qml`, synchronisé sur les changements de profil, verrou unique d’aperçu + minuteur d’auto-libération (prêt pour le Lot 2 `camera_control`), dispatch `executeCommand()`.
 - **UI Studio (`ui/CameraDevicesSection.qml`, `ui/CameraHardwarePanel.qml`)** :
-  - Intégré dans `plugins/devices/DevicesView.qml` : détection auto, badge `Libre` / `Aperçu direct` / `Occupée` / `Hors ligne`, source OBS miroir optionnelle, délai d’auto-libération, contrôles rapides sans flux vidéo, presets nommés et diagnostic V4L2 / UVC XU repliable.
+  - Intégré dans `plugins/devices/DevicesView.qml` : détection auto (`hal.camera.list` exposant `label`, `name`, `vendorId`/`productId` + unification `cameras.json`), badge `Libre` / `Aperçu direct` / `Occupée` / `Hors ligne`, interrupteur **Allumer / Mettre en veille** (UVC XU Privacy `0x04` avec libération auto de l’aperçu), zone **Test vidéo & diagnostic rapide** (aperçu direct libérable ou miroir OBS + contrôle V4L2/UVC XU), source OBS miroir optionnelle, délai d’auto-libération, contrôles rapides sans flux vidéo, presets nommés et diagnostic V4L2 / UVC XU repliable.
 - **Actions M07 (`plugins/camera_actions/plugin.json` + molettes Stream Deck+)** :
   - 6 actions : `camera_actions.tracking_toggle`, `camera_actions.privacy_toggle`, `camera_actions.preset_recall`, `camera_actions.ptz_step`, `camera_actions.mode_set` (`cycle` par défaut), `camera_actions.preview_release`.
   - 3 actions molette Stream Deck+ : `camera_pan`, `camera_tilt`, `camera_zoom` (appui = Centrer ou Basculer Suivi IA).

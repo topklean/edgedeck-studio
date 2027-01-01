@@ -52,7 +52,17 @@ DevicesView {
     cameraWorkerStatus: camReady ? camService.workerStatus : ({ available: false, ready: false, error: "" })
     cameraLastError: camReady ? camService.lastError : ""
     cameraObsSources: sdReady && typeof sdRuntime.obsInputs === "function" ? sdRuntime.obsInputs() : []
+    cameraPreviewCameraId: camReady ? camService.previewCameraId : ""
+    cameraPreviewOwnerId: camReady ? camService.previewOwnerId : ""
+    cameraPreviewMode: camReady ? camService.previewMode : "none"
+    cameraPreviewRemainingSec: camReady ? camService.previewRemainingSec : 0
+    cameraObsPreviewImageData: camReady ? (camService.obsPreviewRevision, camService.obsPreviewImageData) : ""
+    cameraObsConnected: !!(camReady && camService.host && camService.host.obs && camService.host.obs.obs_connected === true)
     camRescanReal: camReady ? (() => camService.rescan()) : null
+    camAcquirePreviewReal: camReady ? ((cid, owner, mode) => camService.acquirePreview(cid, owner, mode)) : null
+    camReleasePreviewReal: camReady ? (cid => camService.releasePreview(cid)) : null
+    camSetPowerReal: camReady ? ((cid, powerOn) => camService.setCameraPower(cid, powerOn)) : null
+    camQuickDiagnosticReal: camReady ? (cid => camService.runQuickDiagnostic(cid)) : null
     camRenameReal: camReady ? ((cid, lbl) => camService.setCameraLabel(cid, lbl)) : null
     camSetObsSourceReal: camReady ? ((cid, src) => camService.setObsSource(cid, src)) : null
     camSetAutoReleaseReal: camReady ? ((cid, sec) => camService.setAutoReleaseSec(cid, sec)) : null

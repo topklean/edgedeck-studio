@@ -610,5 +610,94 @@ Item {
             scene.activeI18n = null
             testI18n.setLanguage("fr")
         }
+
+        function test_camera_power_and_video_test() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
+            scene.active = true
+            scene.width = 960
+            scene.colors = Palette.fallback
+
+            const powerCalls = []
+            const diagCalls = []
+            const acquireCalls = []
+            const releaseCalls = []
+
+            page.camSetPowerReal = (cid, powerOn) => { powerCalls.push([cid, powerOn]); return true }
+            page.camQuickDiagnosticReal = cid => { diagCalls.push(cid); return true }
+            page.camAcquirePreviewReal = (cid, owner, mode) => { acquireCalls.push([cid, owner, mode]); return true }
+            page.camReleasePreviewReal = cid => { releaseCalls.push(cid); return true }
+
+            const onlineCam = {
+                id: "insta360_link2_1",
+                label: "Insta360 Link 2",
+                model: "link2",
+                modelName: "Insta360 Link 2",
+                devicePath: "/dev/video2",
+                vendorId: "2e1a",
+                productId: "4c04",
+                online: true,
+                status: "free",
+                obsSource: "",
+                autoReleaseSec: 60,
+                presets: [],
+                controls: { pan: { min: -522000, max: 522000, step: 3600, value: 0 }, zoom: { min: 100, max: 400, step: 1, value: 100 } },
+                xuUnits: [{ unitId: 6, guid: "faf1672d-b71b-4793-8c91-7b1c9b7f95f8", numControls: 8, bmControls: "ff" }],
+                xuUnitId: 6,
+                capabilities: { xuAvailable: true, pan: true, tilt: true, zoom: true },
+                state: { pan: 0, tilt: 0, zoom: 100, tracking: false, privacy: false, busy: false }
+            }
+
+            page.camerasList = [onlineCam]
+            page.selectedStreamDeckSerial = ""
+            page.selectedCameraId = "insta360_link2_1"
+
+            tryVerify(() => !!findChild(page, "cameraPowerToggleBtn"))
+            const powerBtn = findChild(page, "cameraPowerToggleBtn")
+            verify(powerBtn.visible)
+            verify(powerBtn.text.includes("veille"))
+            powerBtn.clicked()
+            compare(powerCalls.length, 1)
+            compare(powerCalls[0][0], "insta360_link2_1")
+            compare(powerCalls[0][1], false)
+
+            // Quick hardware diagnostic
+            const diagBtn = findChild(page, "cameraQuickDiagBtn")
+            verify(!!diagBtn && diagBtn.visible)
+            diagBtn.clicked()
+            compare(diagCalls.length, 1)
+            compare(diagCalls[0], "insta360_link2_1")
+            tryVerify(() => !!findChild(page, "cameraQuickDiagSummary"))
+            const diagTxt = findChild(page, "cameraQuickDiagSummary")
+            verify(diagTxt.text.includes("V4L2 OK"))
+            verify(diagTxt.text.includes("UVC XU OK"))
+
+            // Video test acquire & release (using OBS mode to avoid opening a real camera in offscreen test)
+            const testBtn = findChild(page, "cameraTestPreviewBtn")
+            verify(!!testBtn && testBtn.visible)
+            testBtn.clicked()
+            compare(acquireCalls.length, 1)
+            compare(acquireCalls[0][0], "insta360_link2_1")
+            compare(acquireCalls[0][1], "studio_device_test")
+            compare(acquireCalls[0][2], "auto")
+
+            page.cameraPreviewCameraId = "insta360_link2_1"
+            page.cameraPreviewOwnerId = "studio_device_test"
+            page.cameraPreviewMode = "obs"
+            verify(testBtn.text.includes("Arrêter"))
+            testBtn.clicked()
+            compare(releaseCalls.length, 1)
+            compare(releaseCalls[0], "insta360_link2_1")
+
+            // Cleanup
+            page.cameraPreviewCameraId = ""
+            page.cameraPreviewOwnerId = ""
+            page.cameraPreviewMode = "none"
+            page.selectedCameraId = ""
+            page.camerasList = []
+            page.camSetPowerReal = null
+            page.camQuickDiagnosticReal = null
+            page.camAcquirePreviewReal = null
+            page.camReleasePreviewReal = null
+        }
     }
 }

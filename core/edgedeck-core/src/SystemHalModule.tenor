@@ -633,9 +633,15 @@ public final class SystemHalModule {
         if (profileDir == None or profileDir.trim().isEmpty()) {
             return new JSONObject().put("ok", false).put("error", "missing_profile_dir");
         }
-        Path cfgPath = Path.of(profileDir.trim()).resolve("camera.json");
+        Path dir = Path.of(profileDir.trim());
+        Path cfgPath = dir.resolve("cameras.json");
         if (not Files.exists(cfgPath)) {
-            return new JSONObject().put("ok", true).put("exists", false).put("path", cfgPath.toString());
+            Path legacyPath = dir.resolve("camera.json");
+            if (Files.exists(legacyPath)) {
+                cfgPath = legacyPath;
+            } else {
+                return new JSONObject().put("ok", true).put("exists", false).put("path", cfgPath.toString());
+            }
         }
         try {
             String raw = Files.readString(cfgPath, StandardCharsets.UTF_8);
@@ -660,8 +666,8 @@ public final class SystemHalModule {
         try {
             Path dir = Path.of(profileDir.trim());
             Files.createDirectories(dir);
-            Path cfgPath = dir.resolve("camera.json");
-            Path tmpPath = dir.resolve("camera.json.tmp");
+            Path cfgPath = dir.resolve("cameras.json");
+            Path tmpPath = dir.resolve("cameras.json.tmp");
             Files.writeString(tmpPath, config.toString(), StandardCharsets.UTF_8);
             Files.move(tmpPath, cfgPath, new StandardCopyOption[] [StandardCopyOption.REPLACE_EXISTING]);
             return new JSONObject().put("ok", true).put("path", cfgPath.toString());
@@ -716,10 +722,37 @@ public final class SystemHalModule {
                     if (label.isEmpty()) {
                         label = devName;
                     }
-                    out.add(new JSONObject()
+                    String vendorId = "";
+                    String productId = "";
+                    try {
+                        Path devLink = entry.resolve("device");
+                        if (Files.exists(devLink)) {
+                            Path cur = devLink.toRealPath();
+                            for (int32 depth = 0; depth < 6 and cur != None; depth = depth + 1) {
+                                Path vidPath = cur.resolve("idVendor");
+                                Path pidPath = cur.resolve("idProduct");
+                                if (Files.exists(vidPath) and Files.exists(pidPath)) {
+                                    vendorId = readSmallFile(vidPath).trim().toLowerCase();
+                                    productId = readSmallFile(pidPath).trim().toLowerCase();
+                                    break;
+                                }
+                                cur = cur.getParent();
+                            }
+                        }
+                    } catch (Exception ignoredUsb) {
+                    }
+                    JSONObject item = new JSONObject()
                             .put("id", "/dev/" + devName)
                             .put("device", devName)
-                            .put("label", label));
+                            .put("label", label)
+                            .put("name", label);
+                    if (not vendorId.isEmpty()) {
+                        item.put("vendorId", vendorId);
+                    }
+                    if (not productId.isEmpty()) {
+                        item.put("productId", productId);
+                    }
+                    out.add(item);
                 }
             } catch (Exception ignored) {
             }

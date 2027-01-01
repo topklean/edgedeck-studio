@@ -223,3 +223,53 @@ function uniquePresetId(existingPresets) {
     while (used["preset_" + idx]) idx += 1
     return "preset_" + idx
 }
+
+function isInsta360CoreEntry(entry) {
+    if (!entry || typeof entry !== "object") return false
+    const vid = String(entry.vendorId || "").trim().toLowerCase().replace(/^0x/, "")
+    if (vid === "2e1a") return true
+    const nm = String(entry.label || entry.name || "").toLowerCase()
+    return nm.indexOf("insta360") >= 0 || nm.indexOf("link 2") >= 0 || nm.indexOf("link2") >= 0
+}
+
+function hasInsta360InCoreList(list) {
+    if (!Array.isArray(list)) return false
+    for (let i = 0; i < list.length; ++i) {
+        if (isInsta360CoreEntry(list[i])) return true
+    }
+    return false
+}
+
+function summarizeDiagnostic(cam, trFn) {
+    const tr = typeof trFn === "function" ? trFn : ((k, p, fb) => fb)
+    if (!cam || !cam.online) {
+        return {
+            ok: false,
+            v4l2Ok: false,
+            xuOk: false,
+            summary: tr("camera.test.diagOffline", null, "Caméra hors ligne — vérifie le câble USB et clique sur Scanner.")
+        }
+    }
+    const ctrlCount = cam.controls && typeof cam.controls === "object" ? Object.keys(cam.controls).length : 0
+    const v4l2Ok = !!cam.devicePath && ctrlCount > 0
+    const xuOk = !!(cam.capabilities && cam.capabilities.xuAvailable) && Number(cam.xuUnitId || 0) > 0
+    const st = cam.state && typeof cam.state === "object" ? cam.state : {}
+    const parts = [
+        v4l2Ok
+            ? tr("camera.test.diagV4l2Ok", { count: ctrlCount }, "V4L2 OK (" + ctrlCount + " contrôles)")
+            : tr("camera.test.diagV4l2Missing", null, "V4L2 indisponible"),
+        xuOk
+            ? tr("camera.test.diagXuOk", { unit: Number(cam.xuUnitId || 0) }, "UVC XU OK (unité " + Number(cam.xuUnitId || 0) + ")")
+            : tr("camera.test.diagXuMissing", null, "UVC XU indisponible"),
+        statusLabel(String(cam.status || "free"), tr),
+        st.privacy
+            ? tr("camera.power.asleep", null, "En veille")
+            : tr("camera.power.awake", null, "Allumée")
+    ]
+    return {
+        ok: v4l2Ok,
+        v4l2Ok: v4l2Ok,
+        xuOk: xuOk,
+        summary: parts.join(" · ")
+    }
+}
