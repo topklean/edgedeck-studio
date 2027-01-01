@@ -47,21 +47,21 @@ struct ElgatoModelInfo {
 };
 
 constexpr ElgatoModelInfo kElgatoModels[] = {
-    { 0x0060, "original",    "Stream Deck Original",    5, 3, 0, 72,  false, false, true  },
-    { 0x006d, "original_v2", "Stream Deck Original V2", 5, 3, 0, 72,  true,  false, true  },
-    { 0x0080, "mk2",         "Stream Deck MK.2",        5, 3, 0, 72,  true,  false, true  },
-    { 0x00a5, "mk2",         "Stream Deck MK.2",        5, 3, 0, 72,  true,  false, true  },
-    { 0x00b9, "mk2",         "Stream Deck MK.2",        5, 3, 0, 72,  true,  false, true  },
-    { 0x0063, "mini",        "Stream Deck Mini",        3, 2, 0, 80,  false, false, false },
-    { 0x0090, "mini_v2",     "Stream Deck Mini V2",     3, 2, 0, 80,  false, false, false },
-    { 0x00b3, "mini_v2",     "Stream Deck Mini",        3, 2, 0, 80,  false, false, false },
-    { 0x00b8, "mini_v2",     "Stream Deck Mini",        3, 2, 0, 80,  false, false, false },
-    { 0x006c, "xl",          "Stream Deck XL",          8, 4, 0, 96,  true,  false, true  },
-    { 0x008f, "xl_v2",       "Stream Deck XL V2",       8, 4, 0, 96,  true,  false, true  },
-    { 0x00ab, "xl_v2",       "Stream Deck XL",          8, 4, 0, 96,  true,  false, true  },
-    { 0x0084, "plus",        "Stream Deck +",           4, 2, 4, 120, true,  true,  false },
-    { 0x009a, "neo",         "Stream Deck Neo",         4, 2, 0, 96,  true,  false, false },
-    { 0x0086, "pedal",       "Stream Deck Pedal",       3, 1, 0, 72,  true,  false, false },
+    { 0x0060, "mk2",  "Stream Deck Original",    5, 3, 0, 72,  false, false, true  },
+    { 0x006d, "mk2",  "Stream Deck Original V2", 5, 3, 0, 72,  true,  false, true  },
+    { 0x0080, "mk2",  "Stream Deck MK.2",        5, 3, 0, 72,  true,  false, true  },
+    { 0x00a5, "mk2",  "Stream Deck MK.2",        5, 3, 0, 72,  true,  false, true  },
+    { 0x00b9, "mk2",  "Stream Deck MK.2",        5, 3, 0, 72,  true,  false, true  },
+    { 0x0063, "mini", "Stream Deck Mini",        3, 2, 0, 80,  false, false, false },
+    { 0x0090, "mini", "Stream Deck Mini V2",     3, 2, 0, 80,  false, false, false },
+    { 0x00b3, "mini", "Stream Deck Mini",        3, 2, 0, 80,  false, false, false },
+    { 0x00b8, "mini", "Stream Deck Mini",        3, 2, 0, 80,  false, false, false },
+    { 0x006c, "xl",   "Stream Deck XL",          8, 4, 0, 96,  true,  false, true  },
+    { 0x008f, "xl",   "Stream Deck XL",          8, 4, 0, 96,  true,  false, true  },
+    { 0x00ab, "xl",   "Stream Deck XL",          8, 4, 0, 96,  true,  false, true  },
+    { 0x0084, "plus", "Stream Deck +",           4, 2, 4, 120, true,  true,  false },
+    { 0x009a, "neo",  "Stream Deck Neo",         4, 2, 0, 96,  true,  false, false },
+    { 0x0086, "mini", "Stream Deck Pedal",       3, 1, 0, 72,  true,  false, false },
 };
 
 const ElgatoModelInfo *findModel(unsigned short pid) {

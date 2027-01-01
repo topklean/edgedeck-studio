@@ -2180,7 +2180,13 @@ Singleton {
         enabled: runtime.useNativeHid
         ignoreUnknownSignals: true
         function onStreamDeckDevicesChanged(devs) {
-            const list = Array.isArray(devs) ? devs : []
+            const list = []
+            if (devs && typeof devs.length === "number") {
+                for (let k = 0; k < devs.length; ++k) {
+                    if (devs[k]) list.push(devs[k])
+                }
+            }
+            console.log("[EdgeDeck StreamDeck] native devices:", list.length, list.map(d => d.serial + "(" + d.model + ")").join(", "))
             runtime.physicalDevices = list
             let changed = false
             let nextCfg = runtime.config
@@ -2192,6 +2198,7 @@ Singleton {
                 }
             }
             if (changed) runtime._commitConfig(nextCfg)
+            else runtime.configRevision += 1
             for (let j = 0; j < list.length; ++j) {
                 const d = list[j]
                 if (d && d.serial && d.supported !== false) {
