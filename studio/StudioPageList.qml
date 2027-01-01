@@ -43,6 +43,20 @@ StudioSection {
     readonly property int subRowSpacing: 4
     readonly property int subSectionTopGap: 4
     readonly property var sdRuntime: win && win.service ? win.service.streamDeckRuntime : null
+    property var collapsedSubDecksMap: ({})
+
+    function isSubDecksCollapsed(pid) {
+        return !!(pid && collapsedSubDecksMap && collapsedSubDecksMap[String(pid)] === true)
+    }
+
+    function toggleSubDecksCollapsed(pid) {
+        if (!pid) return
+        const key = String(pid)
+        const next = Object.assign({}, collapsedSubDecksMap || ({}))
+        if (next[key]) delete next[key]
+        else next[key] = true
+        collapsedSubDecksMap = next
+    }
 
     function virtualDecksForPage(pid) {
         if (win && win.store) win.store.revision
@@ -99,6 +113,7 @@ StudioSection {
             return rowHeight
         const row = win.store.pages.get(idx)
         if (!row || !row.pid) return rowHeight
+        if (isSubDecksCollapsed(row.pid)) return rowHeight
         const decks = virtualDecksForPage(row.pid)
         if (decks.length === 0) return rowHeight
         return rowHeight + subSectionTopGap + decks.length * subRowHeight + (decks.length - 1) * subRowSpacing
@@ -1294,7 +1309,12 @@ StudioSection {
                         if (listPanel.sdRuntime) listPanel.sdRuntime.configRevision
                         return listPanel.virtualDecksForPage(pid)
                     }
-                    readonly property int subDecksHeight: virtualDecks.length > 0
+                    readonly property bool subDecksCollapsed: {
+                        void listPanel.collapsedSubDecksMap
+                        return listPanel.isSubDecksCollapsed(pid)
+                    }
+                    readonly property bool subDecksExpanded: virtualDecks.length > 0 && !subDecksCollapsed
+                    readonly property int subDecksHeight: subDecksExpanded
                         ? (listPanel.subSectionTopGap + virtualDecks.length * listPanel.subRowHeight + (virtualDecks.length - 1) * listPanel.subRowSpacing)
                         : 0
                     readonly property real visualShiftY: pageListContainer.dragVisualActive
@@ -1460,13 +1480,87 @@ StudioSection {
                                         elide: Text.ElideRight
                                         textFormat: Text.PlainText
                                     }
-                                    Text {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        text: listPanel.trn("studio.pages.widgetCount", pageRow.widgetCount, null, pageRow.widgetCount + " widget", pageRow.widgetCount + " widgets")
-                                        font.pixelSize: 11
-                                        color: pageButton.selected ? listPanel.editorColors.accentText : listPanel.editorColors.muted
-                                        elide: Text.ElideRight
-                                        textFormat: Text.PlainText
+                                        spacing: 6
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: listPanel.trn("studio.pages.widgetCount", pageRow.widgetCount, null, pageRow.widgetCount + " widget", pageRow.widgetCount + " widgets")
+                                            font.pixelSize: 11
+                                            color: pageButton.selected ? listPanel.editorColors.accentText : listPanel.editorColors.muted
+                                            elide: Text.ElideRight
+                                            textFormat: Text.PlainText
+                                        }
+                                        Rectangle {
+                                            id: subDecksTogglePill
+                                            objectName: "pageSubDecksToggle_" + pageRow.pid
+                                            visible: pageRow.virtualDecks.length > 0
+                                            Layout.alignment: Qt.AlignVCenter
+                                            implicitWidth: sdPillRow.implicitWidth + 10
+                                            implicitHeight: 17
+                                            radius: 5
+                                            color: subToggleMouse.containsMouse
+                                                ? listPanel.editorColors.hover
+                                                : pageRow.subDecksCollapsed
+                                                    ? listPanel.editorColors.surface
+                                                    : Qt.alpha(listPanel.editorColors.accent, 0.14)
+                                            border.width: 1
+                                            border.color: (subToggleMouse.containsMouse || !pageRow.subDecksCollapsed)
+                                                ? listPanel.editorColors.accent
+                                                : listPanel.editorColors.border
+                                            Behavior on color { ColorAnimation { duration: 110 } }
+                                            Behavior on border.color { ColorAnimation { duration: 110 } }
+
+                                            Row {
+                                                id: sdPillRow
+                                                anchors.centerIn: parent
+                                                spacing: 3
+                                                Text {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: pageRow.subDecksCollapsed ? "▸" : "▾"
+                                                    font.pixelSize: 10
+                                                    font.bold: true
+                                                    color: (pageRow.subDecksCollapsed && !subToggleMouse.containsMouse)
+                                                        ? listPanel.editorColors.muted
+                                                        : listPanel.editorColors.accentText
+                                                    textFormat: Text.PlainText
+                                                }
+                                                Text {
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    text: pageRow.virtualDecks.length + " SD"
+                                                    font.pixelSize: 10
+                                                    font.bold: true
+                                                    color: (pageRow.subDecksCollapsed && !subToggleMouse.containsMouse)
+                                                        ? listPanel.editorColors.muted
+                                                        : listPanel.editorColors.accentText
+                                                    textFormat: Text.PlainText
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                id: subToggleMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                acceptedButtons: Qt.LeftButton
+                                                preventStealing: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onPressed: mouse => { mouse.accepted = true }
+                                                onClicked: mouse => {
+                                                    mouse.accepted = true
+                                                    listPanel.toggleSubDecksCollapsed(pageRow.pid)
+                                                }
+                                            }
+
+                                            Design.EdgeToolTip {
+                                                palette: listPanel.editorColors
+                                                uiScale: listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1
+                                                visible: subToggleMouse.containsMouse
+                                                delay: 300
+                                                text: pageRow.subDecksCollapsed
+                                                    ? listPanel.tr("studio.pages.showVirtualDecks", null, "Afficher les Stream Decks virtuels")
+                                                    : listPanel.tr("studio.pages.hideVirtualDecks", null, "Masquer les Stream Decks virtuels")
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1736,7 +1830,7 @@ StudioSection {
                         Column {
                             id: subDecksCol
                             objectName: "pageVirtualDecks_" + pageRow.pid
-                            visible: pageRow.virtualDecks.length > 0
+                            visible: pageRow.subDecksExpanded
                             anchors.top: pageMainCard.bottom
                             anchors.topMargin: listPanel.subSectionTopGap
                             anchors.left: parent.left

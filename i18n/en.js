@@ -216,6 +216,8 @@ var data = {
   "studio.pages.renameAccessible": "Rename page {name}",
   "studio.pages.renameTip": "Rename page",
   "studio.pages.editVirtualDeckTip": "Open this virtual Stream Deck configuration",
+  "studio.pages.showVirtualDecks": "Show virtual Stream Decks",
+  "studio.pages.hideVirtualDecks": "Hide virtual Stream Decks",
   "studio.pages.confirmRename": "Confirm page name",
   "studio.pages.addMonitoring": "+ Monitoring preset",
   "studio.pages.searchPlaceholder": "Search a page…",
