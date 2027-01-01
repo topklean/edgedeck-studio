@@ -1571,7 +1571,7 @@ Singleton {
                 if (n && n.audio && h.audioKey(n) === p.nodeKey) {
                     const cur = Number.isFinite(n.audio.volume) ? n.audio.volume : 0
                     n.audio.volume = Math.max(0, Math.min(1.5, Math.round((cur + (delta * stepPct) / 100) * 100) / 100))
-                    scheduleSyncKeys()
+                    _syncTouchstripNow(serial)
                     return true
                 }
             }
@@ -1670,6 +1670,22 @@ Singleton {
         } catch (_) {
             return false
         }
+    }
+
+    function _syncTouchstripNow(serial) {
+        if (!serial) return
+        const devCfg = config && config.devices ? config.devices[serial] : null
+        if (!devCfg || _sleepingBySerial[serial]) return
+        const dialCount = SD.modelInfo(devCfg.model).dials || 0
+        if (dialCount <= 0) return
+        const i18n = host ? host.i18n : null
+        const live = liveStateSnapshot(serial)
+        const stripSlots = []
+        for (let d = 0; d < dialCount; ++d) {
+            const dialCfg = SD.getDialConfig(devCfg, devCfg.activePageId, d)
+            stripSlots.push(SD.resolveDialVisual(dialCfg, live, null, i18n))
+        }
+        _sendWorker({ type: "set_touchstrip", serial: serial, slots: stripSlots })
     }
 
     function scheduleSyncKeys() {
