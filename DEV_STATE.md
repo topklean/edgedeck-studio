@@ -1,17 +1,18 @@
-# État de développement — v0.8.34
+# État de développement — v0.8.35
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.34` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.34` — **compte YouTube OAuth 2.0 (import JSON + 1 clic + Device Code), onglets Studio responsifs/configurables & chat Twitch EventSub natif Tenor (historique, subs/raids/annonces, bandeau épinglé)**.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.35` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.35` — **sélecteur d'applications `.desktop` natif, Stream Deck virtuel embarqué (`streamdeck_pad`), Wayland `wlr-layer-shell` exclusif & lancement hors Deck sous Niri**.
 
-## Dernier lot livré — YouTube OAuth 2.0, Onglets Studio & Chat Twitch EventSub natif (`0.8.34`)
-- **`feat/youtube-account-header` → `main`** :
-  - `backend/{youtube_auth.py,youtube_account.py,profiles.py}`, `core/{YouTubeAccount.qml,ChatGesture.qml,ChatMessageContent.qml}`, `core/edgedeck-core/src/{TwitchChatModule.tenor,RpcRouter.tenor,EdgeDeckCore.tenor}`, `studio/{AccountSettings.qml,GlobalSettings.qml,StudioHeader.qml,StudioPreferences.qml,StudioWindow.qml,icons/brands/youtube.svg}`, `modules/twitch/{TwitchChat.qml,TwitchChatController.qml}`, `pages/FavoritesPage.qml`, `widgets/ChatWidget.qml`, `shell.qml`, `i18n/{en,fr}.js`, `tests/{test_youtube_account.py,test_twitch_chat_controller.js}`.
-  - Validation : compilation Tenor `edgedeck-core` (`16` modules) + handshake EventSub live, `test_i18n`, `test_youtube_account` (`6/6`), `test_profiles` (`5/5`), `test_studio_preferences` (`41`), `test_twitch_chat_controller`, `test_edgedeck_core_poc` (`7/7`), `qmllint` et `qmltestrunner` (`137` PASS, `0` FAIL, `2` SKIP audio offscreen) **PASS**.
+## Dernier lot livré — App Picker, Stream Deck virtuel, Wayland Layer-Shell & Niri (`0.8.35`)
+- **`feat/app-picker` → `main`** :
+  - `core/edgedeck-core/src/{DesktopAppsModule.tenor,StreamDeckModule.tenor,RpcRouter.tenor}`, `desktop/{NativeLayerShell.h,NativeLayerShell.cpp,CMakeLists.txt,QuickshellNative.cpp,qml/Quickshell/PanelWindow.qml,protocols/wlr-layer-shell-unstable-v1.xml}`, `widgets/StreamDeckPadWidget.qml`, `studio/{StudioAppPickerDialog.qml,StudioStreamDeckPadProperties.qml,StudioPageList.qml,StudioCanvasCatalog.qml,StudioPluginActionProperties.qml,StudioMacrosTab.qml}`, `modules/streamdeck/{StreamDeckPagesEditor.qml,streamdeck_config.py,streamdeck_sysaction.py,runtime/StreamDeckRuntime.qml}`, `core/DashboardStore.qml`, `shell.qml`, `i18n/{en,fr}.js`, `tests/{qml/tst_StreamDeckView.qml,test_streamdeck.py}`.
+  - Validation : build C++ `edgedeck-desktop` (`EDGEDECK_HAS_WLR_LAYER_SHELL=1`) + Tenor `edgedeck-core` (`17` modules), `test_i18n`, `test_streamdeck.js` (`158`), `test_sysaction_niri_focus_non_deck_before_launch`, `qmllint`, `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP audio offscreen) et validation matérielle réelle Niri + Corsair Xeneon Edge (`DP-3`) **PASS**.
 
-## Lots précédents — `0.8.33` à `0.8.2`
+## Lots précédents — `0.8.34` à `0.8.2`
+- **`0.8.34`** : compte YouTube OAuth 2.0 (import JSON + 1 clic PKCE + Device Code), onglets Studio responsifs/configurables & chat Twitch EventSub natif Tenor (historique, subs/raids/annonces, bandeau épinglé).
 - **`0.8.33`** : refonte de l'onglet Périphériques (cartes unifiées `StudioDeviceCard`, renommage inline `StudioInlineRename`, caméra multi-colonnes animée `StudioResponsiveColumns`, sous-onglets `StudioSegmentedTab`) & driver HID Stream Deck natif `hidapi-hidraw` asynchrone avec hotplug sysfs et `blankDevice()`.
 - **`0.8.32`** : optimisation RAM (`StudioWindow` paresseux + `trimMemory()`, `-183 Mo VmRSS` à la fermeture), zéro warning QML au démarrage et packaging natif (`./scripts/build-all.sh`, `./launch.sh` natif `--tray`, registre plugins via `edgedeck-core`).
 - **`0.8.31`** : bascule complète zéro-Python au quotidien (`edgedeck-core` 16 modules Tenor : OBS WS v5 complet, chat Twitch IRC, monitoring HAL, plugins registry, DSP SIMD waveforms/LUFS + `edgedeck-desktop` C++/Qt 6 : `NativeStreamDeckHid` `hidapi-libusb` 250 Hz XL + Plus, `NativeMusicLibrary` `libsqlite3` asynchrone + miniatures `SHA-256[:24]` Qt 512 px, `Pipewire.qml` *leading-edge throttle* 0 ms, porte V4L2 caméra). **0 processus Python** au quotidien.

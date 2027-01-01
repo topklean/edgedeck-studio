@@ -2,6 +2,20 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.35` (2027-01-01)
+
+### Sélecteur d'applications `.desktop` natif, Stream Deck virtuel embarqué sur Deck (`streamdeck_pad`), Wayland `wlr-layer-shell` exclusif & lancement hors Deck sous Niri
+- **Sélecteur d'applications installées & icônes couleur (`core/edgedeck-core/src/DesktopAppsModule.tenor`, `studio/StudioAppPickerDialog.qml`, `studio/StudioPluginActionProperties.qml`, `studio/StudioMacrosTab.qml`, `modules/streamdeck/StreamDeckPagesEditor.qml`)** :
+  - Découverte native Tenor des fichiers `*.desktop` (`hal.apps.list`), dialogue grille filtrable dans Studio pour `Commande / script`, priorité aux icônes couleur multi-tailles (64×64 pour Stream Deck, adaptatif sur Deck) et préservation des SVG couleur de marque/application.
+  - Modernisation des icônes flèches précédent/suivant dans l'interface.
+- **Stream Deck virtuel sur page de Deck (`widgets/StreamDeckPadWidget.qml`, `studio/StudioStreamDeckPadProperties.qml`, `studio/StudioPageList.qml`, `studio/StudioCanvasCatalog.qml`, `modules/streamdeck/`)** :
+  - Nouveau widget natif `streamdeck_pad` synchronisé en temps réel sur un Stream Deck virtuel, ratio strict `1:1` des touches avec grilles personnalisées jusqu'à `20×8` (`customCols`/`customRows` préservés dans `streamdeck_config.py`), copier/coller multi-touches sans écraser les cases occupées, et gestes tactiles swipe/tiroir compatibles sans déclenchement involontaire.
+  - Sous-boutons repliables (`▾ X SD · Y widgets`) dans la liste des pages Deck, accès rapide Deck ↔ Stream Deck placé devant le titre, restauration fiabilisée des `pluginSettings` au démarrage (`DashboardStore.qml`) et affichage du nom personnalisé (`d.label`).
+- **Wayland `wlr-layer-shell` natif & focus Niri hors Deck (`desktop/NativeLayerShell.h/.cpp`, `desktop/CMakeLists.txt`, `desktop/qml/Quickshell/PanelWindow.qml`, `shell.qml`, `core/edgedeck-core/src/StreamDeckModule.tenor`, `modules/streamdeck/streamdeck_sysaction.py`)** :
+  - Intégration C++/Qt 6 native de `zwlr_layer_shell_v1` dans `edgedeck-desktop` : plein écran exclusif (`layer = TOP`, `exclusiveZone = -1`, `keyboardFocus = NONE`) ancré sur le `wl_output` exact de l'écran cible (validé sur Corsair Xeneon Edge `DP-3` sous Niri, isolé de la vue monde).
+  - Bascule automatique du focus Niri (`niri msg action focus-monitor <écran hors Deck>`) avant le lancement d'une application/commande/URL depuis un écran Deck plein écran afin que les nouvelles fenêtres s'ouvrent sur l'écran principal.
+- **Localisation & validation** : EN/FR complets (`i18n/en.js`, `i18n/fr.js`), compilation `edgedeck-desktop` (`EDGEDECK_HAS_WLR_LAYER_SHELL=1`) + `edgedeck-core` (`17` modules Tenor), `test_i18n`, `test_streamdeck.js` (`158`), `test_sysaction_niri_focus_non_deck_before_launch`, `qmllint`, `qmltestrunner` (`138` PASS, `0` FAIL, `2` SKIP audio offscreen) et validation matérielle réelle Niri + Corsair Xeneon Edge (`DP-3`) **PASS**.
+
 ## `0.8.34` (2027-01-01)
 
 ### Compte YouTube (OAuth 2.0), onglets Studio responsifs/configurables & Chat Twitch EventSub natif Tenor (historique, subs/raids/annonces, épinglage)
