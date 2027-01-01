@@ -638,6 +638,22 @@ def _summarize_profile(pdir: Path, pid: str, active_id: str) -> dict:
     elif (acct_dir / "chat-token.json").is_file():
         twitch_logins.append("Twitch")
 
+    youtube_channels: list[str] = []
+    yt_path = acct_dir / "youtube-accounts.json"
+    if yt_path.is_file():
+        try:
+            yt = json.loads(yt_path.read_text(encoding="utf-8"))
+            if isinstance(yt, dict) and isinstance(yt.get("accounts"), dict):
+                order = yt.get("order") if isinstance(yt.get("order"), list) else list(yt["accounts"].keys())
+                for cid in order:
+                    entry = yt["accounts"].get(cid)
+                    if isinstance(entry, dict):
+                        label = str(entry.get("handle") or entry.get("title") or cid)
+                        if label:
+                            youtube_channels.append(label)
+        except (OSError, ValueError):
+            pass
+
     obs_configured = False
     obs_endpoint = ""
     obs_path = acct_dir / "obs.json"
@@ -681,6 +697,8 @@ def _summarize_profile(pdir: Path, pid: str, active_id: str) -> dict:
         "canvasRows": canvas_rows,
         "twitchAccountCount": len(twitch_logins),
         "twitchLogins": twitch_logins,
+        "youtubeAccountCount": len(youtube_channels),
+        "youtubeChannels": youtube_channels,
         "obsConfigured": obs_configured,
         "obsEndpoint": obs_endpoint,
         "playlistCount": playlist_count,

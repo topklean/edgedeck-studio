@@ -7,6 +7,7 @@ Item {
     id: panel
     readonly property var editorColors: StudioPalette.forItem(panel)
     required property var account
+    property var youtubeAccount: null
     property var obsAccount: null
     property var obsState: null
     property var i18n: null
@@ -26,6 +27,9 @@ Item {
     property string category: "Twitch"
     property string pendingDisconnectId: ""
     property string pendingDisconnectLogin: ""
+    property string pendingYtDisconnectId: ""
+    property string pendingYtDisconnectLabel: ""
+    property bool ytConfigExpanded: false
     signal obsReconnectRequested()
     signal manageFavoritesRequested(string accountId)
     readonly property var twitchAccounts: {
@@ -36,10 +40,23 @@ Item {
             return [account.info]
         return []
     }
+    readonly property var youtubeAccounts: {
+        if (!youtubeAccount) return []
+        if (youtubeAccount.revision !== undefined) youtubeAccount.revision
+        if (Array.isArray(youtubeAccount.accounts)) return youtubeAccount.accounts
+        if (youtubeAccount.info && youtubeAccount.info.connected && youtubeAccount.info.channel_id)
+            return [youtubeAccount.info]
+        return []
+    }
     function requestDisconnect(accountId, login) {
         pendingDisconnectId = accountId || ""
         pendingDisconnectLogin = login || ""
         disconnectDialog.open()
+    }
+    function requestYtDisconnect(channelId, label) {
+        pendingYtDisconnectId = channelId || ""
+        pendingYtDisconnectLabel = label || ""
+        youtubeDisconnectDialog.open()
     }
     function syncObsFields() {
         if (!obsAccount || !obsAccount.info) return
@@ -51,6 +68,7 @@ Item {
     }
     onActiveChanged: {
         if (active && account) account.refresh()
+        if (active && youtubeAccount) youtubeAccount.refresh()
         if (active && obsAccount) obsAccount.refresh()
     }
     Connections {
@@ -223,7 +241,15 @@ Item {
             ColumnLayout {
                 width: accountScroll.availableWidth; spacing: 12
                 Heading { text: panel.categoryLabel(panel.category); font.pixelSize: 24 }
-                Note { text: panel.category === "Twitch" ? panel.tr("studio.accounts.twitchIntro", null, "Connecte un ou plusieurs comptes Twitch et gère les favoris affiliés à chaque compte. Chaque widget Twitch choisit son compte dans l’inspecteur.") : panel.category === "OBS Studio" ? panel.tr("studio.accounts.obsIntro", null, "Connexion locale OBS WebSocket v5 (OBS Studio 28+) pour les widgets OBS et Streaming (état du stream, sélection de scènes).") : panel.tr("studio.accounts.comingSoonIntro", null, "Cette intégration sera disponible dans une prochaine version.") }
+                Note {
+                    text: panel.category === "Twitch"
+                        ? panel.tr("studio.accounts.twitchIntro", null, "Connecte un ou plusieurs comptes Twitch et gère les favoris affiliés à chaque compte. Chaque widget Twitch choisit son compte dans l’inspecteur.")
+                        : panel.category === "YouTube"
+                            ? panel.tr("studio.accounts.youtubeIntro", null, "Connecte un ou plusieurs comptes YouTube via Google OAuth 2.0 pour le profil actif. Les identifiants et jetons sont enregistrés localement en mode 600.")
+                            : panel.category === "OBS Studio"
+                                ? panel.tr("studio.accounts.obsIntro", null, "Connexion locale OBS WebSocket v5 (OBS Studio 28+) pour les widgets OBS et Streaming (état du stream, sélection de scènes).")
+                                : panel.tr("studio.accounts.comingSoonIntro", null, "Cette intégration sera disponible dans une prochaine version.")
+                }
                 ColumnLayout {
                     visible: panel.category === "Twitch"
                     Layout.fillWidth: true
@@ -526,12 +552,291 @@ Item {
                         }
                     }
                 }
+                ColumnLayout {
+                    visible: panel.category === "YouTube"
+                    Layout.fillWidth: true
+                    spacing: 12
+                    Rectangle {
+                        Layout.fillWidth: true; implicitHeight: ytHeaderContent.implicitHeight + 28
+                        radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border
+                        ColumnLayout {
+                            id: ytHeaderContent
+                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+                            spacing: 10
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 10
+                                Rectangle {
+                                    width: 40; height: 40; radius: 20
+                                    color: panel.editorColors.surface
+                                    border.width: 1; border.color: panel.editorColors.border
+                                    Image {
+                                        anchors.centerIn: parent
+                                        width: 22; height: 22
+                                        source: Qt.resolvedUrl("icons/brands/youtube.svg")
+                                        sourceSize.width: 44; sourceSize.height: 44
+                                        fillMode: Image.PreserveAspectFit
+                                        smooth: true
+                                    }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true; spacing: 2
+                                    Heading {
+                                        font.pixelSize: 17
+                                        text: panel.youtubeAccounts.length === 0
+                                            ? panel.tr("studio.accounts.youtubeNone", null, "Aucun compte YouTube connecté")
+                                            : (panel.youtubeAccounts.length === 1
+                                                ? panel.tr("studio.accounts.youtubeOne", null, "1 compte YouTube configuré (sélectionné par défaut)")
+                                                : panel.tr("studio.accounts.youtubeMany", { count: panel.youtubeAccounts.length }, panel.youtubeAccounts.length + " comptes YouTube configurés"))
+                                    }
+                                    Note {
+                                        text: panel.youtubeAccount && panel.youtubeAccount.changing
+                                            ? panel.tr("studio.accounts.updatingAccounts", null, "Mise à jour des comptes en cours…")
+                                            : (panel.youtubeAccount && panel.youtubeAccount.info && panel.youtubeAccount.info.configured
+                                                ? panel.tr("studio.accounts.youtubePerProfileNote", null, "Les comptes YouTube et identifiants OAuth sont isolés pour le profil actif.")
+                                                : (panel.youtubeAccount && panel.youtubeAccount.info ? panel.youtubeAccount.info.message : panel.tr("studio.accounts.youtubeUnavailable", null, "Service YouTube indisponible.")))
+                                    }
+                                }
+                                StudioButton {
+                                    objectName: "youtubeAddAccountButton"
+                                    text: panel.youtubeAccounts.length === 0 ? panel.tr("studio.accounts.connectYoutube", null, "Connecter YouTube") : panel.tr("studio.accounts.addAccount", null, "+ Ajouter un compte")
+                                    highlighted: true
+                                    enabled: !!panel.youtubeAccount && panel.youtubeAccount.info.configured === true && !panel.youtubeAccount.busy
+                                    onClicked: panel.youtubeAccount.start("add")
+                                }
+                                StudioButton {
+                                    text: panel.tr("studio.accounts.refresh", null, "Actualiser")
+                                    enabled: !!panel.youtubeAccount && !panel.youtubeAccount.busy
+                                    onClicked: panel.youtubeAccount.refresh()
+                                }
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                visible: !!panel.youtubeAccount && (panel.youtubeAccount.operation === "authorize" || panel.youtubeAccount.operation === "add")
+                                implicitHeight: ytAuthBox.implicitHeight + 24
+                                radius: 6; color: panel.editorColors.bg; border.color: panel.editorColors.border
+                                ColumnLayout {
+                                    id: ytAuthBox
+                                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                                    spacing: 8
+                                    Heading {
+                                        text: panel.youtubeAccount && panel.youtubeAccount.operation === "add"
+                                            ? panel.tr("studio.accounts.addYoutubeAccount", null, "Ajouter un compte YouTube")
+                                            : panel.tr("studio.accounts.youtubeAuthTitle", null, "Autorisation Google / YouTube")
+                                        font.pixelSize: 16
+                                    }
+                                    Note {
+                                        text: panel.youtubeAccount && panel.youtubeAccount.authUrl
+                                            ? panel.tr("studio.accounts.youtubeAuthPrompt", null, "Ouvre Google dans ton navigateur, choisis la chaîne YouTube voulue et valide l’autorisation. Le retour se fait automatiquement en local.")
+                                            : panel.tr("studio.accounts.youtubeAuthPreparing", null, "Préparation de l’autorisation Google OAuth…")
+                                    }
+                                    RowLayout {
+                                        spacing: 8
+                                        StudioButton {
+                                            objectName: "youtubeOpenGoogleButton"
+                                            highlighted: true
+                                            text: panel.tr("studio.accounts.openGoogle", null, "Ouvrir Google")
+                                            enabled: !!panel.youtubeAccount && panel.youtubeAccount.authUrl !== ""
+                                            onClicked: Qt.openUrlExternally(panel.youtubeAccount.authUrl)
+                                        }
+                                        StudioButton {
+                                            text: panel.tr("studio.accounts.cancel", null, "Annuler")
+                                            onClicked: panel.youtubeAccount.cancel()
+                                        }
+                                    }
+                                }
+                            }
+                            Note { visible: !!panel.youtubeAccount && panel.youtubeAccount.feedback !== ""; text: panel.youtubeAccount ? panel.youtubeAccount.feedback : "" }
+                        }
+                    }
+
+                    Rectangle {
+                        objectName: "youtubeAppConfigCard"
+                        Layout.fillWidth: true
+                        implicitHeight: ytConfigCol.implicitHeight + 28
+                        radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border
+                        ColumnLayout {
+                            id: ytConfigCol
+                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+                            spacing: 10
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                ColumnLayout {
+                                    Layout.fillWidth: true; spacing: 2
+                                    Heading {
+                                        font.pixelSize: 16
+                                        text: panel.tr("studio.accounts.youtubeAppTitle", null, "Application Google OAuth 2.0")
+                                    }
+                                    Note {
+                                        text: panel.youtubeAccount && panel.youtubeAccount.info && panel.youtubeAccount.info.configured
+                                            ? panel.tr("studio.accounts.youtubeAppConfiguredHint", { clientId: panel.youtubeAccount.info.client_id_hint || "" }, "Client ID configuré : " + (panel.youtubeAccount.info.client_id_hint || ""))
+                                            : panel.tr("studio.accounts.youtubeAppNotConfigured", null, "Non configurée — renseigne un Client ID OAuth Desktop Google pour connecter YouTube.")
+                                    }
+                                }
+                                StudioButton {
+                                    visible: !!panel.youtubeAccount && panel.youtubeAccount.info && panel.youtubeAccount.info.configured === true
+                                    text: panel.ytConfigExpanded ? panel.tr("studio.accounts.hideConfig", null, "Masquer") : panel.tr("studio.accounts.editConfig", null, "Modifier")
+                                    onClicked: panel.ytConfigExpanded = !panel.ytConfigExpanded
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                visible: !panel.youtubeAccount || !panel.youtubeAccount.info || panel.youtubeAccount.info.configured !== true || panel.ytConfigExpanded
+                                spacing: 10
+                                Rule {}
+                                Note { text: panel.tr("studio.accounts.youtubeGuide", null, "Dans Google Cloud Console : APIs & Services → Activer YouTube Data API v3 → Identifiants → ID client OAuth 2.0 (Application de bureau). Enregistré localement en mode 600 (youtube-app.json) dans le profil actif, jamais dans dashboard.json.") }
+                                ColumnLayout {
+                                    Layout.fillWidth: true; spacing: 4
+                                    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.accounts.youtubeClientId", null, "Client ID Google") }
+                                    TextField {
+                                        id: ytClientIdField
+                                        objectName: "youtubeClientIdField"
+                                        Layout.fillWidth: true; Layout.preferredHeight: 38
+                                        placeholderText: panel.youtubeAccount && panel.youtubeAccount.info && panel.youtubeAccount.info.client_id_hint ? panel.youtubeAccount.info.client_id_hint : "1234567890-xxxx.apps.googleusercontent.com"
+                                        selectByMouse: true
+                                        color: panel.editorColors.text; placeholderTextColor: panel.editorColors.muted
+                                        selectionColor: panel.editorColors.accent; selectedTextColor: panel.editorColors.onAccent
+                                        font.pixelSize: 14
+                                        background: StudioControlBackground { owner: ytClientIdField; ink: panel.editorColors; down: false; focused: ytClientIdField.activeFocus; radius: 4 }
+                                    }
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true; spacing: 4
+                                    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.accounts.youtubeClientSecret", null, "Client Secret Google") }
+                                    TextField {
+                                        id: ytClientSecretField
+                                        objectName: "youtubeClientSecretField"
+                                        Layout.fillWidth: true; Layout.preferredHeight: 38
+                                        echoMode: TextInput.Password
+                                        placeholderText: panel.youtubeAccount && panel.youtubeAccount.info && panel.youtubeAccount.info.has_secret ? panel.tr("studio.accounts.youtubeSecretSaved", null, "Secret enregistré — laisser vide pour conserver") : panel.tr("studio.accounts.youtubeSecretEmpty", null, "GOCSPX-…")
+                                        selectByMouse: true
+                                        color: panel.editorColors.text; placeholderTextColor: panel.editorColors.muted
+                                        selectionColor: panel.editorColors.accent; selectedTextColor: panel.editorColors.onAccent
+                                        font.pixelSize: 14
+                                        background: StudioControlBackground { owner: ytClientSecretField; ink: panel.editorColors; down: false; focused: ytClientSecretField.activeFocus; radius: 4 }
+                                    }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 8
+                                    StudioButton {
+                                        objectName: "youtubeSaveConfigButton"
+                                        text: panel.tr("studio.accounts.save", null, "Enregistrer")
+                                        highlighted: true
+                                        enabled: !!panel.youtubeAccount && !panel.youtubeAccount.busy && ytClientIdField.text.trim().length > 0
+                                        onClicked: {
+                                            const keep = panel.youtubeAccount.info.has_secret === true && ytClientSecretField.text.length === 0
+                                            panel.youtubeAccount.saveConfig(ytClientIdField.text.trim(), ytClientSecretField.text.trim(), keep)
+                                            ytClientSecretField.text = ""
+                                            panel.ytConfigExpanded = false
+                                        }
+                                    }
+                                    StudioButton {
+                                        objectName: "youtubeClearConfigButton"
+                                        text: panel.tr("studio.accounts.clear", null, "Effacer")
+                                        enabled: !!panel.youtubeAccount && panel.youtubeAccount.info.configured === true && !panel.youtubeAccount.busy
+                                        onClicked: {
+                                            ytClientIdField.text = ""
+                                            ytClientSecretField.text = ""
+                                            panel.youtubeAccount.clearConfig()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Repeater {
+                        model: panel.youtubeAccounts
+                        delegate: Rectangle {
+                            id: ytCard
+                            required property var modelData
+                            required property int index
+                            objectName: "youtubeAccountCard-" + modelData.channel_id
+                            Layout.fillWidth: true
+                            implicitHeight: ytCardContent.implicitHeight + 32
+                            radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border
+                            ColumnLayout {
+                                id: ytCardContent
+                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+                                spacing: 10
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 12
+                                    Rectangle {
+                                        width: 48; height: 48; radius: 24; color: "#7a1d2a"
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: ytCard.modelData.title ? ytCard.modelData.title.slice(0, 1).toUpperCase() : "Y"
+                                            font.pixelSize: 22; font.bold: true; color: "#ffd7dc"; textFormat: Text.PlainText
+                                        }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true; spacing: 3
+                                        RowLayout {
+                                            Layout.fillWidth: true; spacing: 8
+                                            Heading {
+                                                Layout.fillWidth: false
+                                                text: ytCard.modelData.title || ytCard.modelData.handle || panel.tr("studio.accounts.accountFallback", { id: ytCard.modelData.channel_id }, "Compte #" + ytCard.modelData.channel_id)
+                                            }
+                                            Text {
+                                                visible: !!(ytCard.modelData.handle && ytCard.modelData.title)
+                                                text: ytCard.modelData.handle || ""
+                                                color: panel.editorColors.muted
+                                                font.pixelSize: 13; textFormat: Text.PlainText
+                                            }
+                                            Rectangle {
+                                                visible: panel.youtubeAccounts.length === 1
+                                                color: panel.editorColors.surface
+                                                border.color: panel.editorColors.accent
+                                                border.width: 1
+                                                radius: 10
+                                                implicitWidth: ytDefaultBadge.implicitWidth + 14
+                                                implicitHeight: 22
+                                                Text {
+                                                    id: ytDefaultBadge
+                                                    anchors.centerIn: parent
+                                                    text: panel.tr("studio.accounts.defaultBadge", null, "Par défaut")
+                                                    color: panel.editorColors.accentText
+                                                    font.pixelSize: 11; font.bold: true; textFormat: Text.PlainText
+                                                }
+                                            }
+                                            Item { Layout.fillWidth: true }
+                                        }
+                                        Note {
+                                            text: panel.youtubeAccount && panel.youtubeAccount.changing
+                                                ? panel.tr("studio.accounts.operationInProgress", null, "Opération en cours…")
+                                                : (ytCard.modelData.message || (ytCard.modelData.connected ? panel.tr("studio.accounts.youtubeVerified", null, "Compte YouTube vérifié.") : panel.tr("studio.accounts.authRenewNeeded", null, "Autorisation à renouveler.")))
+                                        }
+                                    }
+                                }
+                                Rule {}
+                                PermissionRow { label: panel.tr("studio.accounts.youtubePermRead", null, "Lecture de la chaîne et des lives"); granted: ytCard.modelData.read === true && !(panel.youtubeAccount && panel.youtubeAccount.changing) }
+                                PermissionRow { label: panel.tr("studio.accounts.youtubePermWrite", null, "Chat live (lecture et écriture)"); granted: ytCard.modelData.write === true && !(panel.youtubeAccount && panel.youtubeAccount.changing) }
+                                Rule {}
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 8
+                                    StudioButton {
+                                        text: !ytCard.modelData.connected
+                                            ? panel.tr("studio.accounts.reconnect", null, "Reconnecter")
+                                            : (ytCard.modelData.write ? panel.tr("studio.accounts.renew", null, "Renouveler") : panel.tr("studio.accounts.completePerms", null, "Compléter les autorisations"))
+                                        enabled: !!panel.youtubeAccount && panel.youtubeAccount.info.configured === true && !panel.youtubeAccount.busy
+                                        onClicked: panel.youtubeAccount.start("authorize", ytCard.modelData.channel_id)
+                                    }
+                                    StudioButton {
+                                        objectName: "disconnectYoutubeButton-" + ytCard.modelData.channel_id
+                                        text: panel.tr("studio.accounts.disconnectLocal", null, "Déconnecter localement")
+                                        enabled: !!panel.youtubeAccount && !panel.youtubeAccount.busy
+                                        onClicked: panel.requestYtDisconnect(ytCard.modelData.channel_id, ytCard.modelData.handle || ytCard.modelData.title || ytCard.modelData.channel_id)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 Rectangle {
-                    visible: panel.category !== "Twitch" && panel.category !== "OBS Studio"; Layout.fillWidth: true; implicitHeight: 116; radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border
+                    visible: panel.category !== "Twitch" && panel.category !== "YouTube" && panel.category !== "OBS Studio"; Layout.fillWidth: true; implicitHeight: 116; radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border
                     ColumnLayout {
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
                         Heading { text: panel.tr("studio.accounts.comingSoonTitle", null, "À venir"); font.pixelSize: 17 }
-                        Note { text: panel.category === "YouTube" ? panel.tr("studio.accounts.youtubeComingSoon", null, "Connexion de compte et chat YouTube.") : panel.tr("studio.accounts.otherComingSoon", null, "Cet espace accueillera de nouvelles intégrations.") }
+                        Note { text: panel.tr("studio.accounts.otherComingSoon", null, "Cet espace accueillera de nouvelles intégrations.") }
                     }
                 }
                 Item { Layout.fillHeight: true }
@@ -553,6 +858,32 @@ Item {
             panel.pendingDisconnectLogin = ""
             if (targetId) panel.account.start("disconnect", targetId)
             else panel.account.start("disconnect")
+        }
+    }
+    Dialog {
+        palette: panel.palette
+        id: youtubeDisconnectDialog
+        scale: Math.max(0.75, Math.min(2.0, Number.isFinite(panel.popupZoom) ? panel.popupZoom : 1))
+        title: panel.pendingYtDisconnectLabel
+            ? panel.tr("studio.accounts.youtubeDisconnectTitleLabel", { name: panel.pendingYtDisconnectLabel }, "Déconnecter " + panel.pendingYtDisconnectLabel + " ?")
+            : panel.tr("studio.accounts.youtubeDisconnectTitleGeneric", null, "Déconnecter le compte YouTube ?")
+        standardButtons: Dialog.Yes | Dialog.No; modal: true; anchors.centerIn: parent
+        implicitWidth: 350 + leftPadding + rightPadding
+        objectName: "youtubeDisconnectDialog"
+        contentItem: Text {
+            wrapMode: Text.WordWrap
+            text: panel.tr("studio.accounts.youtubeDisconnectBody", null, "Le jeton YouTube local de ce compte sera supprimé pour le profil actif. La configuration de l’application reste intacte. Pour révoquer l’accès distant, utilise les paramètres de ton compte Google.")
+            color: panel.editorColors.text
+            textFormat: Text.PlainText
+        }
+        onAccepted: {
+            const targetId = panel.pendingYtDisconnectId
+            panel.pendingYtDisconnectId = ""
+            panel.pendingYtDisconnectLabel = ""
+            if (panel.youtubeAccount) {
+                if (targetId) panel.youtubeAccount.start("disconnect", targetId)
+                else panel.youtubeAccount.start("disconnect")
+            }
         }
     }
 }

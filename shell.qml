@@ -88,6 +88,8 @@ ShellRoot {
     }
     property alias obsAccount: obsAccountService
     ObsAccount { id: obsAccountService; i18n: i18nService }
+    property alias youtubeAccount: youtubeAccountService
+    YouTubeAccount { id: youtubeAccountService; i18n: i18nService }
     property alias twitchFavorites: twitchFavoritesService
     Twitch.TwitchFavoritesService { id: twitchFavoritesService; i18n: i18nService }
     ListModel { id: messages }
@@ -470,6 +472,7 @@ ShellRoot {
             twitchFavoritesService.reloadAllForProfile()
             twitchAccountService.refresh()
             obsAccountService.refresh()
+            youtubeAccountService.refresh()
             collectors.restartProfileCollectors()
             Qt.callLater(root.syncOwnChat)
         }
@@ -500,6 +503,7 @@ ShellRoot {
         }
         twitchAccountService.refresh()
         obsAccountService.refresh()
+        youtubeAccountService.refresh()
         collectors.restartProfileCollectors()
         Qt.callLater(root.syncOwnChat)
     }

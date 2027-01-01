@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Templates as T
 import QtQuick.Layouts
+import "../design"
 import "../design/Tokens.js" as Tokens
 import "StudioPalette.js" as StudioPalette
 
@@ -73,8 +74,18 @@ Rectangle {
     readonly property int controlHeight: Math.max(30, Math.round(34 * win.uiScale))
     readonly property int controlRadius: Math.max(6, Math.round(8 * win.uiScale))
     readonly property int controlFontSize: Math.max(12, Math.round(13 * win.uiScale))
-    readonly property bool compactBrand: studioHeader.width < Math.round(1180 * win.uiScale)
+    readonly property bool compactBrand: studioHeader.width < Math.round(1320 * win.uiScale)
     readonly property bool compactProfileSelector: studioHeader.width < 1050 || win.uiScale > 1.5
+    readonly property bool iconTabsMode: studioTabs.availW > 0 && studioTabs.naturalTextW > studioTabs.availW
+    function iconForTabId(id) {
+        if (id === "global") return Qt.resolvedUrl("icons/pages/settings.svg")
+        if (id === "pages") return Qt.resolvedUrl("icons/pages/dashboard.svg")
+        if (id === "macros") return Qt.resolvedUrl("icons/pages/shortcuts.svg")
+        if (id === "drawer") return Qt.resolvedUrl("icons/actions/sliders.svg")
+        if (id === "accounts") return Qt.resolvedUrl("icons/actions/profile.svg")
+        if (id === "devices") return Qt.resolvedUrl("icons/categories/hardware.svg")
+        return Qt.resolvedUrl("icons/categories/hardware.svg")
+    }
     readonly property bool lightChrome: StudioPalette.luminance(colors.bg) > 0.45
     readonly property string saveState: (win && win.store)
         ? (!win.store.ready ? "suspended" : String(win.store.saveState || "saved"))
@@ -89,10 +100,17 @@ Rectangle {
         required property string tabId
         objectName: "studioTab_" + tabId
         required property var header
+        property url iconSource: header.iconForTabId(tabId)
         readonly property var win: header.win
         readonly property var colors: header.colors
+        readonly property bool iconOnly: header.iconTabsMode
+        readonly property int textPadX: Math.round(16 * win.uiScale)
+        readonly property int textModeWidth: Math.max(Math.round(74 * win.uiScale), Math.ceil(tabMetrics.advanceWidth) + textPadX * 2)
+        readonly property int iconModeWidth: Math.max(header.controlHeight + Math.round(6 * win.uiScale), Math.round(40 * win.uiScale))
+        readonly property color fgColor: tab.checked ? colors.accentText : tab.hovered ? colors.text : colors.muted
         hoverEnabled: true
         focusPolicy: Qt.NoFocus
+        Accessible.name: tab.text
         font.pixelSize: header.controlFontSize
         font.bold: checked
         topInset: 0
@@ -100,23 +118,69 @@ Rectangle {
         leftInset: 0
         rightInset: 0
         padding: 0
-        leftPadding: Math.round(13 * win.uiScale)
-        rightPadding: Math.round(13 * win.uiScale)
+        leftPadding: iconOnly ? 0 : textPadX
+        rightPadding: iconOnly ? 0 : textPadX
         topPadding: 0
         bottomPadding: 0
         implicitHeight: header.controlHeight
-        implicitWidth: Math.max(Math.round(64 * win.uiScale), Math.round(tabLabel.implicitWidth + leftPadding + rightPadding))
+        implicitWidth: iconOnly ? iconModeWidth : textModeWidth
         width: implicitWidth
         height: header.controlHeight
-        contentItem: Text {
-            id: tabLabel
-            textFormat: Text.PlainText
+
+        TextMetrics {
+            id: tabMetrics
+            font.pixelSize: header.controlFontSize
+            font.bold: true
             text: tab.text
-            font: tab.font
-            color: tab.checked ? colors.accentText : tab.hovered ? colors.text : colors.muted
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
+        }
+
+        EdgeToolTip {
+            palette: tab.colors
+            uiScale: tab.win ? tab.win.uiScale : 1.0
+            visible: tab.iconOnly && tab.hovered
+            text: tab.text
+        }
+
+        contentItem: Item {
+            implicitWidth: tab.iconOnly ? tab.iconModeWidth : Math.ceil(tabMetrics.advanceWidth)
+            implicitHeight: header.controlHeight
+
+            Text {
+                id: tabLabel
+                anchors.centerIn: parent
+                visible: !tab.iconOnly
+                textFormat: Text.PlainText
+                text: tab.text
+                font: tab.font
+                color: tab.fgColor
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+
+            Item {
+                anchors.centerIn: parent
+                visible: tab.iconOnly
+                width: Math.max(16, Math.round(18 * tab.win.uiScale))
+                height: width
+
+                Image {
+                    id: tabIconImg
+                    anchors.fill: parent
+                    source: tab.iconSource
+                    sourceSize.width: Math.max(32, Math.round(36 * tab.win.uiScale))
+                    sourceSize.height: Math.max(32, Math.round(36 * tab.win.uiScale))
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    visible: false
+                }
+
+                MultiEffect {
+                    anchors.fill: tabIconImg
+                    source: tabIconImg
+                    colorization: 1.0
+                    colorizationColor: tab.fgColor
+                }
+            }
         }
         background: Rectangle {
             anchors.fill: parent
@@ -394,14 +458,17 @@ Rectangle {
                                                     win.store.revision
                                                     const pCount = win.store.pages ? win.store.pages.count : (profRowBtn.modelData.pageCount || 0)
                                                     const tCount = win.service && win.service.twitchAccount ? win.service.twitchAccount.accountCount : (profRowBtn.modelData.twitchAccountCount || 0)
+                                                    const yCount = win.service && win.service.youtubeAccount ? win.service.youtubeAccount.accountCount : (profRowBtn.modelData.youtubeAccountCount || 0)
                                                     const obsOn = win.service && win.service.obsAccount && win.service.obsAccount.info ? !!win.service.obsAccount.info.configured : !!profRowBtn.modelData.obsConfigured
                                                     return studioHeader.tr("studio.header.pagesShort", { count: pCount }, pCount + " p.")
                                                         + (tCount > 0 ? " · Twitch (" + tCount + ")" : "")
+                                                        + (yCount > 0 ? " · YouTube (" + yCount + ")" : "")
                                                         + (obsOn ? " · OBS" : "")
                                                 }
                                                 const pCount = profRowBtn.modelData.pageCount || 0
                                                 return studioHeader.tr("studio.header.pagesShort", { count: pCount }, pCount + " p.")
                                                     + (profRowBtn.modelData.twitchAccountCount > 0 ? " · Twitch (" + profRowBtn.modelData.twitchAccountCount + ")" : "")
+                                                    + (profRowBtn.modelData.youtubeAccountCount > 0 ? " · YouTube (" + profRowBtn.modelData.youtubeAccountCount + ")" : "")
                                                     + (profRowBtn.modelData.obsConfigured ? " · OBS" : "")
                                             }
                                             color: profRowBtn.isCurrent ? colors.accentText : colors.text
@@ -503,9 +570,22 @@ Rectangle {
         readonly property real leftBound: leftCluster.x + leftCluster.width + Math.round(12 * win.uiScale)
         readonly property real rightBound: headerActions.x - Math.round(12 * win.uiScale)
         readonly property real availW: Math.max(0, rightBound - leftBound)
+        readonly property real naturalTextW: {
+            void studioHeader.activeLocale
+            void studioHeader.contributions
+            void win.uiScale
+            let total = 0
+            for (let i = 0; i < count; ++i) {
+                const it = itemAt(i)
+                if (it) total += (it.textModeWidth !== undefined ? it.textModeWidth : it.implicitWidth)
+            }
+            if (count > 1) total += (count - 1) * spacing
+            return Math.ceil(total)
+        }
         readonly property real naturalW: {
             void studioHeader.activeLocale
             void studioHeader.contributions
+            void studioHeader.iconTabsMode
             void win.uiScale
             let total = 0
             for (let i = 0; i < count; ++i) {
