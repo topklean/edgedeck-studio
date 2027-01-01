@@ -45,6 +45,9 @@ public final class MusicLibraryModule {
             if (target == None) {
                 return new JSONObject().put("ok", false).put("error", "missing_config_dir");
             }
+            if (state.optInt64("updatedAt", 0) <= 0) {
+                state.put("updatedAt", System.currentTimeMillis() / 1000);
+            }
             Path tmp = Path.of(target.toString() + ".tmp");
             Files.writeString(tmp, state.toString(), StandardCharsets.UTF_8);
             Files.move(tmp, target, new StandardCopyOption[] [StandardCopyOption.REPLACE_EXISTING]);

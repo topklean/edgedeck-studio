@@ -848,7 +848,7 @@ ShellRoot {
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.layer: WlrLayer.Top
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             color: panel.deckStore ? panel.deckStore.theme.bg : dashboard.theme.bg
             Loader {
                 anchors.fill: parent

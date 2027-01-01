@@ -458,7 +458,12 @@ Item {
             if (Array.isArray(data.favoritesPaths))
                 svc.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
             let sessionPlId = ""
-            const hasSavedSession = !!(data.session && typeof data.session === "object" && Number(data.session.updatedAt || 0) > 0)
+            const hasSavedSession = !!(data.session && typeof data.session === "object" && (
+                Number(data.session.updatedAt || 0) > 0
+                || String(data.session.trackPath || "").trim().length > 0
+                || String(data.session.selectedGroupKey || "").trim().length > 0
+                || String(data.session.playlistId || "").trim().length > 0
+            ))
             if (!svc._sessionRestored && svc.resumeSession && hasSavedSession) {
                 svc._sessionRestored = true
                 svc._lastExternalPlaylist = svc.externalActivePlaylist
@@ -939,7 +944,8 @@ Item {
             repeatMode: repeatMode || "all",
             queuePaths: (playQueue || []).map(t => t && t.path ? t.path : "").filter(Boolean),
             dockPosX: dockPosX,
-            dockPosY: dockPosY
+            dockPosY: dockPosY,
+            updatedAt: Math.floor(Date.now() / 1000)
         }
         if (_sessionSaveBusy) {
             _sessionSaveDirty = true

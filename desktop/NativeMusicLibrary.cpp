@@ -436,9 +436,13 @@ QVariantMap NativeMusicLibrary::executeCommand(const QString &cmd, const QString
     QMutexLocker locker(&m_dbMutex);
     const QString baseCfgDir = QFileInfo(playlistsDir()).dir().absolutePath();
     if (cmd == QStringLiteral("save-state")) {
-        const QJsonObject obj = QJsonObject::fromVariantMap(payload.toMap());
-        QDir().mkpath(baseCfgDir);
-        const QString target = baseCfgDir + QStringLiteral("/music-state.json");
+        QJsonObject obj = QJsonObject::fromVariantMap(payload.toMap());
+        if (obj.value(QStringLiteral("updatedAt")).toInteger(0) <= 0) {
+            obj.insert(QStringLiteral("updatedAt"), QDateTime::currentSecsSinceEpoch());
+        }
+        const QString saveDir = QDir(activeProfileDir()).exists() ? activeProfileDir() : baseCfgDir;
+        QDir().mkpath(saveDir);
+        const QString target = saveDir + QStringLiteral("/music-state.json");
         const QString tmp = target + QStringLiteral(".tmp");
         QFile f(tmp);
         if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
@@ -1123,8 +1127,9 @@ QVariantMap NativeMusicLibrary::executeCommand(const QString &cmd, const QString
             {QStringLiteral("totalDuration"), losslessDur}
         });
 
-        // Session state with hydrated queue & track
-        QJsonObject sessObj = readJsonFile(baseCfgDir + QStringLiteral("/music-state.json"));
+        // Session state with hydrated queue & track (prefer active profile dir, fallback to baseCfgDir / root)
+        QJsonObject sessObj = readJsonFile(activeProfileDir() + QStringLiteral("/music-state.json"));
+        if (sessObj.isEmpty()) sessObj = readJsonFile(baseCfgDir + QStringLiteral("/music-state.json"));
         if (sessObj.isEmpty()) sessObj = readJsonFile(configRootDir() + QStringLiteral("/music-state.json"));
         qInfo() << "[EdgeDeck Music SQLite] list: tracks=" << totalCount << "playlists=" << playlists.size() << "cfgDir=" << baseCfgDir << "folders=" << sourceFolders;
         QVariantMap session = sessObj.toVariantMap();

@@ -561,5 +561,22 @@ ok(widgetQml.includes('!root.viewReloadFrozen && !searchEmptyState.visible'), 'M
 ok(widgetQml.includes('!root.coverPickerOpen && !root.scrubbing'), 'MusicPlayerWidget pauses chromeIdleTimer while coverPickerOpen is active');
 ok(widgetQml.includes('!isIndexedPlaylist && !currentPlaylistIsSmart && searchQuery.length === 0 && !hdOnlyFilter && genreFilter.length === 0'), 'MusicPlayerWidget disables track drag-reorder on indexed library and active HD/Genre filters');
 ok(serviceQml.includes('_pendingResumeGroupRestore') && serviceQml.includes('svc._lastExternalPlaylist = svc.externalActivePlaylist'), 'MusicService restores album/artist/folder playback context and prevents startup externalActivePlaylist override');
+ok(serviceQml.includes('updatedAt: Math.floor(Date.now() / 1000)'), 'MusicService stamps updatedAt when flushing session state for native backends');
+ok(serviceQml.includes('String(data.session.trackPath || "").trim().length > 0'), 'MusicService restores existing saved sessions even if updatedAt was omitted');
+
+const projectRoot = path.resolve(__dirname, '..');
+const nativeMusicCpp = fs.readFileSync(path.join(projectRoot, 'desktop', 'NativeMusicLibrary.cpp'), 'utf8');
+ok(nativeMusicCpp.includes('activeProfileDir() + QStringLiteral("/music-state.json")'), 'NativeMusicLibrary reads music-state.json from activeProfileDir first');
+ok(nativeMusicCpp.includes('QDateTime::currentSecsSinceEpoch()'), 'NativeMusicLibrary stamps updatedAt when saving music-state.json');
+
+const tenorMusicMod = fs.readFileSync(path.join(projectRoot, 'core', 'edgedeck-core', 'src', 'MusicLibraryModule.tenor'), 'utf8');
+ok(tenorMusicMod.includes('state.put("updatedAt", System.currentTimeMillis() / 1000)'), 'MusicLibraryModule.tenor stamps updatedAt when saving music-state.json');
+
+const layerShellCpp = fs.readFileSync(path.join(projectRoot, 'desktop', 'NativeLayerShell.cpp'), 'utf8');
+ok(layerShellCpp.includes('if (kbFocus == 1 && m_shellVersion >= 4)') && layerShellCpp.includes('ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND'), 'NativeLayerShell maps WlrKeyboardFocus.OnDemand (1) to ON_DEMAND');
+ok(layerShellCpp.includes('else if (kbFocus == 2)') && layerShellCpp.includes('ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE'), 'NativeLayerShell maps WlrKeyboardFocus.Exclusive (2) to EXCLUSIVE');
+
+const deckShellQml = fs.readFileSync(path.join(projectRoot, 'shell.qml'), 'utf8');
+ok(deckShellQml.includes('WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand'), 'shell.qml enables OnDemand keyboard focus on fullscreen Deck PanelWindow');
 
 console.log(`music player ok (${checks} assertions)`);

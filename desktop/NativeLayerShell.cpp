@@ -108,11 +108,13 @@ public:
         zwlr_layer_surface_v1_set_margin(m_surface, 0, 0, 0, 0);
         zwlr_layer_surface_v1_set_exclusive_zone(m_surface, exclusiveZone);
 
+        // Map WlrKeyboardFocus enum (None=0, OnDemand=1, Exclusive=2) to zwlr_layer_shell_v1
+        // protocol constants (NONE=0, EXCLUSIVE=1, ON_DEMAND=2 — note 1 and 2 are swapped!).
         uint32_t kbMode = ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_NONE;
-        if (kbFocus == 1) {
-            kbMode = ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE;
-        } else if (kbFocus == 2 && m_shellVersion >= 4) {
+        if (kbFocus == 1 && m_shellVersion >= 4) {
             kbMode = ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_ON_DEMAND;
+        } else if (kbFocus == 2) {
+            kbMode = ZWLR_LAYER_SURFACE_V1_KEYBOARD_INTERACTIVITY_EXCLUSIVE;
         }
         zwlr_layer_surface_v1_set_keyboard_interactivity(m_surface, kbMode);
         std::fprintf(stderr, "[EdgeDeck Wayland] createShellSurface screen=%s output=%p layer=%u kb=%u\n",

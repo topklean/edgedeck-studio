@@ -23,6 +23,7 @@
 - Interdits sans accord explicite : force push, réécriture d'historique, suppression distante de branches/tags, modif droits/secrets GitHub, contournement CI, publication stable non qualifiée.
 
 ## 4. Invariants & méthode
+- **Rigueur d'analyse, confiance & effets de bord** : chaque analyse doit être poussée en profondeur et **vérifiée** (dans le code, les protocoles ou les tests réels — jamais une simple supposition). Pour chaque solution ou correctif proposé, toujours évaluer son niveau de confiance sur une échelle `0.0 – 1.0` (avec justification) et analyser explicitement les effets de bord possibles.
 - Rechercher symboles/usages avant modif ; patch minimal et réversible, une responsabilité par extraction, aucun nouveau framework sans accord.
 - Préserver Qt 6/QML/Quickshell, Python, schéma 1, IDs, défauts, façades et services uniques (`DashboardStore` autorité persistante, pas de migration destructive, pas de duplication de lecteur/collecteur/worker).
 - Préserver gestes tactiles, Overview, navigation, lecteur Twitch hors page, aperçus Studio en direct lecture seule (synchronisés sur les services uniques du Deck, sans duplication de lecteur audio/vidéo ni déclenchement d’actions).
