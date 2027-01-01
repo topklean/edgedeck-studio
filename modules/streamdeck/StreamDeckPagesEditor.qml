@@ -4468,12 +4468,13 @@ SplitView {
                                         implicitHeight: 34; font.pixelSize: 12
                                         text: editor.tr("studio.appPicker.button", null, "Applications…")
                                         onClicked: {
-                                            editor.win.openAppPicker({ allowApplyMeta: true, applyNameAndIcon: true }, function(app, applyMeta) {
+                                            editor.win.openAppPicker({ allowApplyMeta: true, applyNameAndIcon: true, prefer64: true }, function(app, applyMeta) {
                                                 if (!app || !app.exec) return
                                                 const patch = { params: { command: String(app.exec) } }
                                                 if (applyMeta) {
                                                     if (app.name) patch.label = String(app.name)
-                                                    if (app.iconPath) patch.iconPath = String(app.iconPath)
+                                                    const chosenIcon = String(app.resolvedIconPath || app.icon64Path || app.iconPath || "")
+                                                    if (chosenIcon) patch.iconPath = chosenIcon
                                                 }
                                                 editor.updateSelectedKey(patch)
                                             })

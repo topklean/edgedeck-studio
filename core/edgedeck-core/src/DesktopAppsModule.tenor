@@ -13,7 +13,8 @@ import tenor.util.List;
  *
  * Mirrors Rofi/Fuzzel XDG discovery order (user overrides > system > Flatpak > Snap),
  * filters NoDisplay/Hidden/non-Application entries, strips FreeDesktop Exec field codes,
- * resolves SVG/PNG icons from XDG icon themes, and caches results in memory.
+ * prioritizes full-color icons (skipping symbolic/monochrome themes), and resolves
+ * multi-size icon variants (48, 64, 128, 256, scalable) for Stream Deck & Deck buttons.
  */
 public final class DesktopAppsModule {
     private final Object lock = new Object();
@@ -34,9 +35,15 @@ public final class DesktopAppsModule {
         }
 
         ArrayList<String> appDirs = collectAppDirs();
-        ArrayList<String> iconDirs = collectIconDirs();
+        ArrayList<String> dirs48 = collectIconDirsForSize("48");
+        ArrayList<String> dirs64 = collectIconDirsForSize("64");
+        ArrayList<String> dirs128 = collectIconDirsForSize("128");
+        ArrayList<String> dirs256 = collectIconDirsForSize("256");
+        ArrayList<String> dirsScalable = collectIconDirsForSize("scalable");
+        ArrayList<String> dirsPixmaps = collectPixmapDirs();
+
         HashMap<String, boolean> seenIds = new HashMap<String, boolean>(Equalities.forString());
-        HashMap<String, String> iconCache = new HashMap<String, String>(Equalities.forString());
+        HashMap<String, JSONObject> iconCache = new HashMap<String, JSONObject>(Equalities.forString());
         ArrayList<JSONObject> found = new ArrayList<JSONObject>();
 
         for (uint64 d = 0; d < appDirs.size(); d = d + 1) {
@@ -59,7 +66,7 @@ public final class DesktopAppsModule {
                         continue;
                     }
                     seenIds.put(fname, true);
-                    JSONObject app = parseDesktopFile(p, fname, lang, iconDirs, iconCache);
+                    JSONObject app = parseDesktopFile(p, fname, lang, dirs48, dirs64, dirs128, dirs256, dirsScalable, dirsPixmaps, iconCache);
                     if (app != None) {
                         found.add(app);
                     }
@@ -100,7 +107,17 @@ public final class DesktopAppsModule {
                 .put("apps", arr);
     }
 
-    private static JSONObject parseDesktopFile(Path p, String desktopId, String lang, ArrayList<String> iconDirs, HashMap<String, String> iconCache) {
+    private static JSONObject parseDesktopFile(
+            Path p,
+            String desktopId,
+            String lang,
+            ArrayList<String> dirs48,
+            ArrayList<String> dirs64,
+            ArrayList<String> dirs128,
+            ArrayList<String> dirs256,
+            ArrayList<String> dirsScalable,
+            ArrayList<String> dirsPixmaps,
+            HashMap<String, JSONObject> iconCache) {
         String content = readSmallFile(p);
         if (content.isEmpty()) {
             return None;
@@ -187,7 +204,8 @@ public final class DesktopAppsModule {
         if (finalName.isEmpty() or cleanedExec.isEmpty()) {
             return None;
         }
-        String iconPath = resolveIconPath(iconName, iconDirs, iconCache);
+
+        JSONObject iconInfo = resolveIconVariants(iconName, dirs48, dirs64, dirs128, dirs256, dirsScalable, dirsPixmaps, iconCache);
         String cat = mapCategory(categories);
 
         return new JSONObject()
@@ -196,11 +214,134 @@ public final class DesktopAppsModule {
                 .put("comment", finalComment)
                 .put("exec", cleanedExec)
                 .put("iconName", iconName)
-                .put("iconPath", iconPath)
+                .put("iconPath", iconInfo.optString("best", ""))
+                .put("icon64Path", iconInfo.optString("best64", ""))
+                .put("iconVariants", iconInfo.optJSONObject("variants"))
                 .put("category", cat)
                 .put("categories", categories)
                 .put("keywords", keywords)
                 .put("terminal", terminal);
+    }
+
+    private static JSONObject resolveIconVariants(
+            String iconName,
+            ArrayList<String> dirs48,
+            ArrayList<String> dirs64,
+            ArrayList<String> dirs128,
+            ArrayList<String> dirs256,
+            ArrayList<String> dirsScalable,
+            ArrayList<String> dirsPixmaps,
+            HashMap<String, JSONObject> cache) {
+        String key = iconName != None ? iconName.trim() : "";
+        if (key.isEmpty()) {
+            return emptyIconInfo();
+        }
+        if (cache.containsKey(key)) {
+            return cache.get(key);
+        }
+        // Strip "-symbolic" suffix if present to prefer the full-color variant first.
+        String colorKey = key.endsWith("-symbolic") ? key.substring(0, key.length() - 9) : key;
+
+        JSONObject variants = new JSONObject();
+        if (key.startsWith("/")) {
+            String abs = Files.exists(Path.of(key)) ? key : "";
+            if (not abs.isEmpty()) {
+                variants.put("scalable", abs);
+                variants.put("64", abs);
+            }
+            JSONObject info = new JSONObject()
+                    .put("best", abs)
+                    .put("best64", abs)
+                    .put("variants", variants);
+            cache.put(key, info);
+            return info;
+        }
+
+        String p64 = findInDirs(colorKey, dirs64, false);
+        String p128 = findInDirs(colorKey, dirs128, false);
+        String p48 = findInDirs(colorKey, dirs48, false);
+        String p256 = findInDirs(colorKey, dirs256, false);
+        String pScalable = findInDirs(colorKey, dirsScalable, true);
+        String pPixmap = findInDirs(colorKey, dirsPixmaps, false);
+
+        if (not p48.isEmpty()) {
+            variants.put("48", p48);
+        }
+        if (not p64.isEmpty()) {
+            variants.put("64", p64);
+        }
+        if (not p128.isEmpty()) {
+            variants.put("128", p128);
+        }
+        if (not p256.isEmpty()) {
+            variants.put("256", p256);
+        }
+        if (not pScalable.isEmpty()) {
+            variants.put("scalable", pScalable);
+        } else if (not pPixmap.isEmpty()) {
+            variants.put("scalable", pPixmap);
+        }
+
+        // Stream Deck priority: 64x64 color PNG/SVG first, then 128, scalable, 48, 256, pixmap.
+        String best64 = firstNonEmpty(p64, p128, pScalable, p48, p256, pPixmap);
+        // General UI / Deck priority: scalable color SVG or 128/64/256 color PNG.
+        String best = firstNonEmpty(pScalable, p128, p64, p256, p48, pPixmap);
+
+        JSONObject info = new JSONObject()
+                .put("best", best)
+                .put("best64", best64)
+                .put("variants", variants);
+        cache.put(key, info);
+        return info;
+    }
+
+    private static JSONObject emptyIconInfo() {
+        return new JSONObject()
+                .put("best", "")
+                .put("best64", "")
+                .put("variants", new JSONObject());
+    }
+
+    private static String firstNonEmpty(String a, String b, String c, String d, String e, String f) {
+        if (not a.isEmpty()) { return a; }
+        if (not b.isEmpty()) { return b; }
+        if (not c.isEmpty()) { return c; }
+        if (not d.isEmpty()) { return d; }
+        if (not e.isEmpty()) { return e; }
+        return f;
+    }
+
+    private static String findInDirs(String iconKey, ArrayList<String> dirs, boolean preferSvg) {
+        boolean hasExt = iconKey.endsWith(".svg") or iconKey.endsWith(".png") or iconKey.endsWith(".xpm") or iconKey.endsWith(".jpg");
+        String[] exts;
+        if (hasExt) {
+            exts = new String[] [""];
+        } else if (preferSvg) {
+            exts = new String[] [".svg", ".png", ".xpm"];
+        } else {
+            exts = new String[] [".png", ".svg", ".xpm"];
+        }
+
+        for (uint64 d = 0; d < dirs.size(); d = d + 1) {
+            Path base = Path.of(dirs.get(d));
+            for (uint64 e = 0; e < exts.length; e = e + 1) {
+                Path candidate = base.resolve(iconKey + exts[e]);
+                if (Files.exists(candidate)) {
+                    String pathStr = candidate.toString();
+                    if (not isSymbolicPath(pathStr)) {
+                        return pathStr;
+                    }
+                }
+            }
+        }
+        return "";
+    }
+
+    private static boolean isSymbolicPath(String pathStr) {
+        String low = pathStr.toLowerCase();
+        (boolean hasSymFile, uint64 i1) = low.indexOf("-symbolic.");
+        (boolean hasSymDir, uint64 i2) = low.indexOf("/symbolic/");
+        return hasSymFile or hasSymDir;
     }
 
     private static String cleanExecCommand(String raw) {
@@ -242,37 +383,6 @@ public final class DesktopAppsModule {
             i = i + 1;
         }
         return out.toString().trim();
-    }
-
-    private static String resolveIconPath(String iconName, ArrayList<String> iconDirs, HashMap<String, String> cache) {
-        if (iconName == None or iconName.trim().isEmpty()) {
-            return "";
-        }
-        String key = iconName.trim();
-        if (cache.containsKey(key)) {
-            return cache.get(key);
-        }
-        if (key.startsWith("/")) {
-            String res = Files.exists(Path.of(key)) ? key : "";
-            cache.put(key, res);
-            return res;
-        }
-        boolean hasExt = key.endsWith(".svg") or key.endsWith(".png") or key.endsWith(".xpm") or key.endsWith(".jpg");
-        String[] exts = hasExt ? (new String[] [""]) : (new String[] [".svg", ".png", ".xpm"]);
-
-        for (uint64 d = 0; d < iconDirs.size(); d = d + 1) {
-            Path base = Path.of(iconDirs.get(d));
-            for (uint64 e = 0; e < exts.length; e = e + 1) {
-                Path candidate = base.resolve(key + exts[e]);
-                if (Files.exists(candidate)) {
-                    String found = candidate.toString();
-                    cache.put(key, found);
-                    return found;
-                }
-            }
-        }
-        cache.put(key, "");
-        return "";
     }
 
     private static String mapCategory(String rawCats) {
@@ -337,33 +447,40 @@ public final class DesktopAppsModule {
         return dirs;
     }
 
-    private static ArrayList<String> collectIconDirs() {
+    private static ArrayList<String> collectIconDirsForSize(String sizeBucket) {
         ArrayList<String> dirs = new ArrayList<String>();
         String home = System.getenv("HOME");
-        String[] sizes = new String[] ["scalable", "256x256", "128x128", "64x64", "48x48", "32x32"];
+        String folder = sizeBucket.equals("scalable") ? "scalable" : (sizeBucket + "x" + sizeBucket);
+
+        // 1. User full-color themes first
+        String[] colorThemes = new String[] ["Papirus", "Papirus-Dark", "Tela", "Colloid", "breeze", "breeze-dark", "hicolor"];
         if (home != None and (not home.trim().isEmpty())) {
             String h = home.trim();
-            for (uint64 i = 0; i < sizes.length; i = i + 1) {
-                addIfExists(dirs, h + "/.local/share/icons/hicolor/" + sizes[i] + "/apps");
+            for (uint64 t = 0; t < colorThemes.length; t = t + 1) {
+                addIfExists(dirs, h + "/.local/share/icons/" + colorThemes[t] + "/" + folder + "/apps");
+                if (not sizeBucket.equals("scalable")) {
+                    addIfExists(dirs, h + "/.local/share/icons/" + colorThemes[t] + "/apps/" + sizeBucket);
+                }
             }
-            addIfExists(dirs, h + "/.local/share/flatpak/exports/share/icons/hicolor/scalable/apps");
-            addIfExists(dirs, h + "/.local/share/flatpak/exports/share/icons/hicolor/128x128/apps");
-            addIfExists(dirs, h + "/.local/share/flatpak/exports/share/icons/hicolor/64x64/apps");
+            addIfExists(dirs, h + "/.local/share/flatpak/exports/share/icons/hicolor/" + folder + "/apps");
         }
-        for (uint64 i = 0; i < sizes.length; i = i + 1) {
-            addIfExists(dirs, "/usr/share/icons/hicolor/" + sizes[i] + "/apps");
+
+        // 2. System full-color themes (Papirus / Tela / Colloid / Breeze / hicolor)
+        for (uint64 t = 0; t < colorThemes.length; t = t + 1) {
+            addIfExists(dirs, "/usr/share/icons/" + colorThemes[t] + "/" + folder + "/apps");
+            if (not sizeBucket.equals("scalable")) {
+                addIfExists(dirs, "/usr/share/icons/" + colorThemes[t] + "/apps/" + sizeBucket);
+            }
         }
-        String[] themes = new String[] ["Papirus", "Papirus-Dark", "Adwaita", "breeze", "breeze-dark", "Tela", "Colloid"];
-        for (uint64 t = 0; t < themes.length; t = t + 1) {
-            addIfExists(dirs, "/usr/share/icons/" + themes[t] + "/scalable/apps");
-            addIfExists(dirs, "/usr/share/icons/" + themes[t] + "/64x64/apps");
-            addIfExists(dirs, "/usr/share/icons/" + themes[t] + "/48x48/apps");
-            addIfExists(dirs, "/usr/share/icons/" + themes[t] + "/apps/48");
-            addIfExists(dirs, "/usr/share/icons/" + themes[t] + "/apps/64");
-        }
-        addIfExists(dirs, "/var/lib/flatpak/exports/share/icons/hicolor/scalable/apps");
-        addIfExists(dirs, "/var/lib/flatpak/exports/share/icons/hicolor/128x128/apps");
-        addIfExists(dirs, "/var/lib/flatpak/exports/share/icons/hicolor/64x64/apps");
+        addIfExists(dirs, "/var/lib/flatpak/exports/share/icons/hicolor/" + folder + "/apps");
+
+        // 3. Adwaita last (often monochrome in scalable)
+        addIfExists(dirs, "/usr/share/icons/Adwaita/" + folder + "/apps");
+        return dirs;
+    }
+
+    private static ArrayList<String> collectPixmapDirs() {
+        ArrayList<String> dirs = new ArrayList<String>();
         addIfExists(dirs, "/usr/share/pixmaps");
         return dirs;
     }

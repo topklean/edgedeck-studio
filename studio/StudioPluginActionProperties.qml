@@ -204,16 +204,24 @@ ColumnLayout {
                         font.pixelSize: 12
                         text: panel.tr("studio.appPicker.button", null, "Applications…")
                         onClicked: {
-                            const targetWid = panel.win && panel.win.selected ? panel.win.selected.wid : ""
-                            panel.win.openAppPicker({ allowApplyMeta: true, applyNameAndIcon: true }, function(app, applyMeta) {
+                            const sel = panel.win ? panel.win.selected : null
+                            const targetWid = sel ? sel.wid : ""
+                            const st = panel.win ? panel.win.store : null
+                            const cols = st && st.canvasCols > 0 ? st.canvasCols : 64
+                            const rows = st && st.canvasRows > 0 ? st.canvasRows : 18
+                            const btnW = sel && sel.w > 0 ? (sel.w * (2560 / cols)) : 120
+                            const btnH = sel && sel.h > 0 ? (sel.h * (720 / rows)) : 120
+                            const targetPx = Math.round(Math.min(btnW, btnH) * 0.65)
+                            panel.win.openAppPicker({ allowApplyMeta: true, applyNameAndIcon: true, prefer64: false, targetPx: targetPx }, function(app, applyMeta) {
                                 if (!app || !app.exec) return
                                 panel.setParam("command", String(app.exec))
                                 if (applyMeta) {
-                                    if (app.name && panel.win && panel.win.store && targetWid) {
-                                        panel.win.store.setOption(targetWid, "label", String(app.name))
+                                    if (app.name && st && targetWid) {
+                                        st.setOption(targetWid, "label", String(app.name))
                                     }
-                                    if (app.iconPath) {
-                                        panel.setPref("iconPath", String(app.iconPath))
+                                    const chosenIcon = String(app.resolvedIconPath || app.iconPath || "")
+                                    if (chosenIcon) {
+                                        panel.setPref("iconPath", chosenIcon)
                                     }
                                 }
                             })

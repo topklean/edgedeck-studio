@@ -16,6 +16,8 @@ Dialog {
     property real popupZoom: 1.0
     property bool allowApplyMeta: true
     property bool applyNameAndIcon: true
+    property bool prefer64: false
+    property int targetIconPx: 0
 
     readonly property var colors: StudioPalette.forItem(dlg)
     readonly property real uiZoom: Math.max(0.75, Math.min(2.0, Number.isFinite(popupZoom) ? popupZoom : 1.0))
@@ -68,10 +70,35 @@ Dialog {
         return out
     }
 
+    function pickBestIconPath(app, targetPx, use64) {
+        if (!app) return ""
+        const v = (app.iconVariants && typeof app.iconVariants === "object") ? app.iconVariants : ({})
+        let order
+        if (use64) {
+            order = ["64", "128", "scalable", "48", "256"]
+        } else if (targetPx > 0 && targetPx <= 56) {
+            order = ["48", "64", "scalable", "128", "256"]
+        } else if (targetPx > 0 && targetPx <= 84) {
+            order = ["64", "128", "scalable", "48", "256"]
+        } else if (targetPx > 0 && targetPx <= 156) {
+            order = ["128", "scalable", "256", "64", "48"]
+        } else {
+            order = ["scalable", "256", "128", "64", "48"]
+        }
+        for (let i = 0; i < order.length; ++i) {
+            const p = v[order[i]]
+            if (typeof p === "string" && p.length > 0) return p
+        }
+        if (use64 && app.icon64Path) return String(app.icon64Path)
+        return String(app.iconPath || app.icon64Path || "")
+    }
+
     function openPicker(options, callback) {
         const opts = (options && typeof options === "object") ? options : {}
         allowApplyMeta = opts.allowApplyMeta !== false
         applyNameAndIcon = opts.applyNameAndIcon !== false
+        prefer64 = opts.prefer64 === true
+        targetIconPx = Number.isFinite(Number(opts.targetPx)) ? Math.max(0, Math.round(Number(opts.targetPx))) : 0
         _onSelectedCallback = typeof callback === "function" ? callback : null
         selectedApp = null
         searchQuery = ""
@@ -103,8 +130,10 @@ Dialog {
     }
 
     function confirmSelection(appObj) {
-        const chosen = appObj || selectedApp
-        if (!chosen) return
+        const base = appObj || selectedApp
+        if (!base) return
+        const resolvedIcon = pickBestIconPath(base, targetIconPx, prefer64)
+        const chosen = Object.assign({}, base, { resolvedIconPath: resolvedIcon })
         const applyMeta = allowApplyMeta && applyNameAndIcon
         const cb = _onSelectedCallback
         _onSelectedCallback = null
@@ -281,12 +310,13 @@ Dialog {
                             Item {
                                 Layout.alignment: Qt.AlignHCenter
                                 width: 40; height: 40
-                                readonly property bool hasRealIcon: !!(appCell.modelData.iconPath && appCell.modelData.iconPath.length > 0)
+                                readonly property string previewIcon: String(appCell.modelData.icon64Path || appCell.modelData.iconPath || "")
+                                readonly property bool hasRealIcon: previewIcon.length > 0
 
                                 Image {
                                     anchors.fill: parent
                                     visible: parent.hasRealIcon
-                                    source: parent.hasRealIcon ? ("file://" + appCell.modelData.iconPath) : ""
+                                    source: parent.hasRealIcon ? ("file://" + parent.previewIcon) : ""
                                     sourceSize: Qt.size(80, 80)
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true
