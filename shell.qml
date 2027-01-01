@@ -796,7 +796,8 @@ ShellRoot {
             readonly property var deckStore: isPrimary ? dashboard : secondaryStores.storeFor(deckOutputName)
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             color: panel.deckStore ? panel.deckStore.theme.bg : dashboard.theme.bg
             Loader {
                 anchors.fill: parent

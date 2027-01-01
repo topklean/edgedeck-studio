@@ -1,4 +1,5 @@
 #include "QuickshellNative.h"
+#include "NativeLayerShell.h"
 
 #include <QDir>
 #include <QPixmapCache>
@@ -49,6 +50,18 @@ void QuickshellSingleton::bindWindowToScreen(QWindow *win, QObject *screenWrappe
             win->setScreen(qs);
             if (fullscreen) {
                 win->setTitle(QStringLiteral("EdgeDeck · ") + qs->name());
+                int layer = 2; // WlrLayer.Top
+                int kbFocus = 0; // WlrKeyboardFocus.None (never steal compositor focus from primary display)
+                QString ns = QStringLiteral("edgedeck-deck");
+                if (auto *attached = win->findChild<NativeWlrLayershellAttached *>(QString(), Qt::FindDirectChildrenOnly)) {
+                    layer = attached->layer();
+                    kbFocus = attached->keyboardFocus();
+                    if (!attached->ns().isEmpty()) ns = attached->ns();
+                }
+                if (NativeLayerShell::attachFullscreenDeckWindow(win, qs, layer, kbFocus, -1, ns)) {
+                    win->show();
+                    return;
+                }
                 win->setGeometry(qs->geometry());
                 win->showFullScreen();
                 return;
