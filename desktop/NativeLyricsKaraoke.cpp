@@ -331,6 +331,7 @@ static sqlite3 *openLyricsDb(const QString &cacheRoot) {
         return nullptr;
     }
     sqlite3_busy_timeout(conn, 4000);
+    sqlite3_exec(conn, "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL;", nullptr, nullptr, nullptr);
     sqlite3_exec(conn,
         "CREATE TABLE IF NOT EXISTS track_lyrics ("
         "  path TEXT PRIMARY KEY,"
@@ -454,6 +455,29 @@ static QByteArray curlGet(const QUrl &url) {
     return p.readAllStandardOutput();
 }
 
+static QString cleanSearchMeta(const QString &raw) {
+    QString s = raw.trimmed();
+    if (s.isEmpty()) return s;
+    // Strip leading track numbers like "01 - " or "01. "
+    static const QRegularExpression reLeading(QStringLiteral("^\\d{1,3}\\s*[-._]\\s*"));
+    s.remove(reLeading);
+    // Strip trailing/inline noise annotations: (Remastered ...), [Deluxe ...], (feat. ...), (Live ...), etc.
+    static const QRegularExpression reNoise(
+        QStringLiteral("\\s*[\\(\\[]\\s*(?:remaster(?:ed)?|deluxe|bonus|explicit|clean|radio\\s*edit|single\\s*version|album\\s*version|extended|original\\s*mix|live|acoustic|mono|stereo|anniversary|edition|feat\\.?|ft\\.?|featuring)[^\\)\\]]*[\\)\\]]"),
+        QRegularExpression::CaseInsensitiveOption
+    );
+    s.remove(reNoise);
+    // Also strip trailing " - Remastered 2011" / " - Live" / " - Radio Edit"
+    static const QRegularExpression reDashNoise(
+        QStringLiteral("\\s+-\\s+(?:\\d{4}\\s+)?(?:remaster(?:ed)?|deluxe|live|acoustic|radio\\s*edit|single\\s*version|mono|stereo).*$"),
+        QRegularExpression::CaseInsensitiveOption
+    );
+    s.remove(reDashNoise);
+    static const QRegularExpression reSpaces(QStringLiteral("\\s+"));
+    s.replace(reSpaces, QStringLiteral(" "));
+    return s.trimmed();
+}
+
 static bool fetchLrclib(const QString &artist, const QString &title, const QString &album, int durationSec,
                         QString &outSynced, QString &outPlain) {
     if (title.trimmed().isEmpty()) return false;
@@ -466,13 +490,13 @@ static bool fetchLrclib(const QString &artist, const QString &title, const QStri
         return true;
     };
 
-    // 1. Exact endpoint /api/get
-    if (!artist.trimmed().isEmpty()) {
+    auto tryGet = [&](const QString &a, const QString &t, const QString &al) -> bool {
+        if (a.isEmpty() || t.isEmpty()) return false;
         QUrl url(QStringLiteral("https://lrclib.net/api/get"));
         QUrlQuery q;
-        q.addQueryItem(QStringLiteral("artist_name"), artist.trimmed());
-        q.addQueryItem(QStringLiteral("track_name"), title.trimmed());
-        if (!album.trimmed().isEmpty()) q.addQueryItem(QStringLiteral("album_name"), album.trimmed());
+        q.addQueryItem(QStringLiteral("artist_name"), a);
+        q.addQueryItem(QStringLiteral("track_name"), t);
+        if (!al.isEmpty()) q.addQueryItem(QStringLiteral("album_name"), al);
         if (durationSec > 0) q.addQueryItem(QStringLiteral("duration"), QString::number(durationSec));
         url.setQuery(q);
         const QByteArray raw = curlGet(url);
@@ -480,33 +504,65 @@ static bool fetchLrclib(const QString &artist, const QString &title, const QStri
             const QJsonDocument doc = QJsonDocument::fromJson(raw);
             if (doc.isObject() && tryExtract(doc.object())) return true;
         }
+        return false;
+    };
+
+    const QString rawArtist = artist.trimmed();
+    const QString rawTitle = title.trimmed();
+    const QString rawAlbum = album.trimmed();
+    const QString cleanArtist = cleanSearchMeta(rawArtist);
+    const QString cleanTitle = cleanSearchMeta(rawTitle);
+    const QString cleanAlbum = cleanSearchMeta(rawAlbum);
+
+    // 1. Exact endpoint /api/get (raw tags)
+    if (tryGet(rawArtist, rawTitle, rawAlbum)) return true;
+
+    // 2. Cleaned endpoint /api/get (stripped Remastered / Deluxe / feat. noise)
+    if ((cleanArtist != rawArtist || cleanTitle != rawTitle || cleanAlbum != rawAlbum)
+        && tryGet(cleanArtist, cleanTitle, cleanAlbum)) {
+        return true;
     }
 
-    // 2. Fuzzy search fallback /api/search
-    QUrl searchUrl(QStringLiteral("https://lrclib.net/api/search"));
-    QUrlQuery sq;
-    sq.addQueryItem(QStringLiteral("q"), (artist.trimmed() + QStringLiteral(" ") + title.trimmed()).trimmed());
-    searchUrl.setQuery(sq);
-    const QByteArray sraw = curlGet(searchUrl);
-    if (!sraw.isEmpty()) {
+    // 3. Fuzzy search /api/search with cleaned query + Qt6 double duration scoring
+    auto trySearch = [&](const QUrlQuery &sq) -> bool {
+        QUrl searchUrl(QStringLiteral("https://lrclib.net/api/search"));
+        searchUrl.setQuery(sq);
+        const QByteArray sraw = curlGet(searchUrl);
+        if (sraw.isEmpty()) return false;
         const QJsonDocument doc = QJsonDocument::fromJson(sraw);
-        if (doc.isArray()) {
-            const QJsonArray arr = doc.array();
-            // Prefer synced result with closest duration
-            int bestIdx = -1;
-            int bestScore = -1000000;
-            for (int i = 0; i < arr.size(); ++i) {
-                const QJsonObject item = arr[i].toObject();
-                const bool hasSynced = !item.value(QStringLiteral("syncedLyrics")).toString().trimmed().isEmpty();
-                const bool hasPlain = !item.value(QStringLiteral("plainLyrics")).toString().trimmed().isEmpty();
-                if (!hasSynced && !hasPlain) continue;
-                int score = hasSynced ? 1000 : 100;
-                const int d = item.value(QStringLiteral("duration")).toInt(0);
-                if (durationSec > 0 && d > 0) score -= std::abs(d - durationSec) * 10;
-                if (score > bestScore) { bestScore = score; bestIdx = i; }
-            }
-            if (bestIdx >= 0 && tryExtract(arr[bestIdx].toObject())) return true;
+        if (!doc.isArray()) return false;
+        const QJsonArray arr = doc.array();
+        int bestIdx = -1;
+        int bestScore = -1000000;
+        const QString lowArtist = cleanArtist.toLower();
+        const QString lowTitle = cleanTitle.toLower();
+        for (int i = 0; i < arr.size(); ++i) {
+            const QJsonObject item = arr[i].toObject();
+            const bool hasSynced = !item.value(QStringLiteral("syncedLyrics")).toString().trimmed().isEmpty();
+            const bool hasPlain = !item.value(QStringLiteral("plainLyrics")).toString().trimmed().isEmpty();
+            if (!hasSynced && !hasPlain) continue;
+            int score = hasSynced ? 1200 : 120;
+            const int d = qRound(item.value(QStringLiteral("duration")).toDouble(0.0));
+            if (durationSec > 0 && d > 0) score -= std::abs(d - durationSec) * 12;
+            const QString itemArtist = item.value(QStringLiteral("artistName")).toString().toLower();
+            const QString itemTitle = item.value(QStringLiteral("trackName")).toString().toLower();
+            if (!lowArtist.isEmpty() && (itemArtist.contains(lowArtist) || lowArtist.contains(itemArtist))) score += 250;
+            if (!lowTitle.isEmpty() && (itemTitle.contains(lowTitle) || lowTitle.contains(itemTitle))) score += 250;
+            if (score > bestScore) { bestScore = score; bestIdx = i; }
         }
+        return bestIdx >= 0 && tryExtract(arr[bestIdx].toObject());
+    };
+
+    {
+        QUrlQuery sq;
+        sq.addQueryItem(QStringLiteral("q"), (cleanArtist + QStringLiteral(" ") + cleanTitle).trimmed());
+        if (trySearch(sq)) return true;
+    }
+    if (!cleanTitle.isEmpty()) {
+        QUrlQuery sq2;
+        sq2.addQueryItem(QStringLiteral("track_name"), cleanTitle);
+        if (!cleanArtist.isEmpty()) sq2.addQueryItem(QStringLiteral("artist_name"), cleanArtist);
+        if (trySearch(sq2)) return true;
     }
     return false;
 }
@@ -634,6 +690,7 @@ static QVariantMap prepareVocalCut(const QString &audioPath, const QString &requ
 
 bool isLyricsOrKaraokeCommand(const QString &cmd) {
     return cmd == QStringLiteral("get-lyrics")
+        || cmd == QStringLiteral("fetch-album-lyrics")
         || cmd == QStringLiteral("set-lyrics")
         || cmd == QStringLiteral("import-lyrics-file")
         || cmd == QStringLiteral("set-lyrics-offset")
@@ -675,6 +732,78 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
         const QString trackPath = map.value(QStringLiteral("path")).toString().trimmed();
         const QString engine = map.value(QStringLiteral("engine")).toString().trimmed();
         return prepareVocalCut(trackPath, engine, cacheRoot);
+    }
+
+    if (cmd == QStringLiteral("fetch-album-lyrics")) {
+        const QVariantList tracks = map.value(QStringLiteral("tracks")).toList();
+        int total = 0;
+        int cachedCount = 0;
+        int syncedCount = 0;
+        int plainCount = 0;
+        int missingCount = 0;
+        for (const QVariant &tv : tracks) {
+            const QVariantMap tm = tv.toMap();
+            const QString tp = tm.value(QStringLiteral("path")).toString().trimmed();
+            if (tp.isEmpty()) continue;
+            total++;
+            int savedOff = 0;
+#ifdef EDGEDECK_HAS_SQLITE3
+            QVariantMap existing;
+            if (dbGetLyrics(cacheRoot, tp, existing)) {
+                savedOff = existing.value(QStringLiteral("offsetMs")).toInt();
+                const QString exSrc = existing.value(QStringLiteral("source")).toString();
+                if (!existing.value(QStringLiteral("syncedLrc")).toString().isEmpty()
+                    || exSrc == QStringLiteral("manual")
+                    || exSrc == QStringLiteral("imported")) {
+                    cachedCount++;
+                    continue;
+                }
+            }
+#endif
+            const QString lrc = readSidecarLrc(tp);
+            if (!lrc.trimmed().isEmpty() && looksLikeSyncedLrc(lrc)) {
+#ifdef EDGEDECK_HAS_SQLITE3
+                dbUpsertLyrics(cacheRoot, tp, lrc, QString(), QStringLiteral("lrc-file"), savedOff);
+#endif
+                syncedCount++;
+                continue;
+            }
+            const QString emb = readEmbeddedAudioLyrics(tp);
+            if (!emb.trimmed().isEmpty() && looksLikeSyncedLrc(emb)) {
+#ifdef EDGEDECK_HAS_SQLITE3
+                dbUpsertLyrics(cacheRoot, tp, emb, QString(), QStringLiteral("embedded-tag"), savedOff);
+#endif
+                syncedCount++;
+                continue;
+            }
+            QString sOut, pOut;
+            const QString artist = tm.value(QStringLiteral("artist")).toString();
+            const QString title = tm.value(QStringLiteral("title")).toString();
+            const QString album = tm.value(QStringLiteral("album")).toString();
+            const int durSec = qRound(tm.value(QStringLiteral("durationSec")).toDouble());
+            if (fetchLrclib(artist, title, album, durSec, sOut, pOut)) {
+#ifdef EDGEDECK_HAS_SQLITE3
+                dbUpsertLyrics(cacheRoot, tp, sOut, pOut, QStringLiteral("lrclib"), savedOff);
+#endif
+                if (!sOut.isEmpty()) syncedCount++;
+                else plainCount++;
+            } else if (!emb.trimmed().isEmpty()) {
+#ifdef EDGEDECK_HAS_SQLITE3
+                dbUpsertLyrics(cacheRoot, tp, QString(), emb, QStringLiteral("embedded-tag"), savedOff);
+#endif
+                plainCount++;
+            } else {
+                missingCount++;
+            }
+        }
+        return QVariantMap{
+            {QStringLiteral("ok"), true},
+            {QStringLiteral("total"), total},
+            {QStringLiteral("cached"), cachedCount},
+            {QStringLiteral("synced"), syncedCount},
+            {QStringLiteral("plain"), plainCount},
+            {QStringLiteral("missing"), missingCount}
+        };
     }
 
     const QString trackPath = map.value(QStringLiteral("path")).toString().trimmed();
@@ -750,8 +879,26 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
         QVariantMap cached;
         if (dbGetLyrics(cacheRoot, trackPath, cached)) {
             savedOffset = cached.value(QStringLiteral("offsetMs")).toInt();
-            const bool hasBody = !cached.value(QStringLiteral("syncedLrc")).toString().isEmpty()
-                              || !cached.value(QStringLiteral("plainText")).toString().isEmpty();
+            const QString cSynced = cached.value(QStringLiteral("syncedLrc")).toString();
+            const QString cPlain = cached.value(QStringLiteral("plainText")).toString();
+            const QString cSrc = cached.value(QStringLiteral("source")).toString();
+            const bool hasBody = !cSynced.isEmpty() || !cPlain.isEmpty();
+            // If cached entry is unsynced (and not user manual/imported) and online is allowed, try upgrading to synced.
+            if (cSynced.isEmpty() && !cPlain.isEmpty() && allowOnline && !forceOnline
+                && cSrc != QStringLiteral("manual") && cSrc != QStringLiteral("imported")) {
+                QString onlineSynced, onlinePlain;
+                if (fetchLrclib(artist, title, album, durationSec, onlineSynced, onlinePlain) && !onlineSynced.isEmpty()) {
+                    dbUpsertLyrics(cacheRoot, trackPath, onlineSynced, onlinePlain.isEmpty() ? cPlain : onlinePlain, QStringLiteral("lrclib"), savedOffset);
+                    return QVariantMap{
+                        {QStringLiteral("ok"), true},
+                        {QStringLiteral("path"), trackPath},
+                        {QStringLiteral("syncedLrc"), onlineSynced},
+                        {QStringLiteral("plainText"), onlinePlain.isEmpty() ? cPlain : onlinePlain},
+                        {QStringLiteral("source"), QStringLiteral("lrclib")},
+                        {QStringLiteral("offsetMs"), savedOffset}
+                    };
+                }
+            }
             if (hasBody && !forceOnline) {
                 cached.insert(QStringLiteral("ok"), true);
                 cached.insert(QStringLiteral("path"), trackPath);

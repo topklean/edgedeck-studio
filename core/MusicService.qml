@@ -211,6 +211,7 @@ Item {
     property bool lyricsOnlineEnabled: false   // opt-in LRCLIB lookup
     property string karaokeAudioEngine: "dsp"  // "dsp" (ffmpeg) | "demucs" (AI)
     property bool lyricsLoading: false
+    property bool lyricsAlbumFetching: false
     property string lyricsTrackPath: ""
     property string lyricsSource: ""
     property string lyricsSyncedRaw: ""
@@ -2378,7 +2379,7 @@ Item {
     }
 
     function cycleLyricsMode() {
-        const next = lyricsMode === "off" ? "panel" : (lyricsMode === "panel" ? "karaoke" : "off")
+        const next = lyricsMode === "off" ? "karaoke" : (lyricsMode === "karaoke" ? "panel" : "off")
         setLyricsMode(next)
     }
 
@@ -2413,6 +2414,55 @@ Item {
                 } else {
                     svc.showFeedback(svc.tr("music.lyrics.notFoundOnline", null, "Aucune parole trouvée sur LRCLIB"))
                 }
+            }
+        })
+    }
+
+    function fetchAlbumLyrics() {
+        const trk = currentTrack
+        if (!trk || !trk.path || lyricsAlbumFetching) return
+        const targetAlbum = String(trk.album || "").trim().toLowerCase()
+        const targetArtist = String(trk.albumArtist || trk.artist || "").trim().toLowerCase()
+        const pool = []
+        const seen = {}
+        function addCandidate(t) {
+            if (!t || !t.path) return
+            const p = String(t.path)
+            if (seen[p]) return
+            const al = String(t.album || "").trim().toLowerCase()
+            const ar = String(t.albumArtist || t.artist || "").trim().toLowerCase()
+            if (targetAlbum && al !== targetAlbum) return
+            if (!targetAlbum && p !== String(trk.path)) return
+            if (targetArtist && ar && ar !== targetArtist && al !== targetAlbum) return
+            seen[p] = true
+            pool.push({
+                path: p,
+                artist: String(t.artist || ""),
+                title: String(t.title || ""),
+                album: String(t.album || ""),
+                durationSec: t.duration > 0 ? Math.round(t.duration) : 0
+            })
+        }
+        addCandidate(trk)
+        const sources = [queue, tracks]
+        for (let s = 0; s < sources.length; ++s) {
+            const arr = sources[s]
+            if (!Array.isArray(arr)) continue
+            for (let i = 0; i < arr.length; ++i) addCandidate(arr[i])
+        }
+        if (pool.length === 0) return
+        lyricsAlbumFetching = true
+        showFeedback(tr("music.lyrics.albumFetching", { count: pool.length }, "Téléchargement des paroles de l'album…"))
+        backendClient.callLatest("lyrics-album", "fetch-album-lyrics", [], { tracks: pool }, function(data) {
+            svc.lyricsAlbumFetching = false
+            if (data && data.ok) {
+                const found = Number(data.synced || 0) + Number(data.plain || 0) + Number(data.cached || 0)
+                const total = Number(data.total || pool.length)
+                svc.showFeedback(svc.tr("music.lyrics.albumFetched", { found: found, total: total }, "Paroles sauvegardées : " + found + "/" + total))
+                svc.lyricsTrackPath = ""
+                svc.loadLyricsForCurrentTrack(false)
+            } else {
+                svc.showFeedback(svc.tr("music.lyrics.albumFetchError", null, "Impossible de télécharger les paroles de l'album"))
             }
         })
     }

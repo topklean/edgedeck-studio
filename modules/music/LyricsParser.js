@@ -220,7 +220,21 @@ function wordStateAt(line, posMs, offsetMs) {
     return { activeWordIndex: idx, wordProgress: prog }
 }
 
-function renderKaraokeLineHtml(line, posMs, offsetMs, sungColor, currentColor, upcomingColor) {
+function toCssColor(col, fallback) {
+    const s = String(col || fallback || "#ffffff").trim()
+    // Convert Qt QML #AARRGGBB 8-digit hex into standard CSS rgba(r,g,b,a) understood by Qt RichText
+    const m = /^#([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$/.exec(s)
+    if (m) {
+        const a = (parseInt(m[1], 16) / 255).toFixed(3)
+        const r = parseInt(m[2], 16)
+        const g = parseInt(m[3], 16)
+        const b = parseInt(m[4], 16)
+        return "rgba(" + r + "," + g + "," + b + "," + a + ")"
+    }
+    return s
+}
+
+function renderKaraokeLineHtml(line, posMs, offsetMs, sungColor, currentColor, upcomingColor, currentBgColor) {
     if (!line || !line.text) return ""
     const words = Array.isArray(line.words) && line.words.length > 0
         ? line.words
@@ -228,9 +242,10 @@ function renderKaraokeLineHtml(line, posMs, offsetMs, sungColor, currentColor, u
     if (words.length === 0) return escapeHtml(line.text)
 
     const eff = (Number.isFinite(posMs) ? posMs : 0) + (Number.isFinite(offsetMs) ? offsetMs : 0)
-    const cSung = String(sungColor || "#63e6e2")
-    const cCur = String(currentColor || "#ffffff")
-    const cUp = String(upcomingColor || "#9baec8")
+    const cSung = toCssColor(sungColor, "#63e6e2")
+    const cCur = toCssColor(currentColor, "#ffffff")
+    const cUp = toCssColor(upcomingColor, "rgba(180,196,218,0.36)")
+    const cBg = toCssColor(currentBgColor, "rgba(99,230,226,0.28)")
 
     let activeIdx = -1
     for (let i = 0; i < words.length; ++i) {
@@ -251,11 +266,11 @@ function renderKaraokeLineHtml(line, posMs, offsetMs, sungColor, currentColor, u
             continue
         }
         if (i < activeIdx) {
-            html += '<span style="color:' + cSung + ';">' + esc + '</span>'
+            html += '<span style="color:' + cSung + ';font-weight:700;">' + esc + '</span>'
         } else if (i === activeIdx) {
-            html += '<span style="color:' + cCur + ';text-decoration:underline;">' + esc + '</span>'
+            html += '<span style="color:' + cCur + ';background-color:' + cBg + ';font-weight:800;">&nbsp;' + esc + '&nbsp;</span>'
         } else {
-            html += '<span style="color:' + cUp + ';">' + esc + '</span>'
+            html += '<span style="color:' + cUp + ';font-weight:500;">' + esc + '</span>'
         }
     }
     return html

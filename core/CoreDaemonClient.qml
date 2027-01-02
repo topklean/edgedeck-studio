@@ -14,6 +14,8 @@ Item {
     readonly property string pluginsDir: Quickshell.shellDir + "/core/edgedeck-core/plugins"
     readonly property string cacheDir: Quickshell.shellDir + "/.cache/edgedeck-core-plugins"
     property int listenPort: 47620
+    property int boundPort: 47620
+    property string httpBase: "http://127.0.0.1:47620"
 
     property bool ready: false
     property bool running: daemonProc.running
@@ -101,6 +103,11 @@ Item {
         if (msg.event) {
             const ev = String(msg.event)
             if (ev === "core.ready") {
+                const pNum = Number(msg.port)
+                if (Number.isFinite(pNum) && pNum > 0) boundPort = Math.round(pNum)
+                httpBase = (typeof msg.httpBase === "string" && msg.httpBase.length > 0)
+                    ? msg.httpBase
+                    : ("http://127.0.0.1:" + boundPort)
                 ready = true
                 wsUrl = String(msg.wsUrl || "")
                 pluginsLoaded = Number(msg.pluginsLoaded) || 0
@@ -140,7 +147,11 @@ Item {
         ]
         stdinEnabled: true
         onRunningChanged: {
-            if (!running) client.ready = false
+            if (!running) {
+                if (client.ready) console.warn("[EdgeDeck Core] edgedeck-core stopped:", client.lastError)
+                else if (client.lastError) console.warn("[EdgeDeck Core] edgedeck-core failed to start:", client.lastError)
+                client.ready = false
+            }
         }
         stdout: SplitParser {
             onRead: line => client._handleLine(line)

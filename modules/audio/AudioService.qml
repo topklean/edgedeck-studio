@@ -7,8 +7,22 @@ import "../../core/Audio.js" as AudioLogic
 // Track candidates before filtering: stream metadata is available once bound.
 Scope {
     id: audioService
+    property var coreDaemon: null
     property alias peakBroker: peaks
     AudioPeakBroker { id: peaks }
+    function _syncPipewireBase() {
+        if (!coreDaemon || !coreDaemon.httpBase) return
+        if (typeof Pipewire.apiBase === "string") {
+            if (Pipewire.apiBase !== coreDaemon.httpBase) Pipewire.apiBase = coreDaemon.httpBase
+            if (typeof Pipewire.refresh === "function") Pipewire.refresh()
+        }
+    }
+    Connections {
+        target: audioService.coreDaemon
+        ignoreUnknownSignals: true
+        function onDaemonReady() { audioService._syncPipewireBase() }
+        function onHttpBaseChanged() { audioService._syncPipewireBase() }
+    }
     readonly property var trackedAudioNodes: {
         let a=[];for(let n of Pipewire.nodes.values)if(n && n.audio!==null && n.audio!==undefined)a.push(n)
         return a

@@ -424,7 +424,7 @@ ShellRoot {
         return ""
     }
     // Compatibility facade: consumers keep the same node objects and key function.
-    Audio.AudioService { id: audioService }
+    Audio.AudioService { id: audioService; coreDaemon: coreDaemonClient }
     property alias audioNodes: audioService.audioNodes
     property alias audioPeakBroker: audioService.peakBroker
     Audio.AudioRoutingService {

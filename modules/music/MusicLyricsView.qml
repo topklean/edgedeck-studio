@@ -73,6 +73,11 @@ Item {
     readonly property real activeProgress: (parsed.synced && activeIndex >= 0)
         ? LyricsParser.lineProgress(parsed.lines, activeIndex, smoothPosMs, effectiveOffsetMs, host.durationMs)
         : 0
+    readonly property string upcomingCssColor: "rgba(" + Math.round(host.textCol.r * 255) + "," + Math.round(host.textCol.g * 255) + "," + Math.round(host.textCol.b * 255) + ",0.36)"
+    readonly property string activeWordBgCssColor: "rgba(" + Math.round(host.accentCol.r * 255) + "," + Math.round(host.accentCol.g * 255) + "," + Math.round(host.accentCol.b * 255) + ",0.34)"
+    readonly property int plainEstimatedIndex: (!parsed.synced && parsed.plainLines && parsed.plainLines.length > 0)
+        ? Math.max(0, Math.min(parsed.plainLines.length - 1, Math.floor(host.progressRatio * parsed.plainLines.length)))
+        : -1
 
     onActiveIndexChanged: syncScrollToActive(false)
     onParsedChanged: Qt.callLater(function() { lyricsRoot.syncScrollToActive(true) })
@@ -110,7 +115,7 @@ Item {
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
-            opacity: (!lyricsRoot.parsed.hasLyrics || lyricsRoot.editDrawerOpen || host.chromeActive) ? 1.0 : 0.25
+            opacity: (!lyricsRoot.parsed.hasLyrics || lyricsRoot.editDrawerOpen || host.chromeActive) ? 1.0 : 0.72
             Behavior on opacity { NumberAnimation { duration: 200 } }
 
             // Source pill
@@ -243,7 +248,7 @@ Item {
 
             Item { Layout.fillWidth: true }
 
-            // Online LRCLIB fetch button
+            // Online LRCLIB fetch button (current track)
             Rectangle {
                 visible: !host.preview && !!host.currentTrack
                 implicitWidth: onlineTxt.implicitWidth + 14; implicitHeight: 24; radius: 12
@@ -260,6 +265,32 @@ Item {
                     enabled: !host.lyricsLoading
                     cursorShape: Qt.PointingHandCursor
                     onClicked: { host.wakeChrome(); host.fetchLyricsOnline() }
+                }
+            }
+
+            // Batch album lyrics download button (saves entire album to music-lyrics.sqlite)
+            Rectangle {
+                visible: !host.preview && !!host.currentTrack
+                implicitWidth: albumFetchTxt.implicitWidth + 14; implicitHeight: 24; radius: 12
+                color: host.lyricsAlbumFetching
+                    ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.28)
+                    : Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.72)
+                border.width: 1
+                border.color: host.lyricsAlbumFetching ? host.theme.accent : Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.45)
+                Text {
+                    id: albumFetchTxt
+                    anchors.centerIn: parent
+                    text: host.lyricsAlbumFetching
+                        ? host.tr("music.lyrics.albumBtnLoading", null, "Album…")
+                        : host.tr("music.lyrics.albumBtn", null, "Album")
+                    color: host.lyricsAlbumFetching ? host.theme.accent : host.theme.text
+                    font.pixelSize: 10; font.bold: true; textFormat: Text.PlainText
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: !host.lyricsAlbumFetching
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: { host.wakeChrome(); host.fetchAlbumLyrics() }
                 }
             }
 
@@ -484,7 +515,7 @@ Item {
                     readonly property bool isCurrent: index === lyricsRoot.activeIndex
                     readonly property bool isPast: lyricsRoot.activeIndex >= 0 && index < lyricsRoot.activeIndex
                     readonly property bool isEmptyBeat: !modelData.text || modelData.text.length === 0
-                    readonly property int baseFontPx: lyricsRoot.karaokeMode ? (isCurrent ? 28 : 19) : (isCurrent ? 19 : 14)
+                    readonly property int baseFontPx: lyricsRoot.karaokeMode ? (isCurrent ? 30 : 19) : (isCurrent ? 20 : 14)
                     readonly property string activeWordHtml: isCurrent && !isEmptyBeat
                         ? LyricsParser.renderKaraokeLineHtml(
                             modelData,
@@ -492,10 +523,11 @@ Item {
                             lyricsRoot.effectiveOffsetMs,
                             host.theme.accent,
                             host.theme.text,
-                            Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.40)
+                            lyricsRoot.upcomingCssColor,
+                            lyricsRoot.activeWordBgCssColor
                         )
                         : ""
-                    implicitHeight: isEmptyBeat ? 14 : (lineTextItem.implicitHeight + (lyricsRoot.karaokeMode ? 12 : 8))
+                    implicitHeight: isEmptyBeat ? 16 : (lineTextItem.implicitHeight + (lyricsRoot.karaokeMode ? 20 : 12))
                     height: implicitHeight
 
                     // Subtle instrumental beat dots for empty timed lines
@@ -504,18 +536,30 @@ Item {
                         anchors.centerIn: parent
                         text: "•  •  •"
                         color: host.theme.accent
-                        font.pixelSize: lyricsRoot.karaokeMode ? 18 : 14
-                        opacity: 0.78
+                        font.pixelSize: lyricsRoot.karaokeMode ? 20 : 14
+                        opacity: 0.85
                     }
 
-                    // Active line subtle glow pill behind current lyric
+                    // Active line karaoke stage card + smooth 60 Hz bottom sweep bar
                     Rectangle {
                         visible: lineRow.isCurrent && !lineRow.isEmptyBeat
                         anchors.fill: parent
-                        anchors.leftMargin: lyricsRoot.karaokeMode ? 8 : 0
-                        anchors.rightMargin: lyricsRoot.karaokeMode ? 8 : 0
-                        radius: 10
-                        color: Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.10)
+                        anchors.leftMargin: lyricsRoot.karaokeMode ? 6 : 0
+                        anchors.rightMargin: lyricsRoot.karaokeMode ? 6 : 0
+                        radius: 12
+                        color: Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, lyricsRoot.karaokeMode ? 0.16 : 0.12)
+                        border.width: 1
+                        border.color: Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.42)
+                        clip: true
+
+                        Rectangle {
+                            anchors.left: parent.left
+                            anchors.bottom: parent.bottom
+                            height: lyricsRoot.karaokeMode ? 3 : 2
+                            width: Math.round(parent.width * lyricsRoot.activeProgress)
+                            color: host.theme.accent
+                            opacity: 0.92
+                        }
                     }
 
                     // Word-by-word RichText when active (works across wrapped multi-line lyrics!), PlainText otherwise
@@ -575,16 +619,32 @@ Item {
                     spacing: lyricsRoot.karaokeMode ? 10 : 6
                     Repeater {
                         model: lyricsRoot.parsed.plainLines
-                        Text {
+                        Rectangle {
+                            required property int index
                             required property string modelData
+                            readonly property bool isEstActive: index === lyricsRoot.plainEstimatedIndex && modelData.trim().length > 0
                             Layout.fillWidth: true
-                            text: modelData.length > 0 ? modelData : " "
-                            horizontalAlignment: lyricsRoot.karaokeMode ? Text.AlignHCenter : Text.AlignLeft
-                            wrapMode: Text.WordWrap
-                            font.pixelSize: lyricsRoot.karaokeMode ? 19 : 14
-                            color: host.theme.text
-                            opacity: 0.90
-                            textFormat: Text.PlainText
+                            implicitHeight: plainTxt.implicitHeight + (isEstActive ? 12 : 4)
+                            radius: 10
+                            color: isEstActive ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.14) : "transparent"
+                            border.width: isEstActive ? 1 : 0
+                            border.color: Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.35)
+                            Text {
+                                id: plainTxt
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.length > 0 ? modelData : " "
+                                horizontalAlignment: lyricsRoot.karaokeMode ? Text.AlignHCenter : Text.AlignLeft
+                                wrapMode: Text.WordWrap
+                                font.pixelSize: lyricsRoot.karaokeMode ? (parent.isEstActive ? 24 : 18) : (parent.isEstActive ? 17 : 14)
+                                font.bold: parent.isEstActive
+                                color: parent.isEstActive ? host.theme.accent : host.theme.text
+                                opacity: parent.isEstActive ? 1.0 : 0.68
+                                textFormat: Text.PlainText
+                            }
                         }
                     }
                 }

@@ -80,7 +80,7 @@ eq(parser.formatOffset(-1200), '−1.2 s');
 ok(res.lines[1].words.length >= 3, 'standard LRC line auto-generates estimated word timings');
 const html = parser.renderKaraokeLineHtml({ timeMs: 10000, endMs: 14000, text: 'Rock & <Roll> tonight' }, 11000, 0, '#63e6e2', '#ffffff', '#888888');
 ok(html.includes('&amp;') && html.includes('&lt;Roll&gt;'), 'HTML special characters safely escaped');
-ok(html.includes('text-decoration:underline'), 'active word underlined & highlighted');
+ok(html.includes('background-color:') && html.includes('font-weight:800'), 'active word highlighted with bold pill background');
 ok(html.includes('#63e6e2') && html.includes('#888888'), 'sung and upcoming words distinctly styled');
 
 // 8. M04 contract rules & defaults for Lyrics + Karaoke
@@ -111,4 +111,19 @@ ok(read('studio/StudioMusicPlayerProperties.qml').includes('studio.music.lyricsF
 const nativeLibCpp = read('desktop/NativeMusicLibrary.cpp');
 ok(nativeLibCpp.includes('qMetaTypeId<QJSValue>()') && nativeLibCpp.includes('safePayload'), 'NativeMusicLibrary::dispatchAsync detaches QJSValue on QML thread before QThread::create');
 
-console.log('LyricsParser, M04 prefs & Lots 1+2+3 wiring: ' + count + ' assertions PASS');
+// 10. Lots A+B+C regressions: CSS rgba conversion, WAL/album batch, FD_CLOEXEC, PR_SET_PDEATHSIG, ephemeral port
+eq(parser.toCssColor('#66ffffff'), 'rgba(255,255,255,0.400)', 'toCssColor converts QML #AARRGGBB to valid CSS rgba()');
+eq(parser.toCssColor('#63e6e2'), '#63e6e2', 'toCssColor preserves #RRGGBB');
+const kHtml = parser.renderKaraokeLineHtml({ text: 'Hello bright world', timeMs: 0, endMs: 3000, words: [] }, 1200, 0, '#63e6e2', '#ffffff', '#66ffffff', 'rgba(99,230,226,0.34)');
+ok(kHtml.includes('background-color:rgba(99,230,226,0.34)'), 'renderKaraokeLineHtml highlights active word background');
+ok(kHtml.includes('rgba(255,255,255,0.400)') && !kHtml.includes('#66ffffff'), 'renderKaraokeLineHtml never emits invalid #AARRGGBB');
+ok(cpp.includes('PRAGMA journal_mode=WAL'), 'NativeLyricsKaraoke enables SQLite WAL durability');
+ok(cpp.includes('cleanSearchMeta') && cpp.includes('toDouble(0.0)'), 'NativeLyricsKaraoke cleans tags and parses double duration');
+ok(cpp.includes('fetch-album-lyrics'), 'NativeLyricsKaraoke supports batch album lyrics download');
+ok(read('desktop/QuickshellNative.cpp').includes('PR_SET_PDEATHSIG'), 'QuickshellNative sets PR_SET_PDEATHSIG on child processes');
+const sdTenor = read('core/edgedeck-core/src/StreamDeckModule.tenor');
+ok(sdTenor.includes('spawnDetached') && sdTenor.includes('/proc/$$/fd/*') && sdTenor.includes('findWtypeBin'), 'StreamDeckModule closes inherited FDs > 2 and supports wtype Wayland');
+const coreTenor = read('core/edgedeck-core/src/EdgeDeckCore.tenor');
+ok(coreTenor.includes('server.setPort(0)') && coreTenor.includes('"httpBase"'), 'EdgeDeckCore falls back to ephemeral port and emits httpBase');
+
+console.log('LyricsParser, M04 prefs & Lots 1+2+3 + A/B/C wiring: ' + count + ' assertions PASS');

@@ -182,6 +182,50 @@ public final class StreamDeckModule {
         }
     }
 
+    private static void spawnDetached(String[] argv, String platform) throws Exception {
+        if (platform.equals("linux")) {
+            // Close all inherited FDs > 2 (notably edgedeck-core's TCP server socket) before exec,
+            // so launched GUI apps (pavucontrol, browsers, etc.) can never hold port 47620 open.
+            String[] wrapped = new String[argv.length + 4];
+            wrapped[0] = "sh";
+            wrapped[1] = "-c";
+            wrapped[2] = "for fd in /proc/$$/fd/*; do n=${fd##*/}; case \"$n\" in 0|1|2) ;; *) eval \"exec ${n}>&-\" 2>/dev/null || true ;; esac; done; exec \"$@\"";
+            wrapped[3] = "_";
+            for (uint64 i = 0; i < argv.length; i = i + 1) {
+                wrapped[i + 4] = argv[i];
+            }
+            new ProcessBuilder(wrapped).start();
+        } else {
+            new ProcessBuilder(argv).start();
+        }
+    }
+
+    private static String findWtypeBin() {
+        if (Files.exists(Path.of("/usr/bin/wtype"))) {
+            return "/usr/bin/wtype";
+        }
+        if (Files.exists(Path.of("/usr/local/bin/wtype"))) {
+            return "/usr/local/bin/wtype";
+        }
+        return "";
+    }
+
+    private static String mapWtypeMod(String low) {
+        if (low.equals("ctrl") or low.equals("control")) {
+            return "ctrl";
+        }
+        if (low.equals("shift")) {
+            return "shift";
+        }
+        if (low.equals("alt")) {
+            return "alt";
+        }
+        if (low.equals("super") or low.equals("meta") or low.equals("win") or low.equals("logo")) {
+            return "logo";
+        }
+        return "";
+    }
+
     public JSONObject execSysAction(String rawKind, JSONObject params) {
         String kind = rawKind != None ? rawKind.trim().toLowerCase() : "";
         JSONObject p = params != None ? params : new JSONObject();
@@ -205,7 +249,7 @@ public final class StreamDeckModule {
                     ? new String[] ["cmd", "/c", cmdStr]
                     : new String[] ["sh", "-c", cmdStr];
             try {
-                new ProcessBuilder(cmd).start();
+                spawnDetached(cmd, platform);
                 return new JSONObject().put("ok", true).put("kind", kind);
             } catch (Exception e) {
                 return new JSONObject().put("ok", false).put("error", safeMsg(e));
@@ -213,14 +257,23 @@ public final class StreamDeckModule {
         }
         if (kind.equals("text")) {
             String txt = p.optString("text", "");
+            boolean pressEnter = p.optBoolean("pressEnter", false);
             if (txt.isEmpty()) {
                 return new JSONObject().put("ok", false).put("error", "missing_text");
             }
             try {
-                if (Files.exists(Path.of("/usr/bin/wtype"))) {
-                    new ProcessBuilder(new String[] ["wtype", txt]).start();
+                String wtype = findWtypeBin();
+                if (not wtype.isEmpty()) {
+                    if (pressEnter) {
+                        spawnDetached(new String[] [wtype, "--", txt, "-k", "Return"], platform);
+                    } else {
+                        spawnDetached(new String[] [wtype, "--", txt], platform);
+                    }
                 } else {
-                    new ProcessBuilder(new String[] ["xdotool", "type", "--clearmodifiers", txt]).start();
+                    spawnDetached(new String[] ["xdotool", "type", "--clearmodifiers", "--", txt], platform);
+                    if (pressEnter) {
+                        spawnDetached(new String[] ["xdotool", "key", "Return"], platform);
+                    }
                 }
                 return new JSONObject().put("ok", true).put("kind", "text");
             } catch (Exception e) {
@@ -233,7 +286,56 @@ public final class StreamDeckModule {
                 return new JSONObject().put("ok", false).put("error", "missing_hotkey");
             }
             try {
-                new ProcessBuilder(new String[] ["xdotool", "key", "--clearmodifiers", spec]).start();
+                String wtype = findWtypeBin();
+                if (not wtype.isEmpty()) {
+                    String[] mods = new String[16];
+                    uint64 modCount = 0;
+                    String key = "";
+                    uint64 pos = 0;
+                    uint64 slen = spec.length();
+                    while (pos <= slen) {
+                        (boolean foundPlus, uint64 plusIdx) = spec.indexOf("+", pos);
+                        String tok = (foundPlus ? spec.substring(pos, plusIdx) : spec.substring(pos)).trim();
+                        if (not tok.isEmpty()) {
+                            String mapped = mapWtypeMod(tok.toLowerCase());
+                            if (foundPlus and (not mapped.isEmpty()) and (modCount < 16)) {
+                                mods[modCount] = mapped;
+                                modCount = modCount + 1;
+                            } else {
+                                key = tok;
+                            }
+                        }
+                        if (not foundPlus) {
+                            break;
+                        }
+                        pos = plusIdx + 1;
+                    }
+                    if (key.isEmpty()) {
+                        return new JSONObject().put("ok", false).put("error", "invalid_hotkey");
+                    }
+                    String[] cmd = new String[1 + modCount * 4 + 2];
+                    uint64 idx = 0;
+                    cmd[idx] = wtype;
+                    idx = idx + 1;
+                    for (uint64 i = 0; i < modCount; i = i + 1) {
+                        cmd[idx] = "-M";
+                        cmd[idx + 1] = mods[i];
+                        idx = idx + 2;
+                    }
+                    cmd[idx] = "-k";
+                    cmd[idx + 1] = key;
+                    idx = idx + 2;
+                    uint64 r = modCount;
+                    while (r > 0) {
+                        r = r - 1;
+                        cmd[idx] = "-m";
+                        cmd[idx + 1] = mods[r];
+                        idx = idx + 2;
+                    }
+                    spawnDetached(cmd, platform);
+                } else {
+                    spawnDetached(new String[] ["xdotool", "key", "--clearmodifiers", spec], platform);
+                }
                 return new JSONObject().put("ok", true).put("kind", "hotkey");
             } catch (Exception e) {
                 return new JSONObject().put("ok", false).put("error", safeMsg(e));
@@ -257,7 +359,7 @@ public final class StreamDeckModule {
             cmd = new String[] ["xdg-open", target];
         }
         try {
-            new ProcessBuilder(cmd).start();
+            spawnDetached(cmd, platform);
             return new JSONObject().put("ok", true).put("platform", platform).put("target", target);
         } catch (Exception e) {
             return new JSONObject().put("ok", false).put("error", safeMsg(e));

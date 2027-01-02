@@ -137,16 +137,34 @@ public class EdgeDeckCore {
             webRouter.post("/api/media/action", EdgeDeckCore::handleApiMediaAction);
             webRouter.get("/ws", EdgeDeckCore::handleWsUpgrade);
 
-            try (Server server = new Server(webRouter)) {
+            Server server = new Server(webRouter);
+            try {
                 server.setBindAddress(InetAddress.getByName(host));
                 server.setPort(port);
-                server.start();
+                try {
+                    server.start();
+                } catch (Exception bindErr) {
+                    if (port == 0) {
+                        throw bindErr;
+                    }
+                    System.err.println("[edgedeck-core] port " + port + " busy (" + bindErr.getMessage() + "), falling back to ephemeral port");
+                    try {
+                        server.close();
+                    } catch (Exception ignoredClose) {
+                    }
+                    server = new Server(webRouter);
+                    server.setBindAddress(InetAddress.getByName(host));
+                    server.setPort(0);
+                    server.start();
+                }
 
                 int32 boundPort = server.getLocalPort();
+                String httpHost = host.equals("0.0.0.0") ? "127.0.0.1" : host;
                 emitStdout(new JSONObject()
                         .put("event", "core.ready")
                         .put("host", host)
                         .put("port", boundPort)
+                        .put("httpBase", "http://" + httpHost + ":" + boundPort)
                         .put("wsUrl", "ws://" + host + ":" + boundPort + "/ws")
                         .put("stdioBridge", stdioBridge)
                         .put("pluginsLoaded", loadedPlugins)
@@ -160,6 +178,10 @@ public class EdgeDeckCore {
 
                 server.join();
             } finally {
+                try {
+                    server.close();
+                } catch (Exception ignoredClose2) {
+                }
                 rpc.getMacros().cancelActive("");
                 rpc.getObs().disconnect();
             }

@@ -1519,7 +1519,10 @@ Singleton {
         const next = q.shift()
         _sysQueue = q
         if (coreDaemonReady && host && host.coreDaemon && typeof host.coreDaemon.rpcCall === "function") {
-            host.coreDaemon.rpcCall("sd.sys.exec", next, function() {
+            host.coreDaemon.rpcCall("sd.sys.exec", next, function(resp) {
+                if (resp && resp.ok === false) {
+                    console.warn("[EdgeDeck StreamDeck] sd.sys.exec failed:", next.kind, resp.error || "")
+                }
                 Qt.callLater(() => runtime._drainSysQueue())
             })
             return
@@ -2101,7 +2104,7 @@ Singleton {
             }
         }
         stdout: SplitParser { onRead: line => {} }
-        stderr: SplitParser { onRead: line => {} }
+        stderr: SplitParser { onRead: line => { if (line && line.trim()) console.warn("[EdgeDeck StreamDeck] sysaction stderr:", line.trim()) } }
     }
 
     Timer {
@@ -2179,7 +2182,7 @@ Singleton {
         }
         onExited: Qt.callLater(() => runtime._drainSysQueue())
         stdout: SplitParser { onRead: line => {} }
-        stderr: SplitParser { onRead: line => {} }
+        stderr: SplitParser { onRead: line => { if (line && line.trim()) console.warn("[EdgeDeck StreamDeck] sysaction stderr:", line.trim()) } }
     }
 
     // One-shot profile config loader
@@ -2227,7 +2230,7 @@ Singleton {
             }
         }
         stdout: SplitParser { onRead: line => {} }
-        stderr: SplitParser { onRead: line => {} }
+        stderr: SplitParser { onRead: line => { if (line && line.trim()) console.warn("[EdgeDeck StreamDeck] sysaction stderr:", line.trim()) } }
     }
 
     // One-shot M01/M07 plugin action discovery (passive, includes opt-in user plugins)
@@ -2267,7 +2270,7 @@ Singleton {
             }
         }
         stdout: SplitParser { onRead: line => {} }
-        stderr: SplitParser { onRead: line => {} }
+        stderr: SplitParser { onRead: line => { if (line && line.trim()) console.warn("[EdgeDeck StreamDeck] sysaction stderr:", line.trim()) } }
     }
 
     onConfigLoadedChanged: {

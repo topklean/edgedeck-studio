@@ -254,6 +254,7 @@ Design.EdgeSurface {
     // Lyrics & Karaoke bindings (Lots 1 + 2 + 3)
     readonly property string lyricsMode: liveServiceBound ? musicService.lyricsMode : "off"
     readonly property bool lyricsLoading: liveServiceBound ? musicService.lyricsLoading : false
+    readonly property bool lyricsAlbumFetching: liveServiceBound ? musicService.lyricsAlbumFetching : false
     readonly property string lyricsSource: liveServiceBound ? musicService.lyricsSource : ""
     readonly property string lyricsSyncedRaw: liveServiceBound ? musicService.lyricsSyncedRaw : ""
     readonly property string lyricsPlainRaw: liveServiceBound ? musicService.lyricsPlainRaw : ""
@@ -265,6 +266,7 @@ Design.EdgeSurface {
     function setLyricsMode(mode) { if (liveBound) musicService.setLyricsMode(mode) }
     function cycleLyricsMode() { if (liveBound) musicService.cycleLyricsMode() }
     function fetchLyricsOnline() { if (liveBound) musicService.loadLyricsForCurrentTrack(true) }
+    function fetchAlbumLyrics() { if (liveBound) musicService.fetchAlbumLyrics() }
     function adjustLyricsOffset(deltaMs) { if (liveBound) musicService.adjustLyricsOffset(deltaMs) }
     function resetLyricsOffset() { if (liveBound) musicService.resetLyricsOffset() }
     function saveManualLyrics(text) { if (liveBound) musicService.saveManualLyrics(text) }
