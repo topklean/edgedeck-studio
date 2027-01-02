@@ -97,12 +97,37 @@ Item {
             anchors.fill: parent
             anchors.topMargin: host.compactHeight ? 6 : 14
             anchors.bottomMargin: host.compactHeight ? 6 : 14
+            opacity: host.lyricsMode === "off" ? 1.0 : (host.lyricsMode === "panel" ? 0.16 : 0.08)
+            Behavior on opacity { NumberAnimation { duration: 220 } }
+        }
+    }
+
+    // LAZY LYRICS / KARAOKE VIEW (panel mode = right of cover, karaoke mode = full-frame)
+    Loader {
+        id: lyricsLoader
+        objectName: "musicLyricsLoader"
+        active: host.lyricsMode !== "off"
+        visible: active
+        z: host.lyricsMode === "karaoke" ? 8 : 5
+        anchors.left: host.lyricsMode === "karaoke" ? parent.left : coverFlipStage.right
+        anchors.leftMargin: host.lyricsMode === "karaoke" ? 0 : nowPlayingRoot.colGap
+        anchors.right: parent.right
+        anchors.rightMargin: host.lyricsMode === "karaoke" ? 0 : nowPlayingRoot.padH
+        anchors.top: parent.top
+        anchors.topMargin: host.lyricsMode === "karaoke" ? 0 : nowPlayingRoot.padV
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: host.lyricsMode === "karaoke" ? 0 : nowPlayingRoot.padV
+        sourceComponent: Component {
+            MusicLyricsView {
+                host: nowPlayingRoot.host
+            }
         }
     }
 
     // LEFT: Perfectly vertically centered large rounded square album artwork + 30s 3D flip (z: 4)
     Item {
         id: coverFlipStage
+        visible: host.lyricsMode !== "karaoke"
         anchors.left: parent.left
         anchors.leftMargin: nowPlayingRoot.padH
         anchors.verticalCenter: parent.verticalCenter

@@ -75,6 +75,8 @@ add_executable(edgedeck-desktop
     NativeStreamDeckHid.cpp
     NativeMusicLibrary.h
     NativeMusicLibrary.cpp
+    NativeLyricsKaraoke.h
+    NativeLyricsKaraoke.cpp
 )
 
 target_include_directories(edgedeck-desktop PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")

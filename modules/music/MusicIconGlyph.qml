@@ -62,6 +62,10 @@ Item {
             return `<path d="M12 19.2 C12 19.2 4.5 14.3 4.5 9.2 C4.5 6.4 6.7 4.8 9.0 4.8 C10.5 4.8 11.5 5.6 12 6.7 C12.5 5.6 13.5 4.8 15.0 4.8 C17.3 4.8 19.5 6.4 19.5 9.2 C19.5 14.3 12 19.2 12 19.2 Z" fill="${f}"/>`
         } else if (iconName === "edit") {
             return `<path d="M15.2 5.2 L18.8 8.8 L9.2 18.4 L5.2 19.2 L6.0 15.2 Z"/>`
+        } else if (iconName === "lyrics") {
+            return `<path d="M4.5 6.5 H14.5 M4.5 11.5 H12.5 M4.5 16.5 H10.5 M16.5 14.5 V7.5 L20 6.5 V13.5"/><circle cx="15" cy="16" r="2"/><circle cx="18.5" cy="15" r="2"/>`
+        } else if (iconName === "mic") {
+            return `<rect x="9" y="4" width="6" height="10" rx="3"/><path d="M6.5 11.5 A5.5 5.5 0 0 0 17.5 11.5 M12 17 V20 M9 20 H15"/>`
         } else if (iconName === "copy") {
             return `<rect x="9" y="8.5" width="10" height="11"/><path d="M6.5 15.5 H5 V4.5 H15 V6.2"/>`
         } else if (iconName === "sort") {

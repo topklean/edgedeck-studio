@@ -1331,6 +1331,62 @@ ColumnLayout {
         }
     }
 
+    StudioFold {
+        title: panel.tr("studio.music.lyricsFold", null, "Paroles & Karaoké")
+        expanded: false
+
+        StudioSwitch {
+            text: panel.tr("studio.music.lyricsOnlineOptIn", null, "Rechercher automatiquement les paroles en ligne (LRCLIB, sans clé API)")
+            enabled: panel.editable
+            checked: panel.prefs.lyricsOnlineEnabled
+            onToggled: panel.setSetting("lyricsOnlineEnabled", checked)
+        }
+        StudioSmallText {
+            theme: panel.editorColors
+            text: panel.tr("studio.music.lyricsReadOnlyNote", null, "Priorité : fichier .lrc local → tags audio embarqués (FLAC/MP3/M4A/Ogg) → LRCLIB (opt-in). Lecture seule : aucun fichier audio n’est jamais modifié.")
+        }
+
+        StudioFieldLabel {
+            theme: panel.editorColors
+            text: panel.tr("studio.music.lyricsDefaultMode", null, "Affichage par défaut des paroles")
+        }
+        StudioComboBox {
+            Layout.fillWidth: true
+            popupZoom: panel.win && Number.isFinite(panel.win.uiScale) ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: [
+                panel.tr("studio.music.lyricsModeOff", null, "Masqué (activer depuis le lecteur)"),
+                panel.tr("studio.music.lyricsModePanel", null, "Panneau à droite de la pochette"),
+                panel.tr("studio.music.lyricsModeKaraoke", null, "Mode Karaoké plein cadre")
+            ]
+            currentIndex: Math.max(0, ["off", "panel", "karaoke"].indexOf(panel.prefs.lyricsDefaultMode))
+            onActivated: idx => panel.setSetting("lyricsDefaultMode", ["off", "panel", "karaoke"][idx] || "off")
+        }
+
+        StudioFieldLabel {
+            theme: panel.editorColors
+            text: panel.tr("studio.music.karaokeEngine", null, "Moteur Karaoké audio (réduction vocale)")
+        }
+        StudioComboBox {
+            Layout.fillWidth: true
+            popupZoom: panel.win && Number.isFinite(panel.win.uiScale) ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: [
+                panel.tr("studio.music.karaokeEngineDsp", null, "DSP rapide (ffmpeg · basses préservées)"),
+                panel.tr("studio.music.karaokeEngineDemucs", null, "IA Demucs (si installé · repli DSP)")
+            ]
+            currentIndex: panel.prefs.karaokeAudioEngine === "demucs" ? 1 : 0
+            onActivated: idx => panel.setSetting("karaokeAudioEngine", idx === 1 ? "demucs" : "dsp")
+        }
+
+        StudioButton {
+            Layout.fillWidth: true
+            enabled: !!panel.musicService && typeof panel.musicService.clearKaraokeCache === "function"
+            text: panel.tr("studio.music.clearKaraokeCache", null, "Vider le cache audio Karaoké")
+            onClicked: if (panel.musicService && panel.musicService.clearKaraokeCache) panel.musicService.clearKaraokeCache()
+        }
+    }
+
     StudioColorPickerPopup {
         id: musicColorPicker
         property string targetKey: ""

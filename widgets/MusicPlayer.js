@@ -472,7 +472,10 @@ function preferences(value) {
         dockPosY: normalizeDockPos(p.dockPosY) !== undefined ? normalizeDockPos(p.dockPosY) : -1,
         volumeNormEnabled: typeof p.volumeNormEnabled === "boolean" ? p.volumeNormEnabled : false,
         volumeNormMode: normalizeVolumeNormMode(p.volumeNormMode) || "track",
-        volumeNormTargetLufs: normalizeVolumeNormTargetLufs(p.volumeNormTargetLufs) !== undefined ? normalizeVolumeNormTargetLufs(p.volumeNormTargetLufs) : -14
+        volumeNormTargetLufs: normalizeVolumeNormTargetLufs(p.volumeNormTargetLufs) !== undefined ? normalizeVolumeNormTargetLufs(p.volumeNormTargetLufs) : -14,
+        lyricsOnlineEnabled: typeof p.lyricsOnlineEnabled === "boolean" ? p.lyricsOnlineEnabled : false,
+        lyricsDefaultMode: ["off", "panel", "karaoke"].indexOf(p.lyricsDefaultMode) >= 0 ? p.lyricsDefaultMode : "off",
+        karaokeAudioEngine: ["dsp", "demucs"].indexOf(p.karaokeAudioEngine) >= 0 ? p.karaokeAudioEngine : "dsp"
     });
 }
 
@@ -515,7 +518,10 @@ var contract = {
         dockPosY: v => normalizeDockPos(v),
         volumeNormEnabled: v => typeof v === "boolean" ? v : undefined,
         volumeNormMode: v => normalizeVolumeNormMode(v),
-        volumeNormTargetLufs: v => normalizeVolumeNormTargetLufs(v)
+        volumeNormTargetLufs: v => normalizeVolumeNormTargetLufs(v),
+        lyricsOnlineEnabled: v => typeof v === "boolean" ? v : undefined,
+        lyricsDefaultMode: v => ["off", "panel", "karaoke"].indexOf(v) >= 0 ? v : undefined,
+        karaokeAudioEngine: v => ["dsp", "demucs"].indexOf(v) >= 0 ? v : undefined
     }
 };
 

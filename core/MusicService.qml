@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "../widgets/MusicPlayer.js" as MusicLogic
+import "../modules/music/LyricsParser.js" as LyricsParser
 import "../modules/music" as MusicMod
 
 // Single shared music player service per EdgeDeck profile.
@@ -201,6 +202,26 @@ Item {
     property string lastTargetPlaylistId: ""
     property real dockPosX: -1
     property real dockPosY: -1
+
+    // Lyrics & Karaoke state (Lots 1 + 2 + 3)
+    property string lyricsMode: "off"          // "off" | "panel" | "karaoke"
+    property bool lyricsOnlineEnabled: false   // opt-in LRCLIB lookup
+    property string karaokeAudioEngine: "dsp"  // "dsp" (ffmpeg) | "demucs" (AI)
+    property bool lyricsLoading: false
+    property string lyricsTrackPath: ""
+    property string lyricsSource: ""
+    property string lyricsSyncedRaw: ""
+    property string lyricsPlainRaw: ""
+    property var lyricsParsed: ({ hasLyrics: false, synced: false, hasWordTiming: false, fileOffsetMs: 0, lines: [], plainLines: [] })
+    property int lyricsOffsetMs: 0
+    property bool vocalCutEnabled: false
+    property bool vocalCutPreparing: false
+    property string vocalCutTrackPath: ""
+    property string vocalCutAudioUrl: ""
+    property string vocalCutActiveEngine: ""
+    property bool vocalCutFfmpegAvailable: false
+    property bool vocalCutDemucsAvailable: false
+    property int vocalCutCachedFiles: 0
 
     readonly property var managedPlaylists: {
         if (!Array.isArray(playlists)) return []
@@ -2331,8 +2352,202 @@ Item {
         scheduleSaveSession(false)
     }
 
+    // --- Lyrics & Karaoke API (Lots 1 + 2 + 3) ---
+    function _applyLyricsResponse(data, trackPath) {
+        lyricsLoading = false
+        if (!data || !data.ok) return
+        if (currentTrack && currentTrack.path && trackPath && currentTrack.path !== trackPath) return
+        lyricsTrackPath = trackPath || ""
+        lyricsSource = String(data.source || "none")
+        lyricsSyncedRaw = String(data.syncedLrc || "")
+        lyricsPlainRaw = String(data.plainText || "")
+        lyricsOffsetMs = Number.isFinite(Number(data.offsetMs)) ? Math.round(Number(data.offsetMs)) : 0
+        lyricsParsed = LyricsParser.parseLyrics(lyricsSyncedRaw, lyricsPlainRaw)
+    }
+
+    function setLyricsMode(mode) {
+        const clean = (mode === "panel" || mode === "karaoke") ? mode : "off"
+        if (lyricsMode === clean) return
+        lyricsMode = clean
+        if (clean !== "off" && currentTrack && currentTrack.path && lyricsTrackPath !== currentTrack.path) {
+            loadLyricsForCurrentTrack(false)
+        }
+    }
+
+    function cycleLyricsMode() {
+        const next = lyricsMode === "off" ? "panel" : (lyricsMode === "panel" ? "karaoke" : "off")
+        setLyricsMode(next)
+    }
+
+    function loadLyricsForCurrentTrack(forceOnline) {
+        const trk = currentTrack
+        if (!trk || !trk.path) {
+            lyricsTrackPath = ""
+            lyricsSource = "none"
+            lyricsSyncedRaw = ""
+            lyricsPlainRaw = ""
+            lyricsOffsetMs = 0
+            lyricsParsed = LyricsParser.parseLyrics("", "")
+            lyricsLoading = false
+            return
+        }
+        const path = String(trk.path)
+        lyricsLoading = true
+        const payload = {
+            path: path,
+            artist: String(trk.artist || ""),
+            title: String(trk.title || ""),
+            album: String(trk.album || ""),
+            durationSec: trk.duration > 0 ? Math.round(trk.duration) : Math.round(durationMs / 1000),
+            allowOnline: !!lyricsOnlineEnabled,
+            forceOnline: !!forceOnline
+        }
+        backendClient.callLatest("lyrics", "get-lyrics", [], payload, function(data) {
+            svc._applyLyricsResponse(data, path)
+            if (forceOnline) {
+                if (data && data.ok && (data.syncedLrc || data.plainText)) {
+                    svc.showFeedback(svc.tr("music.lyrics.fetchedOnline", null, "Paroles trouvées sur LRCLIB"))
+                } else {
+                    svc.showFeedback(svc.tr("music.lyrics.notFoundOnline", null, "Aucune parole trouvée sur LRCLIB"))
+                }
+            }
+        })
+    }
+
+    function adjustLyricsOffset(deltaMs) {
+        const trk = currentTrack
+        if (!trk || !trk.path) return
+        const next = Math.max(-30000, Math.min(30000, lyricsOffsetMs + Math.round(deltaMs)))
+        lyricsOffsetMs = next
+        backendClient.callLatest("lyrics-offset", "set-lyrics-offset", [], { path: String(trk.path), offsetMs: next }, function() {})
+    }
+
+    function resetLyricsOffset() {
+        const trk = currentTrack
+        if (!trk || !trk.path) return
+        lyricsOffsetMs = 0
+        backendClient.callLatest("lyrics-offset", "set-lyrics-offset", [], { path: String(trk.path), offsetMs: 0 }, function() {})
+    }
+
+    function saveManualLyrics(text) {
+        const trk = currentTrack
+        if (!trk || !trk.path) return
+        const path = String(trk.path)
+        backendClient.callLatest("lyrics-set", "set-lyrics", [], { path: path, text: String(text || ""), offsetMs: lyricsOffsetMs }, function(data) {
+            svc._applyLyricsResponse(data, path)
+            if (data && data.ok) svc.showFeedback(svc.tr("music.lyrics.saved", null, "Paroles enregistrées"))
+        })
+    }
+
+    function importLyricsFile(filePath) {
+        const trk = currentTrack
+        if (!trk || !trk.path || !filePath) return
+        const path = String(trk.path)
+        backendClient.callLatest("lyrics-import", "import-lyrics-file", [], { path: path, filePath: String(filePath) }, function(data) {
+            svc._applyLyricsResponse(data, path)
+            if (data && data.ok) svc.showFeedback(svc.tr("music.lyrics.imported", null, "Fichier de paroles importé"))
+            else svc.showFeedback(svc.tr("music.lyrics.importError", null, "Impossible de lire ce fichier de paroles"))
+        })
+    }
+
+    function clearLyricsForCurrentTrack() {
+        const trk = currentTrack
+        if (!trk || !trk.path) return
+        const path = String(trk.path)
+        backendClient.callLatest("lyrics-clear", "clear-lyrics", [], { path: path }, function() {
+            svc.lyricsTrackPath = ""
+            svc.loadLyricsForCurrentTrack(false)
+            svc.showFeedback(svc.tr("music.lyrics.cleared", null, "Cache paroles réinitialisé"))
+        })
+    }
+
+    function refreshVocalCutCapabilities() {
+        backendClient.callLatest("vocal-cut-cap", "vocal-cut-capabilities", [], {}, function(data) {
+            if (!data || !data.ok) return
+            svc.vocalCutFfmpegAvailable = !!data.ffmpeg
+            svc.vocalCutDemucsAvailable = !!data.demucs
+            svc.vocalCutCachedFiles = Number(data.cachedFiles || 0)
+        })
+    }
+
+    function clearKaraokeCache() {
+        backendClient.callLatest("vocal-cut-clear", "clear-karaoke-cache", [], {}, function(data) {
+            svc.vocalCutCachedFiles = 0
+            if (data && data.ok) {
+                svc.showFeedback(svc.tr("music.karaoke.cacheCleared", { count: data.removed || 0 }, "Cache karaoké vidé"))
+            }
+        })
+    }
+
+    function toggleVocalCut() {
+        const trk = currentTrack
+        if (!trk || !trk.path || !trk.url) return
+        if (vocalCutEnabled) {
+            vocalCutEnabled = false
+            vocalCutPreparing = false
+            if (engine) {
+                const pos = positionMs
+                const playing = isPlaying
+                engine.loadAtPosition(trk.url, pos, playing)
+            }
+            showFeedback(tr("music.karaoke.vocalRestored", null, "Piste originale rétablie"))
+            return
+        }
+        const path = String(trk.path)
+        if (vocalCutTrackPath === path && vocalCutAudioUrl.length > 0 && vocalCutActiveEngine === karaokeAudioEngine) {
+            vocalCutEnabled = true
+            if (engine) engine.loadAtPosition(vocalCutAudioUrl, positionMs, isPlaying)
+            showFeedback(tr("music.karaoke.vocalCutOn", null, "Mode Karaoké audio activé"))
+            return
+        }
+        vocalCutPreparing = true
+        showFeedback(tr("music.karaoke.preparing", null, "Préparation de la piste karaoké…"))
+        const wantedEngine = karaokeAudioEngine
+        backendClient.callLatest("vocal-cut", "prepare-vocal-cut", [], { path: path, engine: wantedEngine }, function(data) {
+            svc.vocalCutPreparing = false
+            if (!svc.currentTrack || svc.currentTrack.path !== path) return
+            if (data && data.ok && data.audioUrl) {
+                svc.vocalCutTrackPath = path
+                svc.vocalCutAudioUrl = String(data.audioUrl)
+                svc.vocalCutActiveEngine = String(data.engine || wantedEngine)
+                svc.vocalCutEnabled = true
+                if (svc.engine) svc.engine.loadAtPosition(svc.vocalCutAudioUrl, svc.positionMs, svc.isPlaying)
+                svc.refreshVocalCutCapabilities()
+                svc.showFeedback(svc.tr("music.karaoke.vocalCutOn", null, "Mode Karaoké audio activé"))
+            } else {
+                svc.vocalCutEnabled = false
+                const err = data && data.error === "ffmpeg-missing"
+                    ? svc.tr("music.karaoke.ffmpegMissing", null, "ffmpeg requis pour la réduction vocale")
+                    : svc.tr("music.karaoke.prepareFailed", null, "Impossible de préparer la piste karaoké")
+                svc.showFeedback(err)
+            }
+        })
+    }
+
+    onCurrentTrackChanged: {
+        if (vocalCutEnabled) {
+            vocalCutEnabled = false
+            vocalCutPreparing = false
+        }
+        const p = currentTrack && currentTrack.path ? String(currentTrack.path) : ""
+        if (p !== lyricsTrackPath) {
+            lyricsTrackPath = ""
+            lyricsSource = ""
+            lyricsSyncedRaw = ""
+            lyricsPlainRaw = ""
+            lyricsOffsetMs = 0
+            lyricsParsed = LyricsParser.parseLyrics("", "")
+            if (lyricsMode !== "off" && p) {
+                loadLyricsForCurrentTrack(false)
+            }
+        }
+    }
+
     Component.onCompleted: {
-        if (enabled) refreshLibrary()
+        if (enabled) {
+            refreshLibrary()
+            refreshVocalCutCapabilities()
+        }
     }
     Component.onDestruction: {
         flushSessionState()

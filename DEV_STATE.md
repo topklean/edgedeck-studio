@@ -6,6 +6,12 @@
 - **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.42` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
 - **`main`** : release patch `0.8.42` — **correctif synchronisation flèche/côté inspecteur à l’init (`StudioPages.qml`), suite `./scripts/test.sh` 100 % verte & actualisation `docs/ROADMAP.md`**.
 
+## Travail en cours — Branche `feat/music-lyrics-karaoke` (worktree `.worktrees/music-lyrics-karaoke`)
+- **Paroles synchronisées & Karaoké (Lots 1 + 2 + 3)** :
+  - **Parseur LRC & Enhanced LRC (`modules/music/LyricsParser.js`)** : timestamps `[mm:ss.xx]`, multi-timestamps, `[offset:]`, karaoké mot-à-mot `<mm:ss.xx>`, recherche binaire, progression fluide, repli texte brut.
+  - **Backend C++ natif zéro-Python (`desktop/NativeLyricsKaraoke.{h,cpp}`, `desktop/NativeMusicLibrary.cpp`, `desktop/CMakeLists.txt`)** : cache SQLite dédié `music-lyrics.sqlite` (zéro lock, lecture seule sur les fichiers audio), lecture `.lrc` compagnon, extraction tags embarqués (FLAC Vorbis, MP3 ID3v2 `USLT`/`SYLT`, M4A `©lyr`, Ogg/Opus), recherche en ligne opt-in **LRCLIB**, import `.lrc` / édition manuelle, synchro `±ms` par piste, et **Karaoké audio** (`prepare-vocal-cut` via `ffmpeg` DSP préservation basses `< 180 Hz` + support optionnel IA `demucs`, cache `.ogg`).
+  - **Service & UI (`core/MusicService.qml`, `modules/music/MusicLyricsView.qml`, `modules/music/MusicNowPlayingView.qml`, `modules/music/MusicTransportBar.qml`, `modules/music/MusicIconGlyph.qml`, `widgets/MusicPlayer.js`, `widgets/MusicPlayerWidget.qml`, `studio/StudioMusicPlayerProperties.qml`, `i18n/{en,fr}.js`)** : 3 modes (`off` / `panel` / `karaoke`), balayage karaoké 60 Hz, tap-to-seek, synchro `±0,1 s`, import `.lrc`, éditeur texte, bouton *Couper voix* sans coupure (`loadAtPosition`), réglages Studio & i18n EN/FR complet.
+
 ## Dernier lot livré — Correctif inspecteur & suite QA 100 % verte (`0.8.42`)
 - **`fix/inspector-collapse-arrow-init` + `chore/qa-cleanup-roadmap` → `main`** :
   - `studio/StudioPages.qml`, `tests/test_inspector_side_sync.js` : bindings réactifs `readonly` préservés, `syncInspectorSide()` sur init et `onInspectorOnLeftChanged`, flèche calée sur la position physique réelle (`inspectorMovedToLeft`).

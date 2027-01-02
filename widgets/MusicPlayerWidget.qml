@@ -251,6 +251,45 @@ Design.EdgeSurface {
     readonly property string currentFullCoverUrl: demoPreview ? "" : (liveServiceBound ? (musicService.currentFullCoverUrl || musicService.currentCoverUrl) : "")
     readonly property string currentBackCoverUrl: demoPreview ? "" : (liveServiceBound ? (musicService.currentBackCoverUrl || "") : "")
     readonly property bool currentTrackIsFavorite: !preview && liveBound && musicService.currentTrackIsFavorite
+    // Lyrics & Karaoke bindings (Lots 1 + 2 + 3)
+    readonly property string lyricsMode: liveServiceBound ? musicService.lyricsMode : "off"
+    readonly property bool lyricsLoading: liveServiceBound ? musicService.lyricsLoading : false
+    readonly property string lyricsSource: liveServiceBound ? musicService.lyricsSource : ""
+    readonly property string lyricsSyncedRaw: liveServiceBound ? musicService.lyricsSyncedRaw : ""
+    readonly property string lyricsPlainRaw: liveServiceBound ? musicService.lyricsPlainRaw : ""
+    readonly property var lyricsParsed: liveServiceBound ? musicService.lyricsParsed : ({ hasLyrics: false, synced: false, hasWordTiming: false, fileOffsetMs: 0, lines: [], plainLines: [] })
+    readonly property int lyricsOffsetMs: liveServiceBound ? musicService.lyricsOffsetMs : 0
+    readonly property bool vocalCutEnabled: liveServiceBound ? musicService.vocalCutEnabled : false
+    readonly property bool vocalCutPreparing: liveServiceBound ? musicService.vocalCutPreparing : false
+
+    function setLyricsMode(mode) { if (liveBound) musicService.setLyricsMode(mode) }
+    function cycleLyricsMode() { if (liveBound) musicService.cycleLyricsMode() }
+    function fetchLyricsOnline() { if (liveBound) musicService.loadLyricsForCurrentTrack(true) }
+    function adjustLyricsOffset(deltaMs) { if (liveBound) musicService.adjustLyricsOffset(deltaMs) }
+    function resetLyricsOffset() { if (liveBound) musicService.resetLyricsOffset() }
+    function saveManualLyrics(text) { if (liveBound) musicService.saveManualLyrics(text) }
+    function clearLyricsForCurrentTrack() { if (liveBound) musicService.clearLyricsForCurrentTrack() }
+    function toggleVocalCut() { if (liveBound) musicService.toggleVocalCut() }
+    function openImportLyricsDialog() {
+        if (!liveBound || !service || !service.fileBrowser || typeof service.fileBrowser.open !== "function") return
+        service.fileBrowser.open({
+            target: "deck",
+            mode: "file",
+            title: tr("music.lyrics.importDialogTitle", null, "Importer un fichier de paroles (.lrc / .txt)"),
+            contextKey: "music_lyrics",
+            extensions: [".lrc", ".txt"],
+            thumbnails: false
+        }, function(paths) {
+            if (Array.isArray(paths) && paths.length > 0 && paths[0]) {
+                musicService.importLyricsFile(paths[0])
+            }
+        })
+    }
+    function _syncLyricsPrefsToService() {
+        if (!liveBound) return
+        musicService.lyricsOnlineEnabled = !!prefs.lyricsOnlineEnabled
+        musicService.karaokeAudioEngine = prefs.karaokeAudioEngine || "dsp"
+    }
     readonly property var upNextInfo: {
         if (demoPreview) return MusicLogic.peekNextTrack(MusicLogic.demoTracks(), 0, "all", false, [], [])
         return liveServiceBound ? musicService.upNextInfo : null
@@ -317,6 +356,7 @@ Design.EdgeSurface {
         activeWaveformStyle = prefs.waveformStyle
         groupsLayout = prefs.groupsLayout
         contentZoom = prefs.contentZoom
+        _syncLyricsPrefsToService()
         if (nowPlayingView) nowPlayingView.requestWaveformPaint()
     }
 
@@ -768,7 +808,11 @@ Design.EdgeSurface {
     }
 
     Component.onCompleted: {
+        _syncLyricsPrefsToService()
         if (liveBound) {
+            if (prefs.lyricsDefaultMode && prefs.lyricsDefaultMode !== "off" && musicService.lyricsMode === "off") {
+                musicService.setLyricsMode(prefs.lyricsDefaultMode)
+            }
             if (!musicService.libraryLoaded) musicService.refreshLibrary()
             else Qt.callLater(scrollToActiveTrack)
         }

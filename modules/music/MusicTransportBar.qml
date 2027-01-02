@@ -372,6 +372,31 @@ Rectangle {
                 }
             }
 
+            // Lyrics & Karaoke toggle button (Off -> Panel -> Karaoke -> Off)
+            MusicMediaCtrlBtn {
+                id: lyricsModeBtn
+                objectName: "musicLyricsToggleBtn"
+                visible: !host.preview && !host.libraryOpen
+                theme: host.theme
+                isPlaying: host.isPlaying
+                variant: "ghost"
+                btnSize: host.compactHeight ? 32 : 34
+                activeState: host.lyricsMode !== "off"
+                Accessible.name: host.tr("music.lyrics.toggleTip", null, "Paroles et mode Karaoké")
+                onClicked: {
+                    host.wakeChrome()
+                    host.cycleLyricsMode()
+                }
+                contentItem: Item {
+                    MusicIconGlyph {
+                        anchors.centerIn: parent
+                        width: 16; height: 16
+                        name: host.lyricsMode === "karaoke" ? "mic" : "lyrics"
+                        ink: host.lyricsMode !== "off" ? host.theme.accent : host.theme.muted
+                    }
+                }
+            }
+
             // Discrete Quick Backdrop button
             MusicMediaCtrlBtn {
                 id: backdropQuickBtn

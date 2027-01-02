@@ -1,4 +1,5 @@
 #include "NativeMusicLibrary.h"
+#include "NativeLyricsKaraoke.h"
 
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -335,6 +336,7 @@ bool NativeMusicLibrary::isAvailable() const {
 }
 
 bool NativeMusicLibrary::canHandle(const QString &cmd) const {
+    if (NativeLyricsKaraoke::isLyricsOrKaraokeCommand(cmd)) return true;
 #ifdef EDGEDECK_HAS_SQLITE3
     if (!QFileInfo::exists(indexDbPath())) return false;
     return cmd == QStringLiteral("list")
@@ -432,6 +434,9 @@ void NativeMusicLibrary::dispatchAsync(int reqId, const QString &cmd, const QStr
 }
 
 QVariantMap NativeMusicLibrary::executeCommand(const QString &cmd, const QStringList &args, const QVariant &payload) {
+    if (NativeLyricsKaraoke::isLyricsOrKaraokeCommand(cmd)) {
+        return NativeLyricsKaraoke::executeCommand(cmd, args, payload, cacheRootDir());
+    }
 #ifdef EDGEDECK_HAS_SQLITE3
     QMutexLocker locker(&m_dbMutex);
     const QString baseCfgDir = QFileInfo(playlistsDir()).dir().absolutePath();
