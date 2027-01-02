@@ -9,6 +9,7 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QImageReader>
+#include <QJSValue>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -424,8 +425,23 @@ bool NativeMusicLibrary::ensureDbOpen() {
 }
 
 void NativeMusicLibrary::dispatchAsync(int reqId, const QString &cmd, const QStringList &args, const QVariant &payload) {
-    QThread *t = QThread::create([this, reqId, cmd, args, payload]() {
-        const QVariantMap res = executeCommand(cmd, args, payload);
+    // Deep-detach any QJSValue on the QML/GUI thread before crossing into a worker QThread
+    // (calling QVariant::toMap() or destroying a QJSValue off-thread segfaults QV4).
+    QVariant safePayload;
+    if (payload.isValid() && !payload.isNull()) {
+        QVariant unpacked = payload;
+        if (unpacked.userType() == qMetaTypeId<QJSValue>()) {
+            unpacked = unpacked.value<QJSValue>().toVariant();
+        }
+        const QJsonDocument doc = QJsonDocument::fromVariant(unpacked);
+        if (!doc.isNull()) {
+            safePayload = doc.toVariant();
+        } else {
+            safePayload = unpacked.toMap();
+        }
+    }
+    QThread *t = QThread::create([this, reqId, cmd, args, safePayload]() {
+        const QVariantMap res = executeCommand(cmd, args, safePayload);
         const QString json = QString::fromUtf8(QJsonDocument::fromVariant(res).toJson(QJsonDocument::Compact));
         emit responseReady(reqId, json);
     });

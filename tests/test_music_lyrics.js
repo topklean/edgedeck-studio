@@ -108,5 +108,7 @@ for (const tok of ['function cycleLyricsMode()', 'function loadLyricsForCurrentT
 ok(read('modules/music/MusicNowPlayingView.qml').includes('MusicLyricsView {'), 'MusicNowPlayingView lazy-loads MusicLyricsView');
 ok(read('modules/music/MusicTransportBar.qml').includes('objectName: "musicLyricsToggleBtn"'), 'MusicTransportBar has lyrics toggle button');
 ok(read('studio/StudioMusicPlayerProperties.qml').includes('studio.music.lyricsFold'), 'StudioMusicPlayerProperties has Lyrics & Karaoke fold');
+const nativeLibCpp = read('desktop/NativeMusicLibrary.cpp');
+ok(nativeLibCpp.includes('qMetaTypeId<QJSValue>()') && nativeLibCpp.includes('safePayload'), 'NativeMusicLibrary::dispatchAsync detaches QJSValue on QML thread before QThread::create');
 
 console.log('LyricsParser, M04 prefs & Lots 1+2+3 wiring: ' + count + ' assertions PASS');
