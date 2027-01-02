@@ -18,6 +18,29 @@
 python3 scripts/test-qml.py lint       # Gate QML (puis components, smoke séparément)
 ```
 
+## Mise à jour du SDK Tenor (`tenorc`)
+Les archives Linux officielles sont publiées sur `https://tenor-lang.org/public/` (le dépôt attend le lien symbolique `tenor/` à la racine, non suivi par Git).
+
+```bash
+# 1. Lister les versions disponibles (remplacer <VER>, ex. 2027.1.2)
+curl -fsSL https://tenor-lang.org/public/
+
+# 2. Télécharger et extraire sans supprimer l’ancien SDK (secours)
+VER=2027.1.2
+curl -fL --progress-bar -o "TenorSDK-${VER}-linux.zip" \
+  "https://tenor-lang.org/public/TenorSDK-${VER}-linux.zip"
+unzip -q -o "TenorSDK-${VER}-linux.zip"
+
+# 3. Basculer le lien symbolique et rendre tenorc exécutable
+ln -sfn "TenorSDK-${VER}-linux" tenor
+chmod 755 ./tenor/bin/tenorc
+
+# 4. Recompiler edgedeck-core et les workers Tenor
+./scripts/build-all.sh --core-only
+./core/build-tenor.sh
+```
+- **Retour arrière immédiat** : `ln -sfn TenorSDK-<ancienne-version>-linux tenor` puis relancer les builds.
+
 ## Pièges Qt 6 / Quickshell connus
 - `font.pixelSize` exige strictement un **entier** (`int`), jamais un flottant.
 - Dans `ScrollView`, déclarer `parent`, `x`, `y`, `height: availableHeight`, `z: 5` sur les `ScrollBar.vertical` personnalisés.
