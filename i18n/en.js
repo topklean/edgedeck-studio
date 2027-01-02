@@ -1507,6 +1507,7 @@ var data = {
   "music.lyrics.srcTag": "Audio tag",
   "music.lyrics.srcImported": "Imported",
   "music.lyrics.srcManual": "Manual",
+  "music.lyrics.unsyncedBadge": "Unsynced",
   "music.lyrics.modePanel": "Panel view",
   "music.lyrics.modeKaraoke": "Karaoke",
   "music.lyrics.manualEditHint": "Paste lyrics (plain text or .lrc [mm:ss.xx]) — stored in local cache without modifying the audio file.",

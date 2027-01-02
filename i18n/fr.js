@@ -1507,6 +1507,7 @@ var data = {
   "music.lyrics.srcTag": "Tag audio",
   "music.lyrics.srcImported": "Importé",
   "music.lyrics.srcManual": "Manuel",
+  "music.lyrics.unsyncedBadge": "Non synchronisées",
   "music.lyrics.modePanel": "Vue panneau",
   "music.lyrics.modeKaraoke": "Karaoké",
   "music.lyrics.manualEditHint": "Collez des paroles (texte brut ou format .lrc [mm:ss.xx]) — stocké en cache local sans modifier le fichier audio.",

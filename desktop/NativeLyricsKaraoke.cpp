@@ -781,6 +781,23 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
             if (!embedded.trimmed().isEmpty()) {
                 const QString synced = looksLikeSyncedLrc(embedded) ? embedded : QString();
                 const QString plain = synced.isEmpty() ? embedded : QString();
+                // If embedded tag is unsynced and online LRCLIB is opted in, try to upgrade to synced lyrics first.
+                if (synced.isEmpty() && allowOnline) {
+                    QString onlineSynced, onlinePlain;
+                    if (fetchLrclib(artist, title, album, durationSec, onlineSynced, onlinePlain) && !onlineSynced.isEmpty()) {
+#ifdef EDGEDECK_HAS_SQLITE3
+                        dbUpsertLyrics(cacheRoot, trackPath, onlineSynced, onlinePlain, QStringLiteral("lrclib"), savedOffset);
+#endif
+                        return QVariantMap{
+                            {QStringLiteral("ok"), true},
+                            {QStringLiteral("path"), trackPath},
+                            {QStringLiteral("syncedLrc"), onlineSynced},
+                            {QStringLiteral("plainText"), onlinePlain},
+                            {QStringLiteral("source"), QStringLiteral("lrclib")},
+                            {QStringLiteral("offsetMs"), savedOffset}
+                        };
+                    }
+                }
                 return QVariantMap{
                     {QStringLiteral("ok"), true},
                     {QStringLiteral("path"), trackPath},

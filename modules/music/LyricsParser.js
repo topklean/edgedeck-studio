@@ -2,6 +2,41 @@
 // Pure LRC / Enhanced LRC (karaoke word-by-word) / plain lyrics parser and timing helpers.
 // Zero Qt dependency: directly testable in Node and usable in QML.
 
+function escapeHtml(text) {
+    return String(text || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+}
+
+function buildEstimatedWords(text, startMs, endMs) {
+    const clean = String(text || "").trim()
+    if (!clean) return []
+    const tokens = clean.split(/(\s+)/)
+    const words = []
+    let totalWeight = 0
+    for (let i = 0; i < tokens.length; ++i) {
+        const tk = tokens[i]
+        if (!tk) continue
+        const isSpace = /^\s+$/.test(tk)
+        const weight = isSpace ? 0.35 : Math.max(1.5, tk.length)
+        words.push({ text: tk, isSpace: isSpace, weight: weight, timeMs: startMs, endMs: endMs })
+        totalWeight += weight
+    }
+    if (words.length === 0 || totalWeight <= 0) return []
+    // Cap instrumental tail so words finish singing naturally
+    const sungSpan = Math.max(300, Math.min(endMs - startMs, Math.max(1800, clean.length * 115), 11000))
+    let cursor = startMs
+    for (let i = 0; i < words.length; ++i) {
+        const dur = (words[i].weight / totalWeight) * sungSpan
+        words[i].timeMs = Math.round(cursor)
+        cursor += dur
+        words[i].endMs = Math.round(cursor)
+    }
+    return words
+}
+
 function parseTimestampMs(minStr, secStr, fracStr) {
     const m = parseInt(minStr, 10)
     const s = parseInt(secStr, 10)
@@ -97,8 +132,12 @@ function parseLyrics(syncedLrc, plainText) {
             const nextMs = (i + 1 < entries.length) ? entries[i + 1].timeMs : (entries[i].timeMs + 4500)
             entries[i].endMs = Math.max(entries[i].timeMs + 250, nextMs)
             const w = entries[i].words
-            if (w && w.length > 0 && w[w.length - 1].endMs < 0) {
-                w[w.length - 1].endMs = Math.max(w[w.length - 1].timeMs + 150, entries[i].endMs)
+            if (w && w.length > 0) {
+                if (w[w.length - 1].endMs < 0) {
+                    w[w.length - 1].endMs = Math.max(w[w.length - 1].timeMs + 150, entries[i].endMs)
+                }
+            } else if (entries[i].text.length > 0) {
+                entries[i].words = buildEstimatedWords(entries[i].text, entries[i].timeMs, entries[i].endMs)
             }
         }
         return {
@@ -179,6 +218,47 @@ function wordStateAt(line, posMs, offsetMs) {
     const span = Math.max(80, (w.endMs > w.timeMs ? w.endMs : w.timeMs + 350) - w.timeMs)
     const prog = Math.max(0, Math.min(1, (eff - w.timeMs) / span))
     return { activeWordIndex: idx, wordProgress: prog }
+}
+
+function renderKaraokeLineHtml(line, posMs, offsetMs, sungColor, currentColor, upcomingColor) {
+    if (!line || !line.text) return ""
+    const words = Array.isArray(line.words) && line.words.length > 0
+        ? line.words
+        : buildEstimatedWords(line.text, line.timeMs || 0, line.endMs || ((line.timeMs || 0) + 4000))
+    if (words.length === 0) return escapeHtml(line.text)
+
+    const eff = (Number.isFinite(posMs) ? posMs : 0) + (Number.isFinite(offsetMs) ? offsetMs : 0)
+    const cSung = String(sungColor || "#63e6e2")
+    const cCur = String(currentColor || "#ffffff")
+    const cUp = String(upcomingColor || "#9baec8")
+
+    let activeIdx = -1
+    for (let i = 0; i < words.length; ++i) {
+        if (words[i].timeMs <= eff) activeIdx = i
+        else break
+    }
+    // If cursor is on whitespace, keep highlight on the nearest non-space word
+    if (activeIdx >= 0 && words[activeIdx].isSpace && activeIdx + 1 < words.length && words[activeIdx + 1].timeMs <= eff + 120) {
+        activeIdx = activeIdx + 1
+    }
+
+    let html = ""
+    for (let i = 0; i < words.length; ++i) {
+        const w = words[i]
+        const esc = escapeHtml(w.text)
+        if (w.isSpace) {
+            html += esc
+            continue
+        }
+        if (i < activeIdx) {
+            html += '<span style="color:' + cSung + ';">' + esc + '</span>'
+        } else if (i === activeIdx) {
+            html += '<span style="color:' + cCur + ';text-decoration:underline;">' + esc + '</span>'
+        } else {
+            html += '<span style="color:' + cUp + ';">' + esc + '</span>'
+        }
+    }
+    return html
 }
 
 function formatOffset(offsetMs) {

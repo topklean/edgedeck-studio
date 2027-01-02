@@ -17,6 +17,33 @@ Item {
     property real _lastAnchorPosMs: host.positionMs
     property double _lastAnchorWallMs: Date.now()
     property bool editDrawerOpen: false
+    property bool userScrolling: false
+
+    Timer {
+        id: manualScrollCooldown
+        interval: 4000
+        repeat: false
+        onTriggered: {
+            lyricsRoot.userScrolling = false
+            lyricsRoot.syncScrollToActive(true)
+        }
+    }
+
+    function markUserScroll() {
+        userScrolling = true
+        manualScrollCooldown.restart()
+    }
+
+    function syncScrollToActive(immediate) {
+        if (userScrolling) return
+        if (parsed.synced && activeIndex >= 0 && syncedList.count > activeIndex) {
+            if (immediate) syncedList.positionViewAtIndex(activeIndex, ListView.Center)
+            else syncedList.currentIndex = activeIndex
+        } else if (parsed.hasLyrics && !parsed.synced && plainFlick.contentHeight > plainFlick.height) {
+            const maxY = Math.max(0, plainFlick.contentHeight - plainFlick.height)
+            plainFlick.contentY = Math.round(maxY * Math.max(0, Math.min(1, host.progressRatio)))
+        }
+    }
 
     Connections {
         target: lyricsRoot.host
@@ -24,15 +51,18 @@ Item {
             lyricsRoot._lastAnchorPosMs = lyricsRoot.host.positionMs
             lyricsRoot._lastAnchorWallMs = Date.now()
             lyricsRoot.smoothPosMs = lyricsRoot.host.positionMs
+            if (lyricsRoot.parsed.hasLyrics && !lyricsRoot.parsed.synced && !lyricsRoot.userScrolling) {
+                lyricsRoot.syncScrollToActive(false)
+            }
         }
     }
 
     Timer {
-        interval: 24
+        interval: 30
         repeat: true
         running: lyricsRoot.visible && !lyricsRoot.host.preview && lyricsRoot.host.isPlaying && lyricsRoot.parsed.synced
         onTriggered: {
-            const elapsed = Math.max(0, Math.min(450, Date.now() - lyricsRoot._lastAnchorWallMs))
+            const elapsed = Math.max(0, Math.min(500, Date.now() - lyricsRoot._lastAnchorWallMs))
             lyricsRoot.smoothPosMs = lyricsRoot._lastAnchorPosMs + elapsed
         }
     }
@@ -44,11 +74,10 @@ Item {
         ? LyricsParser.lineProgress(parsed.lines, activeIndex, smoothPosMs, effectiveOffsetMs, host.durationMs)
         : 0
 
-    onActiveIndexChanged: {
-        if (activeIndex >= 0 && syncedList.count > activeIndex && !syncedList.dragging && !syncedList.flicking) {
-            syncedList.positionViewAtIndex(activeIndex, ListView.Center)
-        }
-    }
+    onActiveIndexChanged: syncScrollToActive(false)
+    onParsedChanged: Qt.callLater(function() { lyricsRoot.syncScrollToActive(true) })
+    onVisibleChanged: if (visible) Qt.callLater(function() { lyricsRoot.syncScrollToActive(true) })
+    Component.onCompleted: Qt.callLater(function() { lyricsRoot.syncScrollToActive(true) })
 
     function sourceBadgeText() {
         const s = host.lyricsSource || ""
@@ -96,7 +125,7 @@ Item {
                 Text {
                     id: srcTxt
                     anchors.centerIn: parent
-                    text: lyricsRoot.sourceBadgeText()
+                    text: lyricsRoot.sourceBadgeText() + (lyricsRoot.parsed.hasLyrics && !lyricsRoot.parsed.synced ? (" · " + host.tr("music.lyrics.unsyncedBadge", null, "Non synchronisées")) : "")
                     color: host.theme.accent
                     font.pixelSize: 11
                     font.bold: true
@@ -429,17 +458,23 @@ Item {
                 }
             }
 
-            // SYNCED LYRICS / KARAOKE LISTVIEW
+            // SYNCED LYRICS / WORD-BY-WORD KARAOKE LISTVIEW
             ListView {
                 id: syncedList
                 anchors.fill: parent
                 visible: lyricsRoot.parsed.hasLyrics && lyricsRoot.parsed.synced
                 model: lyricsRoot.parsed.lines
+                currentIndex: lyricsRoot.activeIndex
                 spacing: lyricsRoot.karaokeMode ? 14 : 8
                 topMargin: Math.round(height * 0.34)
                 bottomMargin: Math.round(height * 0.38)
                 boundsBehavior: Flickable.StopAtBounds
-                highlightMoveDuration: 280
+                highlightRangeMode: lyricsRoot.userScrolling ? ListView.NoHighlightRange : ListView.StrictlyEnforceRange
+                preferredHighlightBegin: Math.round(height * 0.36)
+                preferredHighlightEnd: Math.round(height * 0.56)
+                highlightMoveDuration: 320
+                onMovementStarted: lyricsRoot.markUserScroll()
+                onCountChanged: Qt.callLater(function() { lyricsRoot.syncScrollToActive(true) })
 
                 delegate: Item {
                     id: lineRow
@@ -450,7 +485,17 @@ Item {
                     readonly property bool isPast: lyricsRoot.activeIndex >= 0 && index < lyricsRoot.activeIndex
                     readonly property bool isEmptyBeat: !modelData.text || modelData.text.length === 0
                     readonly property int baseFontPx: lyricsRoot.karaokeMode ? (isCurrent ? 28 : 19) : (isCurrent ? 19 : 14)
-                    implicitHeight: isEmptyBeat ? 14 : (lineTextItem.implicitHeight + (lyricsRoot.karaokeMode ? 10 : 6))
+                    readonly property string activeWordHtml: isCurrent && !isEmptyBeat
+                        ? LyricsParser.renderKaraokeLineHtml(
+                            modelData,
+                            lyricsRoot.smoothPosMs,
+                            lyricsRoot.effectiveOffsetMs,
+                            host.theme.accent,
+                            host.theme.text,
+                            Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.40)
+                        )
+                        : ""
+                    implicitHeight: isEmptyBeat ? 14 : (lineTextItem.implicitHeight + (lyricsRoot.karaokeMode ? 12 : 8))
                     height: implicitHeight
 
                     // Subtle instrumental beat dots for empty timed lines
@@ -463,52 +508,34 @@ Item {
                         opacity: 0.78
                     }
 
-                    // Base text (unhighlighted / past / future)
-                    Item {
+                    // Active line subtle glow pill behind current lyric
+                    Rectangle {
+                        visible: lineRow.isCurrent && !lineRow.isEmptyBeat
+                        anchors.fill: parent
+                        anchors.leftMargin: lyricsRoot.karaokeMode ? 8 : 0
+                        anchors.rightMargin: lyricsRoot.karaokeMode ? 8 : 0
+                        radius: 10
+                        color: Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.10)
+                    }
+
+                    // Word-by-word RichText when active (works across wrapped multi-line lyrics!), PlainText otherwise
+                    Text {
+                        id: lineTextItem
                         visible: !lineRow.isEmptyBeat
-                        anchors.horizontalCenter: lyricsRoot.karaokeMode ? parent.horizontalCenter : undefined
-                        anchors.left: lyricsRoot.karaokeMode ? undefined : parent.left
-                        anchors.right: lyricsRoot.karaokeMode ? undefined : parent.right
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.leftMargin: lyricsRoot.karaokeMode ? 16 : 8
+                        anchors.rightMargin: lyricsRoot.karaokeMode ? 16 : 8
                         anchors.verticalCenter: parent.verticalCenter
-                        width: lyricsRoot.karaokeMode ? Math.min(parent.width, Math.ceil(lineTextItem.implicitWidth) + 8) : parent.width
-                        height: lineTextItem.implicitHeight
-
-                        Text {
-                            id: lineTextItem
-                            width: parent.width
-                            text: lineRow.modelData.text
-                            horizontalAlignment: lyricsRoot.karaokeMode ? Text.AlignHCenter : Text.AlignLeft
-                            wrapMode: Text.WordWrap
-                            font.pixelSize: lineRow.baseFontPx
-                            font.bold: lineRow.isCurrent
-                            color: lineRow.isCurrent
-                                ? Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.42)
-                                : host.theme.text
-                            opacity: lineRow.isCurrent ? 1.0 : (lineRow.isPast ? 0.34 : 0.56)
-                            textFormat: Text.PlainText
-                            Behavior on opacity { NumberAnimation { duration: 180 } }
-                        }
-
-                        // Progressive Karaoke Highlight Sweep overlay (clipped horizontally by progress 0..1)
-                        Item {
-                            visible: lineRow.isCurrent
-                            clip: true
-                            anchors.left: parent.left
-                            anchors.top: parent.top
-                            anchors.bottom: parent.bottom
-                            width: Math.round(parent.width * lyricsRoot.activeProgress)
-
-                            Text {
-                                width: lineTextItem.width
-                                text: lineRow.modelData.text
-                                horizontalAlignment: lyricsRoot.karaokeMode ? Text.AlignHCenter : Text.AlignLeft
-                                wrapMode: Text.WordWrap
-                                font.pixelSize: lineRow.baseFontPx
-                                font.bold: true
-                                color: host.theme.accent
-                                textFormat: Text.PlainText
-                            }
-                        }
+                        text: lineRow.isCurrent ? lineRow.activeWordHtml : lineRow.modelData.text
+                        textFormat: lineRow.isCurrent ? Text.RichText : Text.PlainText
+                        horizontalAlignment: lyricsRoot.karaokeMode ? Text.AlignHCenter : Text.AlignLeft
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: lineRow.baseFontPx
+                        font.bold: lineRow.isCurrent
+                        color: host.theme.text
+                        opacity: lineRow.isCurrent ? 1.0 : (lineRow.isPast ? 0.34 : 0.56)
+                        Behavior on opacity { NumberAnimation { duration: 180 } }
                     }
 
                     // Tap any line to seek directly to that lyric timestamp!
@@ -518,6 +545,7 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             host.wakeChrome()
+                            lyricsRoot.userScrolling = false
                             const targetMs = Math.max(0, lineRow.modelData.timeMs - lyricsRoot.effectiveOffsetMs)
                             host.seek(targetMs)
                         }
@@ -525,16 +553,25 @@ Item {
                 }
             }
 
-            // PLAIN UNSYNCED LYRICS FALLBACK
-            ScrollView {
+            // PLAIN UNSYNCED LYRICS FALLBACK (with gentle proportional auto-scroll)
+            Flickable {
+                id: plainFlick
                 anchors.fill: parent
                 visible: lyricsRoot.parsed.hasLyrics && !lyricsRoot.parsed.synced
                 clip: true
-                contentWidth: availableWidth
-                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                contentWidth: width
+                contentHeight: plainCol.implicitHeight + 48
+                boundsBehavior: Flickable.StopAtBounds
+                onMovementStarted: lyricsRoot.markUserScroll()
+
+                Behavior on contentY {
+                    enabled: !lyricsRoot.userScrolling && lyricsRoot.host.isPlaying
+                    NumberAnimation { duration: 350; easing.type: Easing.OutQuad }
+                }
 
                 ColumnLayout {
-                    width: parent.width
+                    id: plainCol
+                    width: plainFlick.width
                     spacing: lyricsRoot.karaokeMode ? 10 : 6
                     Repeater {
                         model: lyricsRoot.parsed.plainLines

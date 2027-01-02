@@ -71,10 +71,17 @@ eq(plainRes.plainLines.length, 4);
 const emptyRes = parser.parseLyrics('', '   ');
 eq(emptyRes.hasLyrics, false);
 
-// 7. Offset formatting
+// 7. Offset formatting & word-by-word RichText karaoke rendering
 eq(parser.formatOffset(0), '0.0 s');
 eq(parser.formatOffset(300), '+0.3 s');
 eq(parser.formatOffset(-1200), '−1.2 s');
+
+// Standard LRC line gets estimated word timings and HTML-escaped RichText highlight
+ok(res.lines[1].words.length >= 3, 'standard LRC line auto-generates estimated word timings');
+const html = parser.renderKaraokeLineHtml({ timeMs: 10000, endMs: 14000, text: 'Rock & <Roll> tonight' }, 11000, 0, '#63e6e2', '#ffffff', '#888888');
+ok(html.includes('&amp;') && html.includes('&lt;Roll&gt;'), 'HTML special characters safely escaped');
+ok(html.includes('text-decoration:underline'), 'active word underlined & highlighted');
+ok(html.includes('#63e6e2') && html.includes('#888888'), 'sung and upcoming words distinctly styled');
 
 // 8. M04 contract rules & defaults for Lyrics + Karaoke
 const musicJs = vm.createContext({});
