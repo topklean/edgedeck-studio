@@ -209,6 +209,7 @@ Item {
     // Lyrics & Karaoke state (Lots 1 + 2 + 3)
     property string lyricsMode: "off"          // "off" | "panel" | "karaoke"
     property bool lyricsOnlineEnabled: false   // opt-in LRCLIB lookup
+    property bool lyricsSaveSidecarLrc: false  // opt-in atomic <track>.lrc sidecar write alongside audio file
     property string karaokeAudioEngine: "dsp"  // "dsp" (ffmpeg) | "demucs" (AI)
     property bool lyricsLoading: false
     property bool lyricsAlbumFetching: false
@@ -2404,7 +2405,8 @@ Item {
             album: String(trk.album || ""),
             durationSec: trk.duration > 0 ? Math.round(trk.duration) : Math.round(durationMs / 1000),
             allowOnline: !!lyricsOnlineEnabled,
-            forceOnline: !!forceOnline
+            forceOnline: !!forceOnline,
+            saveSidecarLrc: !!lyricsSaveSidecarLrc
         }
         backendClient.callLatest("lyrics", "get-lyrics", [], payload, function(data) {
             svc._applyLyricsResponse(data, path)
@@ -2453,7 +2455,7 @@ Item {
         if (pool.length === 0) return
         lyricsAlbumFetching = true
         showFeedback(tr("music.lyrics.albumFetching", { count: pool.length }, "Téléchargement des paroles de l'album…"))
-        backendClient.callLatest("lyrics-album", "fetch-album-lyrics", [], { tracks: pool }, function(data) {
+        backendClient.callLatest("lyrics-album", "fetch-album-lyrics", [], { tracks: pool, saveSidecarLrc: !!lyricsSaveSidecarLrc }, function(data) {
             svc.lyricsAlbumFetching = false
             if (data && data.ok) {
                 const found = Number(data.synced || 0) + Number(data.plain || 0) + Number(data.cached || 0)
@@ -2486,7 +2488,7 @@ Item {
         const trk = currentTrack
         if (!trk || !trk.path) return
         const path = String(trk.path)
-        backendClient.callLatest("lyrics-set", "set-lyrics", [], { path: path, text: String(text || ""), offsetMs: lyricsOffsetMs }, function(data) {
+        backendClient.callLatest("lyrics-set", "set-lyrics", [], { path: path, text: String(text || ""), offsetMs: lyricsOffsetMs, saveSidecarLrc: !!lyricsSaveSidecarLrc }, function(data) {
             svc._applyLyricsResponse(data, path)
             if (data && data.ok) svc.showFeedback(svc.tr("music.lyrics.saved", null, "Paroles enregistrées"))
         })
@@ -2496,7 +2498,7 @@ Item {
         const trk = currentTrack
         if (!trk || !trk.path || !filePath) return
         const path = String(trk.path)
-        backendClient.callLatest("lyrics-import", "import-lyrics-file", [], { path: path, filePath: String(filePath) }, function(data) {
+        backendClient.callLatest("lyrics-import", "import-lyrics-file", [], { path: path, filePath: String(filePath), saveSidecarLrc: !!lyricsSaveSidecarLrc }, function(data) {
             svc._applyLyricsResponse(data, path)
             if (data && data.ok) svc.showFeedback(svc.tr("music.lyrics.imported", null, "Fichier de paroles importé"))
             else svc.showFeedback(svc.tr("music.lyrics.importError", null, "Impossible de lire ce fichier de paroles"))

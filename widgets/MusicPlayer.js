@@ -474,6 +474,7 @@ function preferences(value) {
         volumeNormMode: normalizeVolumeNormMode(p.volumeNormMode) || "track",
         volumeNormTargetLufs: normalizeVolumeNormTargetLufs(p.volumeNormTargetLufs) !== undefined ? normalizeVolumeNormTargetLufs(p.volumeNormTargetLufs) : -14,
         lyricsOnlineEnabled: typeof p.lyricsOnlineEnabled === "boolean" ? p.lyricsOnlineEnabled : false,
+        lyricsSaveSidecarLrc: typeof p.lyricsSaveSidecarLrc === "boolean" ? p.lyricsSaveSidecarLrc : false,
         lyricsDefaultMode: ["off", "panel", "karaoke"].indexOf(p.lyricsDefaultMode) >= 0 ? p.lyricsDefaultMode : "off",
         karaokeAudioEngine: ["dsp", "demucs"].indexOf(p.karaokeAudioEngine) >= 0 ? p.karaokeAudioEngine : "dsp"
     });
@@ -520,6 +521,7 @@ var contract = {
         volumeNormMode: v => normalizeVolumeNormMode(v),
         volumeNormTargetLufs: v => normalizeVolumeNormTargetLufs(v),
         lyricsOnlineEnabled: v => typeof v === "boolean" ? v : undefined,
+        lyricsSaveSidecarLrc: v => typeof v === "boolean" ? v : undefined,
         lyricsDefaultMode: v => ["off", "panel", "karaoke"].indexOf(v) >= 0 ? v : undefined,
         karaokeAudioEngine: v => ["dsp", "demucs"].indexOf(v) >= 0 ? v : undefined
     }

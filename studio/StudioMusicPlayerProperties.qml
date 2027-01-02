@@ -1341,6 +1341,12 @@ ColumnLayout {
             checked: panel.prefs.lyricsOnlineEnabled
             onToggled: panel.setSetting("lyricsOnlineEnabled", checked)
         }
+        StudioSwitch {
+            text: panel.tr("studio.music.lyricsSaveSidecarLrc", null, "Enregistrer aussi un fichier .lrc à côté de la piste")
+            enabled: panel.editable
+            checked: panel.prefs.lyricsSaveSidecarLrc
+            onToggled: panel.setSetting("lyricsSaveSidecarLrc", checked)
+        }
         StudioSmallText {
             theme: panel.editorColors
             text: panel.tr("studio.music.lyricsReadOnlyNote", null, "Priorité : fichier .lrc local → tags audio embarqués (FLAC/MP3/M4A/Ogg) → LRCLIB (opt-in). Lecture seule : aucun fichier audio n’est jamais modifié.")

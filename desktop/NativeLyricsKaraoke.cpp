@@ -94,6 +94,39 @@ static QString readSidecarLrc(const QString &audioPath) {
     return decodeBytesSmart(f.read(512 * 1024));
 }
 
+// Atomic UTF-8 sidecar .lrc writer (<track_basename>.lrc in the track's directory).
+// Never modifies the audio file; fails silently (returns false) on read-only folders/NAS.
+static bool writeSidecarLrc(const QString &audioPath, const QString &syncedLrc, const QString &plainText, int offsetMs) {
+    if (audioPath.isEmpty()) return false;
+    const QFileInfo fi(audioPath);
+    if (!fi.exists()) return false;
+    QString body = !syncedLrc.trimmed().isEmpty() ? syncedLrc.trimmed() : plainText.trimmed();
+    if (body.isEmpty()) return false;
+    if (offsetMs != 0 && looksLikeSyncedLrc(body)) {
+        static const QRegularExpression reOff(QStringLiteral("^\\[offset\\s*:"), QRegularExpression::CaseInsensitiveOption | QRegularExpression::MultilineOption);
+        if (!reOff.match(body).hasMatch()) {
+            body = QStringLiteral("[offset:%1]\n").arg(offsetMs) + body;
+        }
+    }
+    const QString targetPath = fi.absoluteDir().filePath(fi.completeBaseName() + QStringLiteral(".lrc"));
+    const QString tmpPath = targetPath + QStringLiteral(".tmp");
+    QFile f(tmpPath);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
+    const QByteArray utf8 = (body + QStringLiteral("\n")).toUtf8();
+    const bool wrote = (f.write(utf8) == utf8.size()) && f.flush();
+    f.close();
+    if (!wrote) {
+        QFile::remove(tmpPath);
+        return false;
+    }
+    QFile::remove(targetPath);
+    if (!QFile::rename(tmpPath, targetPath)) {
+        QFile::remove(tmpPath);
+        return false;
+    }
+    return true;
+}
+
 // Read-only embedded tag extraction: FLAC Vorbis Comments (LYRICS / UNSYNCEDLYRICS)
 static QString extractFlacLyrics(const QByteArray &data) {
     if (data.size() < 8 || data.left(4) != "fLaC") return QString();
@@ -736,11 +769,13 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
 
     if (cmd == QStringLiteral("fetch-album-lyrics")) {
         const QVariantList tracks = map.value(QStringLiteral("tracks")).toList();
+        const bool saveSidecar = map.value(QStringLiteral("saveSidecarLrc")).toBool();
         int total = 0;
         int cachedCount = 0;
         int syncedCount = 0;
         int plainCount = 0;
         int missingCount = 0;
+        int sidecarWritten = 0;
         for (const QVariant &tv : tracks) {
             const QVariantMap tm = tv.toMap();
             const QString tp = tm.value(QStringLiteral("path")).toString().trimmed();
@@ -752,9 +787,14 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
             if (dbGetLyrics(cacheRoot, tp, existing)) {
                 savedOff = existing.value(QStringLiteral("offsetMs")).toInt();
                 const QString exSrc = existing.value(QStringLiteral("source")).toString();
-                if (!existing.value(QStringLiteral("syncedLrc")).toString().isEmpty()
+                const QString exSynced = existing.value(QStringLiteral("syncedLrc")).toString();
+                const QString exPlain = existing.value(QStringLiteral("plainText")).toString();
+                if (!exSynced.isEmpty()
                     || exSrc == QStringLiteral("manual")
                     || exSrc == QStringLiteral("imported")) {
+                    if (saveSidecar && readSidecarLrc(tp).trimmed().isEmpty()) {
+                        if (writeSidecarLrc(tp, exSynced, exPlain, savedOff)) sidecarWritten++;
+                    }
                     cachedCount++;
                     continue;
                 }
@@ -773,6 +813,7 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
 #ifdef EDGEDECK_HAS_SQLITE3
                 dbUpsertLyrics(cacheRoot, tp, emb, QString(), QStringLiteral("embedded-tag"), savedOff);
 #endif
+                if (saveSidecar && writeSidecarLrc(tp, emb, QString(), savedOff)) sidecarWritten++;
                 syncedCount++;
                 continue;
             }
@@ -785,6 +826,7 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
 #ifdef EDGEDECK_HAS_SQLITE3
                 dbUpsertLyrics(cacheRoot, tp, sOut, pOut, QStringLiteral("lrclib"), savedOff);
 #endif
+                if (saveSidecar && writeSidecarLrc(tp, sOut, pOut, savedOff)) sidecarWritten++;
                 if (!sOut.isEmpty()) syncedCount++;
                 else plainCount++;
             } else if (!emb.trimmed().isEmpty()) {
@@ -802,7 +844,8 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
             {QStringLiteral("cached"), cachedCount},
             {QStringLiteral("synced"), syncedCount},
             {QStringLiteral("plain"), plainCount},
-            {QStringLiteral("missing"), missingCount}
+            {QStringLiteral("missing"), missingCount},
+            {QStringLiteral("sidecarWritten"), sidecarWritten}
         };
     }
 
@@ -831,9 +874,11 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
         const QString synced = looksLikeSyncedLrc(raw) ? raw : map.value(QStringLiteral("syncedLrc")).toString();
         const QString plain = looksLikeSyncedLrc(raw) ? map.value(QStringLiteral("plainText")).toString() : raw;
         const int offsetMs = map.value(QStringLiteral("offsetMs")).toInt();
+        const bool saveSidecar = map.value(QStringLiteral("saveSidecarLrc")).toBool();
 #ifdef EDGEDECK_HAS_SQLITE3
         dbUpsertLyrics(cacheRoot, trackPath, synced, plain, QStringLiteral("manual"), offsetMs);
 #endif
+        if (saveSidecar) writeSidecarLrc(trackPath, synced, plain, offsetMs);
         return QVariantMap{
             {QStringLiteral("ok"), true},
             {QStringLiteral("path"), trackPath},
@@ -846,6 +891,7 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
 
     if (cmd == QStringLiteral("import-lyrics-file")) {
         const QString lrcPath = map.value(QStringLiteral("filePath")).toString().trimmed();
+        const bool saveSidecar = map.value(QStringLiteral("saveSidecarLrc")).toBool();
         QFile f(lrcPath);
         if (lrcPath.isEmpty() || !f.open(QIODevice::ReadOnly)) {
             return QVariantMap{{QStringLiteral("ok"), false}, {QStringLiteral("error"), QStringLiteral("cannot-read-lrc")}};
@@ -856,6 +902,7 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
 #ifdef EDGEDECK_HAS_SQLITE3
         dbUpsertLyrics(cacheRoot, trackPath, synced, plain, QStringLiteral("imported"), 0);
 #endif
+        if (saveSidecar) writeSidecarLrc(trackPath, synced, plain, 0);
         return QVariantMap{
             {QStringLiteral("ok"), true},
             {QStringLiteral("path"), trackPath},
@@ -869,6 +916,7 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
     if (cmd == QStringLiteral("get-lyrics")) {
         const bool allowOnline = map.value(QStringLiteral("allowOnline")).toBool();
         const bool forceOnline = map.value(QStringLiteral("forceOnline")).toBool();
+        const bool saveSidecar = map.value(QStringLiteral("saveSidecarLrc")).toBool();
         const QString artist = map.value(QStringLiteral("artist")).toString();
         const QString title = map.value(QStringLiteral("title")).toString();
         const QString album = map.value(QStringLiteral("album")).toString();
@@ -889,6 +937,7 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
                 QString onlineSynced, onlinePlain;
                 if (fetchLrclib(artist, title, album, durationSec, onlineSynced, onlinePlain) && !onlineSynced.isEmpty()) {
                     dbUpsertLyrics(cacheRoot, trackPath, onlineSynced, onlinePlain.isEmpty() ? cPlain : onlinePlain, QStringLiteral("lrclib"), savedOffset);
+                    if (saveSidecar) writeSidecarLrc(trackPath, onlineSynced, onlinePlain.isEmpty() ? cPlain : onlinePlain, savedOffset);
                     return QVariantMap{
                         {QStringLiteral("ok"), true},
                         {QStringLiteral("path"), trackPath},
@@ -935,6 +984,7 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
 #ifdef EDGEDECK_HAS_SQLITE3
                         dbUpsertLyrics(cacheRoot, trackPath, onlineSynced, onlinePlain, QStringLiteral("lrclib"), savedOffset);
 #endif
+                        if (saveSidecar) writeSidecarLrc(trackPath, onlineSynced, onlinePlain, savedOffset);
                         return QVariantMap{
                             {QStringLiteral("ok"), true},
                             {QStringLiteral("path"), trackPath},
@@ -956,13 +1006,14 @@ QVariantMap executeCommand(const QString &cmd, const QStringList &args, const QV
             }
         }
 
-        // Priority 3: Opt-in online LRCLIB (cached in SQLite, zero write on audio files)
+        // Priority 3: Opt-in online LRCLIB (cached in SQLite, optional sidecar .lrc, zero write on audio files)
         if (allowOnline || forceOnline) {
             QString synced, plain;
             if (fetchLrclib(artist, title, album, durationSec, synced, plain)) {
 #ifdef EDGEDECK_HAS_SQLITE3
                 dbUpsertLyrics(cacheRoot, trackPath, synced, plain, QStringLiteral("lrclib"), savedOffset);
 #endif
+                if (saveSidecar) writeSidecarLrc(trackPath, synced, plain, savedOffset);
                 return QVariantMap{
                     {QStringLiteral("ok"), true},
                     {QStringLiteral("path"), trackPath},

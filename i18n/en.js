@@ -1493,6 +1493,7 @@ var data = {
   "studio.music.passivePreviewNote": "Studio preview remains strictly passive: no playback or audio analysis starts in the editor.",
   "studio.music.lyricsFold": "Lyrics & Karaoke",
   "studio.music.lyricsOnlineOptIn": "Automatically fetch lyrics online (LRCLIB, no API key)",
+  "studio.music.lyricsSaveSidecarLrc": "Also save a .lrc file alongside the audio track",
   "studio.music.lyricsReadOnlyNote": "Priority: local .lrc file → embedded audio tags (FLAC/MP3/M4A/Ogg) → LRCLIB (opt-in). Read-only: audio files are never modified.",
   "studio.music.lyricsDefaultMode": "Default lyrics display",
   "studio.music.lyricsModeOff": "Hidden (enable from player)",

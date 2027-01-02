@@ -1493,6 +1493,7 @@ var data = {
   "studio.music.passivePreviewNote": "L’aperçu Studio reste strictement passif : aucune lecture ni analyse audio ne démarre dans l’éditeur.",
   "studio.music.lyricsFold": "Paroles & Karaoké",
   "studio.music.lyricsOnlineOptIn": "Rechercher automatiquement les paroles en ligne (LRCLIB, sans clé API)",
+  "studio.music.lyricsSaveSidecarLrc": "Enregistrer aussi un fichier .lrc à côté de la piste",
   "studio.music.lyricsReadOnlyNote": "Priorité : fichier .lrc local → tags audio embarqués (FLAC/MP3/M4A/Ogg) → LRCLIB (opt-in). Lecture seule : aucun fichier audio n’est jamais modifié.",
   "studio.music.lyricsDefaultMode": "Affichage par défaut des paroles",
   "studio.music.lyricsModeOff": "Masqué (activer depuis le lecteur)",

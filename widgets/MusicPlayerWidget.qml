@@ -290,6 +290,7 @@ Design.EdgeSurface {
     function _syncLyricsPrefsToService() {
         if (!liveBound) return
         musicService.lyricsOnlineEnabled = !!prefs.lyricsOnlineEnabled
+        musicService.lyricsSaveSidecarLrc = !!prefs.lyricsSaveSidecarLrc
         musicService.karaokeAudioEngine = prefs.karaokeAudioEngine || "dsp"
     }
     readonly property var upNextInfo: {
