@@ -43,7 +43,10 @@ Item {
     onVolumeNormEnabledChanged: _refreshCurrentLoudness()
     onVolumeNormModeChanged: _refreshCurrentLoudness()
     onVolumeNormTargetLufsChanged: _refreshCurrentLoudness()
-    onCurrentTrackChanged: _refreshCurrentLoudness()
+    onCurrentTrackChanged: {
+        _refreshCurrentLoudness()
+        _onCurrentTrackLyricsSync()
+    }
     property bool defaultShuffle: false
     property string defaultRepeatMode: "all"
     property bool anyWidgetActivePage: false
@@ -2524,7 +2527,7 @@ Item {
         })
     }
 
-    onCurrentTrackChanged: {
+    function _onCurrentTrackLyricsSync() {
         if (vocalCutEnabled) {
             vocalCutEnabled = false
             vocalCutPreparing = false
