@@ -31,8 +31,14 @@ Item {
 
     function markUserScroll() {
         userScrolling = true
+        host.wakeChrome()
         manualScrollCooldown.restart()
     }
+
+    readonly property bool toolbarVisible: !lyricsRoot.karaokeMode
+        || !lyricsRoot.parsed.hasLyrics
+        || lyricsRoot.editDrawerOpen
+        || host.chromeActive
 
     function _computeTeleprompterY() {
         if (!parsed.synced || !syncedFlick || syncedFlick.height <= 0) return 0
@@ -41,27 +47,13 @@ Item {
         const count = syncedRepeater.count
         if (count <= 0) return 0
         const idx = activeIndex
-        if (idx < 0) {
-            const firstItem = syncedRepeater.itemAt(0)
-            if (!firstItem) return 0
-            const y0 = syncedCol.y + firstItem.y + firstItem.height * 0.5 - syncedFlick.height * 0.48
-            return Math.max(0, Math.min(maxY, y0))
-        }
-        const curItem = syncedRepeater.itemAt(idx)
+        const targetIdx = idx < 0 ? 0 : Math.min(idx, count - 1)
+        const curItem = syncedRepeater.itemAt(targetIdx)
         if (!curItem) return 0
+        // Keep the currently sung line anchored cleanly at the vertical center,
+        // and glide smoothly only when advancing to the next line.
         const curCenter = syncedCol.y + curItem.y + curItem.height * 0.5
-        let targetCenter = curCenter
-        if (idx + 1 < count) {
-            const nextItem = syncedRepeater.itemAt(idx + 1)
-            if (nextItem) {
-                const nextCenter = syncedCol.y + nextItem.y + nextItem.height * 0.5
-                const p = Math.max(0, Math.min(1, activeProgress))
-                // Gentle smoothstep teleprompter glide from current line center toward next line center
-                const glide = p * p * (3 - 2 * p)
-                targetCenter = curCenter + (nextCenter - curCenter) * glide * 0.82
-            }
-        }
-        return Math.max(0, Math.min(maxY, targetCenter - syncedFlick.height * 0.48))
+        return Math.max(0, Math.min(maxY, curCenter - syncedFlick.height * 0.50))
     }
 
     function syncScrollToActive(immediate) {
@@ -133,6 +125,17 @@ Item {
         return ""
     }
 
+    // Wake auto-hidden karaoke chrome on any touch or pointer hover without blocking scroll/tap
+    HoverHandler {
+        enabled: !host.preview && lyricsRoot.karaokeMode
+        onPointChanged: host.wakeChrome()
+    }
+    TapHandler {
+        enabled: !host.preview && lyricsRoot.karaokeMode
+        gesturePolicy: TapHandler.ReleaseWithinBounds
+        onTapped: host.wakeChrome()
+    }
+
     // Subtle glass backdrop plate for high readability over animated music backdrops
     Rectangle {
         anchors.fill: parent
@@ -151,11 +154,13 @@ Item {
         spacing: 8
 
         // Top compact toolbar (source badge, mode toggle, vocal cut, sync offset, actions)
+        // Completely hidden in Karaoke mode at rest; reappears immediately on any screen interaction.
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
-            opacity: (!lyricsRoot.parsed.hasLyrics || lyricsRoot.editDrawerOpen || host.chromeActive) ? 1.0 : 0.72
-            Behavior on opacity { NumberAnimation { duration: 200 } }
+            opacity: lyricsRoot.toolbarVisible ? 1.0 : 0.0
+            enabled: lyricsRoot.toolbarVisible
+            Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
 
             // Source pill
             Rectangle {
